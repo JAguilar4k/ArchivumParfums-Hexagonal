@@ -11,9 +11,11 @@ use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
 use Src\Scheduling\Appointments\Application\UseCases\BookAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\CancelAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\ListStaffAgenda;
+use Src\Scheduling\Appointments\Application\UseCases\RecordAttendance;
 use Src\Scheduling\Appointments\Application\UseCases\RescheduleAppointment;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\CancelAppointmentRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\IndexStaffAgenda;
+use Src\Scheduling\Appointments\Infrastructure\Http\Requests\RecordAttendanceRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\RescheduleAppointmentRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\StorePanelAppointment;
 use Src\Scheduling\Appointments\Infrastructure\Http\Resources\BookedAppointmentResource;
@@ -40,6 +42,23 @@ final readonly class PanelAppointmentController
             $request->to(),
             $request->memberId(),
             $request->status(),
+        ));
+    }
+
+    /**
+     * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The route carries
+     * the ability the matrix of #102 gives to the owner and to the staff, and the use case keeps a collaborator to its
+     * own appointments: one of another person answers as one that does not exist.
+     */
+    public function attendance(RecordAttendanceRequest $request, string $cita, RecordAttendance $attendance): CustomerAppointmentResource
+    {
+        $user = $request->user();
+        $seesEveryPerson = $user?->tokenCan(Ability::AppointmentsViewAll->value) ?? false;
+
+        return new CustomerAppointmentResource($attendance->execute(
+            $request->toCommand($cita),
+            (string) $user?->getAuthIdentifier(),
+            $seesEveryPerson,
         ));
     }
 

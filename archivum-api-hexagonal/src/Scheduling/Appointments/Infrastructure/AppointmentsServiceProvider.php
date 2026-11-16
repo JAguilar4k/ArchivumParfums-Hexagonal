@@ -6,6 +6,7 @@ namespace Src\Scheduling\Appointments\Infrastructure;
 
 use Illuminate\Support\ServiceProvider;
 use Src\Scheduling\Appointments\Application\Contracts\AppointmentCustomers;
+use Src\Scheduling\Appointments\Application\Contracts\AttendanceMembers;
 use Src\Scheduling\Appointments\Application\Contracts\BookingAgenda;
 use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Application\Contracts\CustomerAppointments;
@@ -13,6 +14,7 @@ use Src\Scheduling\Appointments\Application\Contracts\StaffAgenda;
 use Src\Scheduling\Appointments\Application\Contracts\StaffAgendaMembers;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Infrastructure\Accounts\AccountsAppointmentCustomers;
+use Src\Scheduling\Appointments\Infrastructure\Businesses\BusinessesAttendanceMembers;
 use Src\Scheduling\Appointments\Infrastructure\Businesses\BusinessesStaffAgendaMembers;
 use Src\Scheduling\Appointments\Infrastructure\Catalog\CatalogBookingCatalog;
 use Src\Scheduling\Appointments\Infrastructure\Persistence\Queries\EloquentBookingAgenda;
@@ -31,5 +33,6 @@ final class AppointmentsServiceProvider extends ServiceProvider
         CustomerAppointments::class => PostgresCustomerAppointments::class,
         StaffAgenda::class => PostgresStaffAgenda::class,
         StaffAgendaMembers::class => BusinessesStaffAgendaMembers::class,
+        AttendanceMembers::class => BusinessesAttendanceMembers::class,
     ];
 }
