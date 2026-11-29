@@ -24,16 +24,17 @@ Equivalencias concretas:
 | `Application/{DTOs,UseCases}` y, si hace falta, `Application/Contracts` | Las mismas subcarpetas |
 | `Infrastructure/Http/{Controllers,Requests,Resources,routes.php}`, `Infrastructure/Persistence/{Models,Repositories}` y `<Módulo>ServiceProvider.php` | Los mismos archivos y carpetas |
 | `src/Shared` (`Http/Problem`, `Http/Middleware`, `Tenancy`, `OpenApi`) | `src/Shared` con las mismas piezas |
-| `database/roles.sql`, `migrations`, `seeders`, `factories` | Lo mismo, con los roles `archivum_owner` y `archivum_app` |
+| `database/roles.sql`, `migrations`, `seeders`, `factories` | Las migraciones y `roles.sql` viven en el submódulo `database/migrations/`, con los roles `archivum_owner` y `archivum_app`. Backend conserva `seeders` y `factories`. |
 | `tests/{Unit,Feature,Architecture,Support}` | Las mismas carpetas, escritas con Pest |
-| `docs/architecture.md`, `database.md`, `data-model.md`, `ubiquitous-language.md`, `patterns.md` y `docs/adr/NNNN-titulo.md` | Los mismos documentos, con las decisiones de Archivum |
-| `.github/workflows/ci.yml`, `dependabot.yml`, `pull_request_template.md`, `ISSUE_TEMPLATE/historia-de-usuario.md` | Los mismos archivos, más el job de `archivum-web` en CI |
+| `docs/architecture.md`, `database.md`, `data-model.md`, `ubiquitous-language.md`, `patterns.md` y `docs/adr/NNNN-titulo.md` | Backend mantiene la documentación de arquitectura, lenguaje, patrones y ADR. `database.md` y `data-model.md` enlazan a los documentos que se mantienen en ArchivumParfums-Database. |
+| `.github/workflows/ci.yml`, `dependabot.yml`, `pull_request_template.md`, `ISSUE_TEMPLATE/historia-de-usuario.md` | Los mismos archivos, más el check de compatibilidad `Web` |
 | README raíz: contenido, arquitectura, estado, puesta en marcha, forma de trabajo e idioma | Las mismas secciones, más **Uso de IA** |
 
 Al empezar un issue, se abre en el repo guía el módulo o archivo más parecido y se sigue su forma: nombres, capas, pruebas y documentación.
 
 Diferencias decididas que el repo guía no cambia:
 
+- Web y Base de datos se mantienen en repositorios separados. Backend fija la revisión de las migraciones en un submódulo ([ADR 0013](docs/adr/0013-separate-database-and-web-repositories.md)).
 - Pruebas con Pest (el repo guía usa PHPUnit) y cliente web en Vue 3 con TypeScript, porque así lo exige el enunciado.
 - Las etiquetas de corte son las de este proyecto (`avance-1`, `investigacion-1`, `avance-2`, `investigacion-2`, `entrega-final`, `extra`) y no `clase-NN`. Las etiquetas de git de entrega son `v-avance1`, `v-avance2` y `v-final`.
 - Los issues citan las reglas R1–R56 de `docs/especificacion.md` y son al menos tan descriptivos como los del repo guía en cada sección.
@@ -73,20 +74,20 @@ Si una regla del negocio no está en la especificación, preguntá antes de inve
 | Calidad | Pest (el repo guía usa PHPUnit; el enunciado exige Pest), Pint, Larastan en nivel 8, `composer audit` |
 | Web | `archivum-web`: Vue 3 + TypeScript + Vite, Vue Router, Pinia, tipos generados desde `openapi/v1.json`, Laravel Echo |
 | IA | `laravel/ai`, el SDK oficial, con salida estructurada. Proveedor por definir |
-| CI | GitHub Actions con la forma del repo guía: PostgreSQL 18 de servicio, roles, lint, análisis, pruebas y auditoría; más un job para `archivum-web` |
-| Despliegue | VPS de OVHcloud con Ubuntu 24.04: Caddy (HTTPS), PHP-FPM 8.4, PostgreSQL 18, worker de colas en systemd y scheduler con cron (ADR 0013, `docs/deployment.md`, `deploy/`) |
+| CI | GitHub Actions con la forma del repo guía: PostgreSQL 18 de servicio, roles, lint, análisis, pruebas y auditoría; más el check `Web` con el contrato de la API |
+| Despliegue | VPS de OVHcloud con Ubuntu 24.04: Caddy (HTTPS), PHP-FPM 8.4, PostgreSQL 18, worker de colas en systemd y scheduler con cron (ADR 0014, `docs/deployment.md`, `deploy/`) |
 
 ## Estructura
 
 ```
 archivum-api-hexagonal/   API REST en Laravel 13 (como sodaya-api-hexagonal)
-archivum-web/             SPA en Vue 3 + TypeScript
+  database/migrations/  submódulo del esquema PostgreSQL 18
 docs/                     architecture, database, data-model, ubiquitous-language,
                           patterns, adr/, especificacion y plan
 .github/                  CI, plantillas de issue y de PR, Dependabot
 ```
 
-`archivum-api-hexagonal/` tendrá su propio `CLAUDE.md` generado por Laravel Boost, como en el repo guía. Este archivo es el del proyecto completo.
+`archivum-api-hexagonal/` tendrá su propio `CLAUDE.md` generado por Laravel Boost, como en el repo guía. Este archivo contiene las instrucciones del backend y las convenciones del proyecto. La SPA se mantiene en [Web](https://github.com/JAguilar4k/ArchivumParfums-Web) y el esquema en [Base de datos](https://github.com/JAguilar4k/ArchivumParfums-Database).
 
 ## Arquitectura (igual que el repo guía)
 
@@ -111,7 +112,7 @@ El glosario completo está en la sección 4 de la especificación y se pasa a `d
 ## Base de datos
 
 - PostgreSQL 18 en desarrollo, pruebas y producción.
-- Dos roles, como en el repo guía: `archivum_owner` ejecuta las migraciones (`--database=pgsql_admin`) y `archivum_app` atiende las peticiones, sin `BYPASSRLS`. `database/roles.sql` los crea.
+- Dos roles, como en el repo guía: `archivum_owner` ejecuta las migraciones (`--database=pgsql_admin`) y `archivum_app` atiende las peticiones, sin `BYPASSRLS`. `database/migrations/roles.sql` los crea. Descarga la revisión del esquema con `git submodule update --init --recursive` desde la raíz antes de instalar o migrar.
 - Llave primaria `uuid` versión 7. Toda tabla de una tienda lleva `business_id`, incluido en sus llaves únicas y foráneas.
 - `timestamptz`, colones enteros en `integer`, `CHECK` con nombre `<tabla>_<columna>_check`, tercera forma normal y migraciones reversibles.
 
@@ -122,6 +123,8 @@ El glosario completo está en la sección 4 de la especificación y se pasa a `d
 - Las pruebas de concurrencia no funcionan dentro de una transacción de prueba: usar dos conexiones o procesos en paralelo.
 
 ## Comandos (en `archivum-api-hexagonal/`)
+
+En Windows, `instalar.bat` (en la raíz) hace la primera instalación de la API, la base de datos y el cliente web, y se puede repetir sin duplicar datos. `archivum-api-hexagonal/.env` es el único `.env`: el cliente web lee de ahí sus variables `VITE_`.
 
 ```bash
 composer install     # .env, clave, roles, bases, migraciones y datos de demostración (archivum:install)
@@ -135,11 +138,11 @@ composer openapi     # regenera openapi/v1.json
 composer audit
 ```
 
-En `archivum-web/`, el cliente:
+En el repositorio [Web](https://github.com/JAguilar4k/ArchivumParfums-Web), el cliente:
 
 ```bash
 npm ci               # dependencias exactas de package-lock.json
-npm run dev          # SPA en desarrollo; la API se lee de VITE_API_URL (.env)
+npm run dev          # SPA en desarrollo; VITE_API_URL sale del .env de la API
 npm run lint         # ESLint sin modificar
 npm run type-check   # vue-tsc en modo estricto
 npm run test         # Vitest

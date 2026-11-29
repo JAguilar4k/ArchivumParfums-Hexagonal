@@ -4,13 +4,13 @@ API REST de ArchivumParfums. Laravel 13, PHP 8.4 y PostgreSQL 18.
 
 ## Alcance integrado
 
-La API incluye sesiones, cuenta actual, perfil y ajustes de la tienda, logo, perfumes y presentaciones, fotos, cálculo de precio de venta y vitrina pública, con aislamiento por tienda y contrato OpenAPI. Investigación 1 incorpora botellas y movimientos de ml, pedidos, cobros sandbox con ONVO y PayPal confirmados por consulta del servidor y reembolsos ONVO. Avance 2 suma la confirmación de pagos por aviso verificado de ONVO y PayPal (#94), procesado una sola vez en la cola (#95), la conciliación de los pagos pendientes cuyo aviso no llegó (#96), los reembolsos pedidos en la cola a ONVO y a PayPal (#97) y el registro del saldo pagado en la entrega (#98); desde #96, la consulta del cliente solo lee el pago guardado. Los servicios y horarios, la disponibilidad, las citas y el cliente Vue siguen pendientes de integración. Los escenarios externos ONVO y PayPal ya tienen [evidencia sandbox](../docs/evidencia-investigacion-1/README.md); el #76 depende del trabajo de citas del equipo. Las pruebas de lo que existe y el avance de las capacidades previstas se consultan por separado en [el plan](../docs/plan.md) y [el tablero](https://github.com/users/JAguilar4k/projects/4).
+La API incluye sesiones, cuenta actual, perfil y ajustes de la tienda, logo, perfumes y presentaciones, fotos, cálculo de precio de venta y vitrina pública, con aislamiento por tienda y contrato OpenAPI. Investigación 1 incorpora botellas y movimientos de ml, pedidos, cobros sandbox con ONVO y PayPal confirmados por consulta del servidor y reembolsos ONVO. Avance 2 suma la confirmación de pagos por aviso verificado de ONVO y PayPal (#94), procesado una sola vez en la cola (#95), la conciliación de los pagos pendientes cuyo aviso no llegó (#96), los reembolsos pedidos en la cola a ONVO y a PayPal (#97) y el registro del saldo pagado en la entrega (#98); desde #96, la consulta del cliente solo lee el pago guardado. La SPA Vue que consume la API se mantiene en [ArchivumParfums-Web](https://github.com/JAguilar4k/ArchivumParfums-Web). Los escenarios externos ONVO y PayPal ya tienen [evidencia sandbox](../docs/evidencia-investigacion-1/README.md); el #76 depende del trabajo de citas del equipo. Las pruebas de lo que existe y el avance de las capacidades previstas se consultan por separado en [el plan](../docs/plan.md) y [el tablero](https://github.com/users/JAguilar4k/projects/4).
 
 ## Requisitos
 
 | Herramienta | Versión |
 |---|---|
-| PHP | 8.4 o superior, con las extensiones `pdo_pgsql`, `intl` y `mbstring` |
+| PHP | 8.4 o superior, con las extensiones `pdo_pgsql`, `intl`, `mbstring`, `openssl`, `fileinfo`, `curl`, `ctype` y `tokenizer`. `instalar.bat` las revisa antes de instalar |
 | Composer | 2.x |
 | PostgreSQL | 18 o superior, con la extensión `btree_gist` del paquete `contrib` |
 | Git | Cualquier versión reciente |
@@ -19,14 +19,18 @@ La API incluye sesiones, cuenta actual, perfil y ajustes de la tienda, logo, per
 
 ## Instalación
 
+En Windows, [`instalar.bat`](../instalar.bat) hace todos los pasos de esta sección, también los del cliente web y la base de datos, y se puede repetir sin duplicar datos; ver la [puesta en marcha](../README.md#en-windows-con-instalarbat). Lo que sigue es la instalación a mano.
+
 Los comandos de Composer y Artisan sirven en PowerShell, en Git Bash y en una terminal de Linux o macOS. Abre una terminal con PHP y PostgreSQL en el `PATH`; utiliza PHP 8.4, igual que CI. No se necesita Node.js ni Vite para iniciar esta API.
 
 1. Clonar el repositorio y entrar al proyecto:
 
    ```bash
-   git clone https://github.com/JAguilar4k/ArchivumParfums-Hexagonal.git
+   git clone --recurse-submodules https://github.com/JAguilar4k/ArchivumParfums-Hexagonal.git
    cd ArchivumParfums-Hexagonal/archivum-api-hexagonal
    ```
+
+   En un clon existente o al cambiar de rama, ejecuta `git submodule update --init --recursive` desde la raíz antes de instalar o migrar. `database/migrations` apunta a la revisión del esquema que usa la API.
 
 2. Preparar la configuración local. Este comando copia el ejemplo solo si todavía no existe `.env`:
 
@@ -54,7 +58,7 @@ Los comandos de Composer y Artisan sirven en PowerShell, en Git Bash y en una te
    composer install
    ```
 
-   Al terminar de instalar, Composer ejecuta `php artisan archivum:install`, que deja todo listo en este orden: crea `.env` a partir de `.env.example`, genera la clave de la aplicación, crea los roles `archivum_owner` y `archivum_app` y las bases de desarrollo y de pruebas igual que `database/roles.sql`, migra con el rol dueño y carga los datos de demostración. Las contraseñas se generan solo para los roles nuevos y quedan en `.env`. Si los roles ya existen en este servidor, se deben escribir sus contraseñas actuales en `DB_ADMIN_PASSWORD` y `DB_PASSWORD`; el instalador nunca las cambia, de modo que otra copia del proyecto sigue conectándose.
+   Al terminar de instalar, Composer ejecuta `php artisan archivum:install`, que deja todo listo en este orden: crea `.env` a partir de `.env.example`, genera la clave de la aplicación, crea los roles `archivum_owner` y `archivum_app` y las bases de desarrollo y de pruebas igual que `database/migrations/roles.sql`, migra con el rol dueño y carga los datos de demostración. Las contraseñas se generan solo para los roles nuevos y quedan en `.env`. Si los roles ya existen en este servidor, se deben escribir sus contraseñas actuales en `DB_ADMIN_PASSWORD` y `DB_PASSWORD`; el instalador nunca las cambia, de modo que otra copia del proyecto sigue conectándose.
 
 4. La primera vez hace falta la contraseña del superusuario `postgres` para crear los roles y las bases. Se pide sin mostrarla y no se guarda. Si el script de Composer no dispone de una terminal interactiva, como puede ocurrir en Windows, completa la preparación ejecutando:
 
@@ -138,6 +142,7 @@ COMMIT;
 | `php artisan schedule:work` | Ejecuta las tareas programadas en desarrollo; en producción se usa `schedule:run` desde cron, cada minuto. |
 | `php artisan archivum:reconcile-payments` | Consulta a la pasarela los pagos pendientes de todas las tiendas que ya esperaron su aviso (#96), los pagos que el vencimiento de su pedido o de su paquete cerró en las últimas 24 horas, por si la pasarela los cobró igual (#192), y los reembolsos que la pasarela aceptó y siguen pendientes (#97), y aplica su estado real. Corre sola cada cinco minutos. |
 | `php artisan archivum:create-business` | Da de alta una tienda y la cuenta de su dueño. Ver [Dar de alta una tienda](#dar-de-alta-una-tienda). |
+| `php artisan archivum:create-platform-admin` | Abre la cuenta que administra la plataforma: lista las tiendas y registra una nueva desde la API. Ver [Administrar las tiendas de la plataforma](#administrar-las-tiendas-de-la-plataforma). |
 
 Antes de abrir un pull request deben pasar `composer validate --strict`, `composer lint`, `composer analyse` y `composer test`. La auditoría completa se ejecuta con `composer audit --locked`; CI ejecuta `composer audit --locked --ignore-severity=low --ignore-severity=medium` después de las pruebas, por lo que una ejecución local completa puede informar avisos adicionales.
 
@@ -150,7 +155,7 @@ git diff -- openapi/v1.json
 
 Para comprobar que el contrato versionado ya coincide con el generador, usa `git diff --exit-code -- openapi/v1.json` después de exportarlo. Un diff requiere revisar y actualizar el contrato; no significa que se haya ejecutado el comportamiento HTTP.
 
-`archivum-web` genera sus tipos desde este contrato: después de exportarlo, se ejecuta `npm run api:types` en `archivum-web/` y el pull request incluye los dos archivos ([README del cliente](../archivum-web/README.md#tipos-de-la-api)).
+El check `Web` regenera los tipos del cliente con el contrato propuesto y ejecuta sus pruebas y su compilación. Para actualizar el contrato de la SPA, sigue los pasos del [README de Web](https://github.com/JAguilar4k/ArchivumParfums-Web#tipos-de-la-api) con el SHA del backend que lo publica.
 
 Los avisos de las pasarelas se procesan en la cola (#95): con `QUEUE_CONNECTION=database`, el worker local corre en otra terminal con `php artisan queue:work`, y cada aviso guardado espera en la tabla `jobs` hasta que el worker lo aplica. La cola escribe cada trabajo cuando se confirma la transacción que lo despachó, y mientras una copia espera no se encola otra con la misma clave, como el mismo aviso o el mismo reembolso (#156). Cada trabajo toma sus reintentos de `config/archivum.php` (cinco intentos, con esperas de 10, 60 y 300 segundos, y la última se repite), y uno que los agota queda en `failed_jobs`, desde donde `php artisan queue:retry` lo vuelve a encolar. Las claves de los trabajos son bloqueos de la caché en `cache_locks`, por la conexión `pgsql_locks`, que usa la misma base y el mismo rol que la aplicación: no hace falta configurar nada más. Los reembolsos también salen por la cola (#97): la cancelación, la línea no disponible y el cobro que llega con el pedido ya cerrado o con el paquete ya vencido solo registran el reembolso y su trabajo, y el worker lo pide a la pasarela. Si PayPal no responde, los reintentos del trabajo lo piden otra vez con el mismo `PayPal-Request-Id`; con ONVO, que no documenta una llave de idempotencia, un reembolso sin respuesta no se reenvía y se revisa en su panel. Cada pedido que espera su pago deja su vencimiento en la cola, disponible a los 30 minutos o a los que fije la tienda (#158): si para entonces nadie lo pagó, el worker lo vence, devuelve los ml de sus decants y a su paquete cada decant canjeado, y cierra su pago pendiente. Cada paquete de decants comprado también deja su vencimiento en la cola, disponible a los 30 minutos o a los que fije la tienda, y al confirmarse su pago deja otro para el fin de su vigencia, meses después (#159): a esa hora, si el paquete sigue sin pagar o activo, el worker lo vence, aunque le queden decants, y si no se pagó cierra su pago pendiente; vencer un paquete nunca lo reembolsa, pero un cobro que la pasarela confirme después de que venció sin pago se devuelve completo (#192). El scheduler usa `php artisan schedule:work` y concilia cada cinco minutos los pagos pendientes cuyo aviso no llegó (#96) y los reembolsos que la pasarela todavía procesa (#97). Son procesos separados de `composer run dev`. El cobro y su consulta desde la API no necesitan el worker. En local, sin dirección pública, los avisos no llegan: ahí confirma los pagos la conciliación. Los recordatorios y websockets siguen pendientes.
 
@@ -187,7 +192,7 @@ Ayudas para las pruebas de `tests/Feature`:
 - `actingAsOwner()`, `actingAsStaff()` y `actingAsCustomer()` crean una tienda con su dueño, un colaborador y un cliente (`StaffedBusiness`, con las fábricas de miembros y clientes), inician sesión como esa persona con `Sanctum::actingAs()` y devuelven la tienda. Si reciben una tienda, la reutilizan. `actingAsRole('dueno')` hace lo mismo con el nombre del rol que usa la API; con `visitante` no inicia sesión.
 - `DemoAccounts::seed()` siembra los datos de demostración y `DemoAccounts::signIn($correo)` ingresa por `POST /api/v1/sesiones`, como lo hace un cliente de la API, y devuelve el encabezado `Authorization`. Sirve a las pruebas que necesitan un token real, como las de `GET /api/v1/cuenta` en `tests/Feature/Accounts/Sessions/CurrentAccountTest.php`.
 - La matriz de permisos de la sección 9 de la especificación (#105) vive en `tests/Datasets/PermissionMatrix.php`: un dataset por fila con cada endpoint, su cuerpo y la respuesta de cada rol del dataset `roles` (dueño, colaborador, cliente y visitante), sobre los datos de los seeders y un pedido de Mariana en ArchivumParfums (`tests/Support/Security/MatrixResources.php`). `tests/Feature/PermissionMatrixTest.php` entra con tokens reales de `POST /api/v1/sesiones` y comprueba el 403 `prohibido` del rol sin permiso y el 401 `no-autenticado` del visitante, sin escribir ninguna fila. También comprueba el 404 `no-encontrado` del dueño de Esencias del Norte, o de una clienta suya en `/cuenta/...`, sobre cada recurso de ArchivumParfums, y el 422 `datos-invalidos` en el campo cuando el cuerpo trae un identificador de otra tienda. La prueba falla si una ruta de `/api/v1/panel` o de `/api/v1/cuenta` no está en ninguna fila, así que cada endpoint nuevo suma su fila. Las filas de citas, reportes y el recomendador quedan como `todo` hasta que existan sus endpoints.
-- Los datasets de `tests/Datasets` recorren los roles de la matriz de permisos (`roles`) y el personal de otra tienda (`staff of another business`).
+- Los datasets de `tests/Datasets` recorren los roles de la sección 9 (`roles`), los mismos más quien administra la plataforma para la matriz de permisos (`roles of the matrix`) y el personal de otra tienda (`staff of another business`).
 - Las pruebas usan la cola `sync` y la caché `array`. Las que necesitan las de producción ponen `queue.default` o `cache.default` en `database` y corren cada trabajo con `queue:work --once`, como el worker. Los bloqueos de `cache_locks` se confirman fuera de la transacción de la prueba, por su propia conexión, así que esas pruebas los borran al terminar. `RecordingJob`, de `tests/Support/Shared`, es un trabajo de una tienda que anota lo que ve en cada intento (#156).
 - `inParallel($tablas, $operacion1, $operacion2)` ejecuta cada operación en su propio proceso, con su propia conexión y fuera de la transacción de la prueba, todas en el mismo instante, y devuelve sus resultados en orden. Lo que las operaciones comparten se inserta antes con `DB::connection('pgsql_admin')`, y las tablas de `$tablas` se vacían al terminar la prueba. Cada operación se escribe en su propia línea y no usa `$this`. `audit_logs` no va en `$tablas`, porque nadie puede vaciarla ni cambiarla: sus entradas nombran la tienda que creó la prueba y desaparecen cuando la siguiente corrida recrea las tablas. Es la ayuda de las pruebas de concurrencia; el ejemplo está en `tests/Feature/Shared/InParallelTest.php`.
 
@@ -195,7 +200,7 @@ Cada prueba que demuestra una regla de la sección 5 de la [especificación](../
 
 ## Dar de alta una tienda
 
-La API no ofrece rutas para crear tiendas: se dan de alta desde la consola. Un solo comando crea la tienda, con los ajustes por defecto de la sección 10 de la [especificación](../docs/especificacion.md#10-valores-por-defecto), y la cuenta de su dueño; si alguno de los dos pasos falla, no queda ninguno.
+Una tienda se da de alta desde la consola o, con la cuenta que administra la plataforma, desde la API ([siguiente sección](#administrar-las-tiendas-de-la-plataforma)). Un solo comando crea la tienda, con los ajustes por defecto de la sección 10 de la [especificación](../docs/especificacion.md#10-valores-por-defecto), y la cuenta de su dueño; si alguno de los dos pasos falla, no queda ninguno.
 
 ```bash
 php artisan archivum:create-business "ArchivumParfums" archivumparfums "Valeria Solano Ruiz" duena@archivumparfums.test
@@ -210,6 +215,28 @@ php artisan archivum:create-business "ArchivumParfums" archivumparfums "Valeria 
 | `--password=` | Contraseña del dueño, de 8 caracteres como mínimo. Si se omite, el comando la pide sin mostrarla; si el terminal no puede ocultar la entrada, el comando falla y debe usarse `--password`. |
 
 El comando pide cada parámetro que falte. Devuelve 0 si da de alta la tienda y 1 si rechaza algún dato, con el motivo en pantalla. Sin `--password` y sin terminal interactiva rechaza la contraseña. Una contraseña escrita en `--password` queda en el historial del terminal; para uso manual conviene dejar que el comando la pida.
+
+## Administrar las tiendas de la plataforma
+
+La cuenta que administra la plataforma (#347), la cuenta `dev`, lista las tiendas y registra una nueva con su dueño sin entrar al servidor. No pertenece a ninguna tienda: no ve su catálogo, sus pedidos, sus citas ni sus clientes, y recibe 403 en el panel y en las rutas del cliente.
+
+Se abre de una de dos formas, y su contraseña nunca entra al repositorio:
+
+- En desarrollo, escribe `ARCHIVUM_PLATFORM_ADMIN_EMAIL` y `ARCHIVUM_PLATFORM_ADMIN_PASSWORD` en `.env` y ejecuta `php artisan db:seed` (o solo `php artisan db:seed --class=PlatformAdminSeeder`). Sin contraseña, el sembrador no abre nada; si se repite, actualiza la contraseña.
+- En cualquier servidor, con el comando, que pide la contraseña sin mostrarla:
+
+```bash
+php artisan archivum:create-platform-admin "Equipo de desarrollo" dev@archivumparfums.test
+```
+
+El comando rechaza un correo que ya tenga cuenta, así que una persona del personal o un cliente nunca pasa a administrar la plataforma por error. Con esa cuenta, `POST /api/v1/sesiones` entrega un token con la sola habilidad `platform:businesses`, y `GET /api/v1/cuenta` responde `rol: "administrador_plataforma"` y `tienda: null`.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/v1/plataforma/tiendas` | Lista las tiendas por nombre: `id`, `nombre`, `slug` y `zona_horaria`. |
+| POST | `/api/v1/plataforma/tiendas` | Registra la tienda con los ajustes por defecto y su dueño, igual que `archivum:create-business`. Recibe `nombre`, `slug`, `nombre_dueno`, `correo_dueno` y `contrasena_dueno`, y opcionalmente `zona_horaria`, `lugar_cita` y `dueno_atiende_citas`. Responde 201; un slug o un correo ya usados responden 422 en su campo. |
+
+Cada tienda registrada deja la entrada `business.registered` en su bitácora de auditoría, con la cuenta que la registró como autora. En el cliente [Web](https://github.com/JAguilar4k/ArchivumParfums-Web), la cuenta llega a "Tiendas de la plataforma" (`/plataforma/tiendas`) al iniciar sesión.
 
 ## Endpoints
 
@@ -327,6 +354,18 @@ Las validaciones fallidas deben responder 422 con `errores`, y los errores usan 
 
 Para probar fotos, añade `foto` como archivo en el POST de foto; para el logo, el campo es `logo`. Envía una imagen ficticia del tipo y tamaño admitidos por el contrato y abre la URL devuelta. Ese segundo paso comprueba el enlace público y `APP_URL`, además de la respuesta de subida. PHP necesita una carpeta temporal existente y escribible; si informa `unable to create a temporary file`, revisa `upload_tmp_dir` en el PHP que atiende HTTP y utiliza el comando de arranque documentado con `--no-reload`.
 
+### Fotos de perfumes en Cloudflare R2
+
+Cree un bucket para las fotos y un token de API de R2 con permiso de lectura y escritura de objetos limitado a ese bucket. Configure las cinco variables de R2 en el archivo `.env` de la API. [Tokens de R2](https://developers.cloudflare.com/r2/api/tokens/)
+
+Para servir las fotos, configure `R2_PUBLIC_URL` con el origen HTTPS de un dominio personalizado del bucket con Transformaciones de imágenes habilitadas, o de un Worker con acceso al bucket privado. `R2_IMAGE_VARIANTS` indica cuál de los dos sirve las variantes: `cloudflare` (el valor por defecto) para el dominio personalizado o `worker` para el Worker, sea en `workers.dev` o en un dominio propio. El Worker debe servir originales en `/perfumes/{archivo}` y variantes en `/imagenes/{ancho}/perfumes/{archivo}`. [Transformaciones de imágenes](https://developers.cloudflare.com/images/optimization/transformations/overview/) · [Acceso a R2 desde un Worker](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+
+El Worker de [entrega de fotos](deploy/cloudflare/archivum-fotos.mjs) usa el binding `CATALOG_PHOTOS` para el bucket y el binding `IMAGES` para las variantes de 320, 640 y 960 píxeles. Si se agota la cuota de transformaciones del plan Free, la ruta de la variante redirige al original. El Worker sirve cualquier foto bajo `perfumes/`: una foto que no deba verse se elimina del bucket. La caché de Cloudflare guarda cada foto hasta una hora, así que una foto borrada puede verse ese tiempo. [Binding de Images](https://developers.cloudflare.com/images/optimization/binding/) · [Cuota de Images Free](https://developers.cloudflare.com/images/pricing/)
+
+Las subidas de perfumes usan el disco público local cuando la configuración de R2 está incompleta. Los logos y las fotos locales existentes se sirven desde `/storage`. Las fotos subidas a R2 conservan su URL pública, así que mantenga disponible el dominio configurado al subirlas. La vitrina incluye variantes de 320, 640 y 960 píxeles y el navegador elige el tamaño según el espacio disponible.
+
+Las variantes y el archivo original se sirven desde el mismo dominio. Si Cloudflare no puede generar una variante, por ejemplo al alcanzar la cuota mensual del plan gratuito, `onerror=redirect` dirige el navegador a la foto original. [Cuota de Cloudflare Images](https://developers.cloudflare.com/images/pricing/#images-free) · [Redirección al original](https://developers.cloudflare.com/images/optimization/features/#onerror)
+
 Los ejemplos cURL de la sección siguiente usan sintaxis Bash para continuar líneas; en PowerShell puedes crear las mismas solicitudes en Postman o escribir el comando `curl.exe` en una sola línea.
 
 Un visitante crea su cuenta con `POST /api/v1/cuentas` (#101). Solo se piden `nombre` (hasta 120 caracteres), `correo` y `contrasena` (al menos 8 caracteres, `Password::defaults()`), como pide la Ley 8968. La cuenta nueva siempre es de cliente: `rol`, `business_id` o una tienda enviados en el cuerpo se ignoran, no se crea ninguna fila en `members` y tampoco en `customers`, que se crea al operar en una tienda (#62). La respuesta `201` trae el encabezado `Location` hacia `/api/v1/cuenta` y los mismos datos públicos que `GET /api/v1/cuenta`, nunca la contraseña, su hash ni un token: el registro no inicia sesión y el cliente llama después a `POST /api/v1/sesiones`. Un correo ya registrado, aunque cambien las mayúsculas, responde 422 `datos-invalidos` con el error en `errores.correo`; si dos registros simultáneos usan el mismo correo, la llave única de `users.email` deja pasar uno y el otro recibe ese mismo 422, nunca un 500. El límite por IP llega con #108.
@@ -421,6 +460,12 @@ Las guías independientes [Demostración de ONVO](../docs/demostracion-onvo.md) 
 | `DB_ADMIN_USERNAME`, `DB_ADMIN_PASSWORD` | Rol dueño del esquema, `archivum_owner`, y su contraseña. Lo usa la conexión `pgsql_admin` para migrar. |
 | `DB_SSLMODE` | Modo SSL de las conexiones. Por defecto, `prefer`. |
 | `ARCHIVUM_DEMO_PASSWORD` | Contraseña de las cuentas de los [datos de demostración](#datos-de-demostración). Se deja vacía fuera del desarrollo local. |
+| `R2_ACCESS_KEY_ID` | Identificador de la clave S3 del token de R2. |
+| `R2_SECRET_ACCESS_KEY` | Clave secreta S3 del token de R2. |
+| `R2_BUCKET` | Nombre del bucket de las fotos de perfumes. |
+| `R2_ENDPOINT` | URL HTTPS del endpoint S3 que muestra R2. |
+| `R2_PUBLIC_URL` | Origen HTTPS que sirve los originales y sus variantes, sin ruta. |
+| `ARCHIVUM_PLATFORM_ADMIN_EMAIL`, `ARCHIVUM_PLATFORM_ADMIN_PASSWORD` | Correo y contraseña de la cuenta que [administra la plataforma](#administrar-las-tiendas-de-la-plataforma), que `db:seed` abre solo si las dos tienen valor. La contraseña se deja vacía en `.env.example` y nunca se versiona. |
 | `SANCTUM_EXPIRATION` | Minutos que dura cada token de `POST /api/v1/sesiones` y de su renovación. Por defecto, `60`. |
 | `GEMINI_API_KEY` | Llave de la Gemini Developer API, que se crea gratis en Google AI Studio, para el recomendador con IA ([ADR 0012](../docs/adr/0012-ai-recommender-through-laravel-ai-with-gemini.md)). El proveedor y el modelo están fijos en `config/ai.php`. Sin llave, cada consulta a la IA falla y la recomendación sale por reglas (#120); las pruebas nunca llaman a Gemini. |
 
@@ -434,7 +479,7 @@ Los ajustes de cada tienda no son variables de entorno: se guardan en `businesse
 app/         Arranque del framework
 bootstrap/   Rutas, middleware y proveedores de la aplicación
 config/      Configuración: aplicación, autenticación (auth.php, sanctum.php), base de datos y colas
-database/    Roles (roles.sql), migraciones, factories y seeders
+database/    Submódulo migrations/ con esquema y roles.sql, factories y seeders
 lang/        Mensajes al usuario en español, con el inglés como respaldo
 routes/      Punto de entrada de las rutas de cada módulo
 src/         Código del producto por contexto y módulo: Domain, Application e Infrastructure
@@ -442,3 +487,21 @@ tests/       Pruebas unitarias, de funcionalidad y de arquitectura
 ```
 
 La arquitectura se describe en [docs/architecture.md](../docs/architecture.md).
+
+## Confirmaciones por WhatsApp
+
+En el archivo local `.env` de la API, configura `TWILIO_SID` con el Account SID, `TWILIO_TOKEN` con el Auth Token y `TWILIO_WHATSAPP_FROM` con el remitente de WhatsApp. Conserva las credenciales y los teléfonos fuera de Git.
+
+- **Sandbox.** Deja `TWILIO_WHATSAPP_MODE` vacío o usa `sandbox`. Usa el remitente compartido `+14155238886` y une cada número de prueba al sandbox. En `TWILIO_WHATSAPP_TEST_NUMBERS`, indica esos números en formato E.164, separados por comas. Las confirmaciones viajan como texto en español y requieren la ventana de 24 horas que abre el destinatario al escribir. [Guía del sandbox](https://www.twilio.com/docs/whatsapp/sandbox)
+- **Cuenta de pago.** Usa `TWILIO_WHATSAPP_MODE=business` y el número propio registrado como remitente de WhatsApp. Las confirmaciones abren la conversación, así que viajan como plantillas aprobadas por Meta y llegan a cualquier cliente con teléfono en E.164. Crea en el Content Template Builder dos plantillas de categoría *Utility* en español y copia su identificador `HX…` en `TWILIO_WHATSAPP_ORDER_CONTENT_SID` y `TWILIO_WHATSAPP_APPOINTMENT_CONTENT_SID`. Un evento sin plantilla aprobada se omite. [Plantillas de WhatsApp](https://www.twilio.com/docs/content)
+
+| Variable | Texto de la plantilla |
+| --- | --- |
+| `TWILIO_WHATSAPP_ORDER_CONTENT_SID` | `Recibimos tu pedido {{1}}. Consulta su estado y el saldo en Mis pedidos.` |
+| `TWILIO_WHATSAPP_APPOINTMENT_CONTENT_SID` | `Reservamos tu cita de prueba para el {{1}} (hora de la tienda). Referencia: {{2}}. Consulta los detalles en Mis citas.` |
+
+Los textos son los de `lang/es/notices.php`. El adaptador envía `{{1}}` y `{{2}}` en `ContentVariables`: la referencia del pedido, y la fecha y la referencia de la cita.
+
+Aplica las migraciones con `php artisan migrate --database=pgsql_admin`. Después de cambiar la configuración, ejecuta `php artisan config:clear` y reinicia el worker de la cola. Para comprobar el flujo, usa un cliente de demostración con su teléfono guardado en el perfil de la tienda. El formulario de registro no recoge el teléfono.
+
+Los avisos se encolan después de confirmar la operación. PostgreSQL registra un solo intento por aviso habilitado. Una plantilla ausente o inválida omite el evento correspondiente antes de registrar el intento. El adaptador nulo registra la omisión si falta la configuración del envío. Los errores de Twilio se registran sin credenciales ni datos del destinatario. El número público del botón se configura en la SPA con `VITE_STORE_WHATSAPP`.
