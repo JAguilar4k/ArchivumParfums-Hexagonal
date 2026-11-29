@@ -8,6 +8,8 @@
 # Cada valor se escribe sin mostrarse en pantalla. Enter deja el valor que ya tenía. Nada de esto entra al
 # repositorio: el .env está en .gitignore y queda con permisos 600.
 set -euo pipefail
+# El archivo temporal del .env nace solo legible por archivum.
+umask 077
 
 API_DIR=/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal
 ENV_FILE="$API_DIR/.env"
@@ -21,14 +23,27 @@ ask() {
     local name="$1" label="$2" value
     read -rsp "$label ($name, Enter para no cambiarlo): " value
     echo
-    if [[ -n "$value" ]]; then
-        if [[ "$value" == *'|'* || "$value" == *$'\n'* ]]; then
-            echo "  $name no puede llevar | ni saltos de línea; no se cambió." >&2
-            return
-        fi
-        sed -i "s|^$name=.*|$name=$value|" "$ENV_FILE"
-        echo "  $name actualizado."
+    if [[ -z "$value" ]]; then return 0; fi
+    # Entre comillas simples el .env toma el valor tal cual, con & \ $ # o espacios; solo ' no cabe.
+    if [[ "$value" == *"'"* || "$value" == *$'\n'* ]]; then
+        echo "  $name no puede llevar comillas simples ni saltos de línea; no se cambió." >&2
+        return 0
     fi
+    # awk recibe el valor por el entorno, así que ningún carácter se interpreta como en sed.
+    if ! NAME="$name" VALUE="$value" awk '
+        BEGIN { name = ENVIRON["NAME"]; value = ENVIRON["VALUE"] }
+        index($0, name "=") == 1 { print name "=\047" value "\047"; found = 1; next }
+        { print }
+        END { exit found ? 0 : 1 }
+    ' "$ENV_FILE" > "$ENV_FILE.tmp"; then
+        rm -f "$ENV_FILE.tmp"
+        echo "  $name no está en $ENV_FILE; no se cambió." >&2
+        return 0
+    fi
+    # cat conserva el dueño y los permisos 600 del .env.
+    cat "$ENV_FILE.tmp" > "$ENV_FILE"
+    rm -f "$ENV_FILE.tmp"
+    echo "  $name actualizado."
 }
 
 ask ONVO_SECRET_KEY "Llave secreta de prueba de ONVO (onvo_test_...)"
