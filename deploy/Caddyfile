@@ -1,18 +1,18 @@
 # ArchivumParfums en producción (#21): una sola dirección con HTTPS.
 # Caddy saca y renueva solo el certificado de Let's Encrypt para el dominio.
-# La API atiende /api, /up, /docs y /storage; todo lo demás es la SPA de archivum-web.
+# La API atiende /api, /up, /docs y /storage; todo lo demás es la SPA compilada desde Web.
 {$ARCHIVUM_DOMAIN} {
 	encode zstd gzip
 
 	@api path /api/* /up /docs /docs/* /storage/*
 	handle @api {
-		root * /srv/archivum/app/archivum-api-hexagonal/public
+		root * /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/public
 		php_fastcgi unix//run/php/php8.4-fpm-archivum.sock
 		file_server
 	}
 
 	handle {
-		root * /srv/archivum/app/archivum-web/dist
+		root * /srv/archivum/ArchivumParfums-Web/dist
 
 		# Los archivos de assets/ llevan el hash en el nombre; index.html se revalida siempre.
 		@assets path /assets/*

@@ -1,10 +1,10 @@
 # Despliegue en producción (#21)
 
-ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, PostgreSQL 18, un worker de la cola y el programador de Laravel. La decisión y sus alternativas están en el [ADR 0013](adr/0013-deploy-on-an-ovhcloud-vps.md). Los archivos del servidor están en [`deploy/`](../deploy/).
+ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, PostgreSQL 18, un worker de la cola y el programador de Laravel. La decisión y sus alternativas están en el [ADR 0014](adr/0014-deploy-on-an-ovhcloud-vps.md). Los archivos del servidor están en [`deploy/`](../deploy/). El servidor clona los tres repositorios del proyecto: Backend (este, con Base de datos como submódulo) y [Web](https://github.com/JAguilar4k/ArchivumParfums-Web) uno al lado del otro en `/srv/archivum`, como los deja `instalar.bat`, para que Web compile con el único `.env` de la API.
 
 | Dirección | Qué responde |
 | --- | --- |
-| `https://<dominio>/` | La tienda, `archivum-web` |
+| `https://<dominio>/` | La tienda, compilada desde Web |
 | `https://<dominio>/api/v1` | La API |
 | `https://<dominio>/up` | El chequeo de salud |
 | `https://<dominio>/api/v1/webhooks/onvo` | Los avisos de ONVO |
@@ -28,20 +28,24 @@ less provision.sh                      # leerlo antes de correrlo como root
 sudo bash provision.sh <dominio>
 ```
 
-El script tarda unos minutos. Instala los paquetes, cierra el cortafuegos salvo 22, 80 y 443, crea el usuario `archivum`, clona el repositorio en `/srv/archivum/app`, crea los roles `archivum_owner` y `archivum_app` con contraseñas al azar, escribe el `.env` de producción (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `ARCHIVUM_WEB_ORIGIN` y las direcciones de regreso de los pagos con el dominio) y publica la primera versión. Las contraseñas de la base quedan solo en ese `.env`, que tiene permisos 600.
+Para montar una rama de Backend que aún no está en `main`, se descarga `provision.sh` de esa rama y se corre con `sudo ARCHIVUM_BRANCH=<rama> bash provision.sh <dominio>`; `release.sh` sigue después esa rama. Cuando se fusione, se cambia con `sudo -u archivum git -C /srv/archivum/ArchivumParfums-Hexagonal switch main`.
+
+El script tarda unos minutos. Instala los paquetes, cierra el cortafuegos salvo 22, 80 y 443, crea el usuario `archivum`, clona Backend con su submódulo en `/srv/archivum/ArchivumParfums-Hexagonal` y Web en `/srv/archivum/ArchivumParfums-Web`, crea los roles `archivum_owner` y `archivum_app` con contraseñas al azar, escribe el `.env` de producción (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `ARCHIVUM_WEB_ORIGIN`, `VITE_API_URL` y las direcciones de regreso de los pagos con el dominio) y publica la primera versión. Las contraseñas de la base quedan solo en ese `.env`, que tiene permisos 600.
 
 ## 3. Poner las llaves
 
 ```bash
-sudo -u archivum bash /srv/archivum/app/deploy/secrets.sh
+sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/secrets.sh
 ```
 
-Pide, sin mostrarlas, la llave secreta y la pública de prueba de ONVO, el secreto de firma del webhook de ONVO, el Client ID, el Secret y el Webhook ID del sandbox de PayPal, la llave de Gemini y la contraseña de las cuentas de demostración. Enter deja un valor como estaba, así que se puede correr otra vez cuando llegue el secreto de un webhook.
+Pide, sin mostrarlas, la llave secreta y la pública de prueba de ONVO, el secreto de firma del webhook de ONVO, el Client ID, el Secret y el Webhook ID del sandbox de PayPal, la llave de Gemini, la contraseña de las cuentas de demostración, la de la cuenta de administrador de la plataforma (#347) y los datos de Cloudflare R2 para las fotos del catálogo. Enter deja un valor como estaba, así que se puede correr otra vez cuando llegue el secreto de un webhook.
 
-Con la contraseña de demostración puesta, cargar una sola vez los datos ficticios de los seeders (#27):
+Con las contraseñas puestas, cargar una sola vez los datos ficticios de los seeders (#27) y después el catálogo real de la tienda piloto (#355), que tarda unos minutos y se puede repetir sin duplicar perfumes:
 
 ```bash
-cd /srv/archivum/app/archivum-api-hexagonal && sudo -u archivum php artisan db:seed --force
+cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal
+sudo -u archivum php artisan db:seed --force
+sudo -u archivum php artisan db:seed --class='Database\Seeders\PilotCatalogSeeder' --force
 ```
 
 ## 4. Registrar los webhooks
@@ -78,10 +82,10 @@ Después de fusionar en `main`:
 
 ```bash
 ssh ubuntu@<dominio>
-sudo -u archivum bash /srv/archivum/app/deploy/release.sh
+sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/release.sh
 ```
 
-Trae `main`, instala las dependencias sin las de desarrollo (así `composer` no corre `archivum:install`), corre las migraciones con `archivum_owner`, guarda la configuración y las rutas en caché, compila la SPA y reinicia el worker. Al final consulta `/up`.
+Trae la rama de Backend con su submódulo y `main` de Web, instala las dependencias sin las de desarrollo (así `composer` no corre `archivum:install`), corre las migraciones con `archivum_owner`, guarda la configuración y las rutas en caché, compila la SPA y reinicia el worker. Al final consulta `/up`.
 
 Si se cambia el `.env` a mano, correr `php artisan config:cache` y reiniciar el worker (`sudo systemctl restart archivum-worker`), porque la configuración queda en caché.
 
@@ -89,7 +93,7 @@ Si se cambia el `.env` a mano, correr `php artisan config:cache` y reiniciar el 
 
 | Qué | Dónde |
 | --- | --- |
-| Errores de la API | `/srv/archivum/app/archivum-api-hexagonal/storage/logs/laravel.log` |
+| Errores de la API | `/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/storage/logs/laravel.log` |
 | Worker | `sudo journalctl -u archivum-worker -f` |
 | Peticiones y certificado | `/var/log/caddy/archivum.log` y `sudo journalctl -u caddy` |
 | Avisos de pago | La tabla `webhook_events`: su `status` y su `error` |
