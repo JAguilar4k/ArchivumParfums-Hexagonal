@@ -4,6 +4,14 @@
 {$ARCHIVUM_DOMAIN} {
 	encode zstd gzip
 
+	# Los encabezados de seguridad cubren la API y la SPA (API8 de OWASP).
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+
 	@api path /api/* /up /docs /docs/* /storage/*
 	handle @api {
 		root * /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/public
@@ -19,13 +27,6 @@
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@page not path /assets/*
 		header @page Cache-Control "no-cache"
-
-		header {
-			Strict-Transport-Security "max-age=31536000; includeSubDomains"
-			X-Content-Type-Options "nosniff"
-			X-Frame-Options "DENY"
-			Referrer-Policy "no-referrer"
-		}
 
 		try_files {path} /index.html
 		file_server
