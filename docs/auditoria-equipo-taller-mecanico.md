@@ -19,7 +19,7 @@ La API del taller mecánico protege bien lo más importante. Ninguna de las 124 
 
 El hallazgo más importante es que **una sola cuenta de cliente puede reservar todos los horarios de su taller**. En la prueba, una cuenta reservó diez citas seguidas y dejó el día sin ningún horario libre. El siguiente cliente que quiso reservar recibió "No hay un mecánico disponible". Como las citas se pueden pedir hasta siete días antes, la misma cuenta puede bloquear la semana entera. Para el negocio eso significa clientes reales que no logran reservar y personal que tiene que cancelar citas falsas una por una.
 
-En total hay **tres hallazgos de severidad media y dos de severidad baja**. Recomendamos atender primero el límite de citas activas por cliente (enviamos un pull request con esa corrección y su prueba) y después un límite de ritmo general para las operaciones de escritura.
+Las pruebas de inyección SQL (154 peticiones), de XSS y de valores extremos no encontraron ningún camino. En total hay **tres hallazgos de severidad media y tres de severidad baja**. Recomendamos atender primero el límite de citas activas por cliente (enviamos un pull request con esa corrección y su prueba) y después un límite de ritmo general para las operaciones de escritura.
 
 ## 1. Alcance
 
@@ -31,13 +31,11 @@ En total hay **tres hallazgos de severidad media y dos de severidad baja**. Reco
 
 ## 2. Método
 
-1. Se clonó el repositorio en una carpeta aparte, se instaló con su README y se levantó la API con PostgreSQL local. El seeder `TallerAccountsDemoSeeder` creó el taller A con una cuenta por rol. Con [`preparar-taller-b.php`](evidencia-investigacion-2/preparar-taller-b.php) se creó un taller B con las mismas cuatro cuentas. Todos los datos son ficticios y nada salió de la máquina.
-2. Con las cuentas del taller B se crearon datos reales por la API: horarios, servicio, especialidad, vehículo, inspección, cita y orden de trabajo.
-3. Con cada rol del taller A se intentó leer y modificar cada uno de esos recursos, cambiando el identificador del taller o del recurso en la URL y en el cuerpo ([`matriz-entre-talleres.py`](evidencia-investigacion-2/matriz-entre-talleres.py)).
-4. Se repitió dentro del mismo taller entre dos clientes, y entre roles sobre operaciones del personal.
-5. Se revisó el código de cada caso de uso con la lista del OWASP API Security Top 10 (edición 2023) y se confirmó cada sospecha con una petición real antes de anotarla.
-6. Se ejecutó `composer audit`, `npm audit` y una búsqueda de patrones de secretos sobre los 245 commits de todas las ramas.
-7. La suite del proyecto (1428 pruebas Pest) pasó en la copia local, salvo dos pruebas del contrato OpenAPI que dependen del `APP_URL` que usamos.
+1. Se clonó el repositorio en una carpeta aparte, se instaló con su README y se levantó la API con PostgreSQL local. El seeder `TallerAccountsDemoSeeder` creó el taller A con una cuenta por rol; con [`preparar-taller-b.php`](evidencia-investigacion-2/preparar-taller-b.php) se creó un taller B con las mismas cuatro cuentas y datos propios (horarios, servicio, vehículo, inspección, cita y orden de trabajo). Todo es ficticio y nada salió de la máquina.
+2. Con cada rol del taller A se intentó leer y modificar cada recurso del taller B, cambiando el identificador en la URL y en el cuerpo ([`matriz-entre-talleres.py`](evidencia-investigacion-2/matriz-entre-talleres.py)); se repitió dentro del mismo taller entre dos clientes y entre roles sobre operaciones del personal.
+3. Se revisó el código de cada caso de uso con la lista del OWASP API Security Top 10 (edición 2023) y se confirmó cada sospecha con una petición real antes de anotarla.
+4. Se ejecutó `composer audit`, `npm audit` y una búsqueda de patrones de secretos sobre los 245 commits de todas las ramas.
+5. La suite del proyecto (1428 pruebas Pest) pasó en la copia local, salvo dos pruebas del contrato OpenAPI que dependen del `APP_URL` que usamos.
 
 La severidad sigue la escala común del curso: **crítica** (datos de otro negocio u otra persona, o cobrar mal), **alta** (compromete seguridad o integridad con una condición adicional), **media** (degrada el servicio o la calidad sin comprometer datos) y **baja** (mejora recomendable).
 
@@ -52,19 +50,25 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 | API5 Autorización a nivel de función | **Correcto, con una excepción baja (H-04)** | Cliente, mecánico y dueño reciben 403 en las operaciones del personal (servicios, horarios, colaboradores, vehículos, trabajos). La excepción es que cualquier dueño puede registrar talleres nuevos. |
 | API6 Flujos de negocio sensibles | **Hallazgo (H-01)** | Una cuenta de cliente reservó todos los horarios de un día y dejó la agenda en cero. |
 | API7 Falsificación de peticiones del lado del servidor | **Correcto** | Ninguna operación recibe una URL del usuario. La verificación de PayPal solo acepta `cert_url` de `api.sandbox.paypal.com` o `api-m.sandbox.paypal.com`, y el punto final de Gemini está fijo en la configuración. |
-| API8 Configuración de seguridad | **Aceptable, con observaciones** | CORS responde `Access-Control-Allow-Origin: *`, pero sin credenciales y con el token Bearer solo en memoria, así que otro origen no puede usar la sesión de nadie. Faltan `X-Content-Type-Options`, `X-Frame-Options` o `frame-ancestors`, y se anuncia `X-Powered-By`. Los errores de la API siguen el RFC 9457 sin traza aunque `APP_DEBUG` esté encendido. |
+| API8 Configuración de seguridad | **Aceptable, con observaciones y un hallazgo bajo (H-06)** | CORS responde `Access-Control-Allow-Origin: *`, pero sin credenciales y con el token Bearer solo en memoria, así que otro origen no puede usar la sesión de nadie. Faltan `X-Content-Type-Options`, `X-Frame-Options` o `frame-ancestors`, y se anuncia `X-Powered-By`. Los errores siguen el RFC 9457 sin traza aunque `APP_DEBUG` esté encendido, pero un identificador no numérico en la ruta provoca un 500 en vez de un 404 (H-06). |
 | API9 Inventario | **Correcto, con una observación** | El contrato `openapi/v1.json` está versionado y una prueba falla si se desactualiza. `/docs/api` solo se sirve en entorno local. Falta la etiqueta `v-avance2`, que el curso usa para congelar la entrega. |
 | API10 Consumo inseguro de APIs | **Correcto (por lectura de código)** | La salida de Gemini pasa por `Diagnostic::validate` y el servicio recomendado se vuelve a buscar en el catálogo del taller. El webhook de ONVO exige firma HMAC, tolerancia de 300 s, cuenta y modo de prueba, guarda un hash para no procesar dos veces y vuelve a consultar el pago. PayPal se verifica con su API oficial. |
 
 ### Pruebas obligatorias de la pista
 
 - **Aislamiento entre talleres:** correcto. Se cambió el identificador del taller en la URL (`/talleres/2/...`) y en el cuerpo (`taller_id: 2`), y se usaron identificadores de reservas, trabajos, vehículos, servicios, especialidades y mecánicos del otro taller. Ninguna petición tuvo éxito.
-- **Control de acceso por rol:** correcto, salvo H-04. Una observación sin severidad: el rol dueño solo puede cambiar la capacidad física de su taller y recibe 403 en servicios, horarios y personal. Conviene confirmar que esa es la matriz de permisos deseada.
+- **Control de acceso por rol:** correcto, salvo H-04. Observación: el rol dueño solo puede cambiar la capacidad física de su taller; conviene confirmar que esa es la matriz de permisos deseada.
 - **Propiedad del recurso:** correcta para citas y pagos. Débil para vehículos, que no tienen dueño en el modelo (H-03).
 - **Dependencias:** hallazgo bajo (H-05). `npm audit` de producción no reporta avisos. Las seis alertas de npm son de dependencias de desarrollo.
 - **Secretos en el repositorio:** correcto. No hay `.env` en ningún commit, `.env.example` no trae valores y solo aparecen llaves sintéticas de prueba como `onvo_test_synthetic`.
 - **CORS:** aceptable, ver API8.
 - **Límites de tasa:** parcial, ver H-02.
+
+### Otras pruebas sin hallazgo
+
+- **Inyección SQL:** 154 peticiones con comillas, `UNION SELECT`, `OR 1=1` y `pg_sleep` en rutas y cuerpos ([`inyeccion-sql.py`](evidencia-investigacion-2/inyeccion-sql.py), [salida](evidencia-investigacion-2/resultado-inyeccion-sql.txt)) no produjeron ningún error de SQL ni retraso; las consultas usan parámetros y las cargas se guardan literales.
+- **XSS:** la API no tiene puntos de inyección (el cliente no usa `v-html` ni `{!! !!}`) y el HTML enviado se guarda como texto.
+- **Valores extremos, estados y cuentas:** precio negativo, año fuera de rango, `servicio_id` de 2^63 y fecha imposible se rechazan con 422, igual que las transiciones de estado inválidas; cambiar el correo exige la contraseña actual ([`pruebas-adicionales.py`](evidencia-investigacion-2/pruebas-adicionales.py)).
 
 ## 4. Hallazgos
 
@@ -112,6 +116,14 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 - **Cómo reproducirlo:** `composer audit --locked` sobre `c6d3e6a` reporta 14 avisos en 6 paquetes ([resultado](evidencia-investigacion-2/composer-audit-c6d3e6a.json)). Nueve ya estaban publicados antes del 18/11, por ejemplo CVE-2026-128083 en `laravel/framework` 13.36.0 (corregido en 13.40.0) y cinco en `symfony/http-foundation` 8.1.9. Ninguno de los cuatro flujos de trabajo ejecuta `composer audit`.
 - **Impacto para el negocio:** bajo hoy. Revisamos los avisos y ninguno tiene un camino de explotación en esta configuración: el proyecto no configura proxies de confianza ni usa `Concurrency`. El riesgo es no enterarse del próximo.
 - **Recomendación:** actualizar con `composer update laravel/framework symfony/*` y agregar un paso `composer audit` al flujo `pest.yml`.
+
+### H-06 · Baja · Un identificador no numérico en la ruta provoca un error 500, también sin sesión
+
+- **Dónde:** las rutas con un parámetro entero sin restricción (`whereNumber`) en `src/*/Infrastructure/Http/routes.php`, por ejemplo `GET /talleres/{taller}/servicios`, `GET /reservas/{reserva}` y `GET /vehiculos/{vehiculo}`.
+- **Riesgo OWASP:** API8, configuración de seguridad (y API4, por el ruido en el registro de errores).
+- **Cómo reproducirlo:** sin ninguna sesión, `GET /api/v1/talleres/abc/servicios` responde 500 ("Internal Server Error", RFC 9457) en vez de 404. Un identificador fuera del rango de `bigint`, como `GET /api/v1/vehiculos/99999999999999999999`, hace lo mismo. En total, 31 de las operaciones probadas con un id no numérico responden 500 por un `TypeError` de PHP que queda registrado en el nivel ERROR. Al menos una, el catálogo público de servicios, no exige token ([`pruebas-adicionales.py`](evidencia-investigacion-2/pruebas-adicionales.py), [salida](evidencia-investigacion-2/resultado-pruebas-adicionales.txt)).
+- **Impacto para el negocio:** un visitante sin cuenta puede llenar el registro de errores con peticiones triviales y disparar alertas falsas de monitoreo. No expone datos ni cambia nada.
+- **Recomendación:** restringir los parámetros de ruta a enteros con `->whereNumber('...')` en cada ruta, o un `Route::pattern` global, para que un identificador inválido responda 404.
 
 ## 5. Lo que está bien hecho
 

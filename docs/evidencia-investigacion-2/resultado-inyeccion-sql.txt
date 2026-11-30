@@ -1,0 +1,156 @@
+login email                            422  0.03s "'"
+login email                            422  0.01s '"'
+login email                            422  0.01s "' OR '1'='1"
+login email                            422  0.01s "' OR 1=1--"
+login email                            422  0.01s '1 OR 1=1'
+login email                            422  0.01s '1; DROP TABLE reservas--'
+login email                            422  0.01s "' UNION SELECT email,password,null,null,null,"
+login email                            422  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+login email                            422  0.01s "'; SELECT pg_sleep(5)--"
+login email                            422  0.01s "%' OR '%'='"
+login email                            422  0.01s "\\'"
+login email                            422  0.01s '1)) OR ((1=1'
+login email                            422  0.01s '$ne'
+login email                            422  0.01s "admin@taller.test'--"
+forgot-password email                  422  0.01s "'"
+forgot-password email                  422  0.01s '"'
+forgot-password email                  422  0.01s "' OR '1'='1"
+forgot-password email                  422  0.01s "' OR 1=1--"
+forgot-password email                  422  0.01s '1 OR 1=1'
+forgot-password email                  422  0.01s '1; DROP TABLE reservas--'
+forgot-password email                  422  0.01s "' UNION SELECT email,password,null,null,null,"
+forgot-password email                  422  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+forgot-password email                  422  0.01s "'; SELECT pg_sleep(5)--"
+forgot-password email                  422  0.01s "%' OR '%'='"
+forgot-password email                  422  0.01s "\\'"
+forgot-password email                  422  0.01s '1)) OR ((1=1'
+forgot-password email                  422  0.01s '$ne'
+forgot-password email                  422  0.01s "admin@taller.test'--"
+workspace vehicles ?q (personal)       200  0.24s "'"
+workspace vehicles ?q (personal)       200  0.01s '"'
+workspace vehicles ?q (personal)       200  0.01s "' OR '1'='1"
+workspace vehicles ?q (personal)       200  0.01s "' OR 1=1--"
+workspace vehicles ?q (personal)       200  0.01s '1 OR 1=1'
+workspace vehicles ?q (personal)       200  0.01s '1; DROP TABLE reservas--'
+workspace vehicles ?q (personal)       200  0.01s "' UNION SELECT email,password,null,null,null,"
+workspace vehicles ?q (personal)       200  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+workspace vehicles ?q (personal)       200  0.01s "'; SELECT pg_sleep(5)--"
+workspace vehicles ?q (personal)       200  0.01s "%' OR '%'='"
+workspace vehicles ?q (personal)       200  0.01s "\\'"
+workspace vehicles ?q (personal)       200  0.01s '1)) OR ((1=1'
+workspace vehicles ?q (personal)       200  0.01s '$ne'
+workspace vehicles ?q (personal)       200  0.01s "admin@taller.test'--"
+workspace services ?q (cliente)        200  0.23s "'"
+workspace services ?q (cliente)        200  0.01s '"'
+workspace services ?q (cliente)        200  0.01s "' OR '1'='1"
+workspace services ?q (cliente)        200  0.01s "' OR 1=1--"
+workspace services ?q (cliente)        200  0.01s '1 OR 1=1'
+workspace services ?q (cliente)        200  0.01s '1; DROP TABLE reservas--'
+workspace services ?q (cliente)        200  0.01s "' UNION SELECT email,password,null,null,null,"
+workspace services ?q (cliente)        200  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+workspace services ?q (cliente)        200  0.01s "'; SELECT pg_sleep(5)--"
+workspace services ?q (cliente)        200  0.01s "%' OR '%'='"
+workspace services ?q (cliente)        200  0.01s "\\'"
+workspace services ?q (cliente)        200  0.01s '1)) OR ((1=1'
+workspace services ?q (cliente)        200  0.01s '$ne'
+workspace services ?q (cliente)        200  0.01s "admin@taller.test'--"
+workspace reservations ?reservation_id 200  0.01s "'"
+workspace reservations ?reservation_id 200  0.01s '"'
+workspace reservations ?reservation_id 200  0.01s "' OR '1'='1"
+workspace reservations ?reservation_id 200  0.01s "' OR 1=1--"
+workspace reservations ?reservation_id 200  0.01s '1 OR 1=1'
+workspace reservations ?reservation_id 200  0.01s '1; DROP TABLE reservas--'
+workspace reservations ?reservation_id 200  0.01s "' UNION SELECT email,password,null,null,null,"
+workspace reservations ?reservation_id 200  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+workspace reservations ?reservation_id 200  0.01s "'; SELECT pg_sleep(5)--"
+workspace reservations ?reservation_id 200  0.01s "%' OR '%'='"
+workspace reservations ?reservation_id 200  0.01s "\\'"
+workspace reservations ?reservation_id 200  0.01s '1)) OR ((1=1'
+workspace reservations ?reservation_id 200  0.01s '$ne'
+workspace reservations ?reservation_id 200  0.01s "admin@taller.test'--"
+horarios-disponibles ?fecha            422  0.01s "'"
+horarios-disponibles ?fecha            422  0.01s '"'
+horarios-disponibles ?fecha            422  0.01s "' OR '1'='1"
+horarios-disponibles ?fecha            422  0.01s "' OR 1=1--"
+horarios-disponibles ?fecha            422  0.01s '1 OR 1=1'
+horarios-disponibles ?fecha            422  0.01s '1; DROP TABLE reservas--'
+horarios-disponibles ?fecha            422  0.01s "' UNION SELECT email,password,null,null,null,"
+horarios-disponibles ?fecha            422  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+horarios-disponibles ?fecha            422  0.01s "'; SELECT pg_sleep(5)--"
+horarios-disponibles ?fecha            422  0.01s "%' OR '%'='"
+horarios-disponibles ?fecha            422  0.02s "\\'"
+horarios-disponibles ?fecha            422  0.02s '1)) OR ((1=1'
+horarios-disponibles ?fecha            422  0.02s '$ne'
+horarios-disponibles ?fecha            422  0.02s "admin@taller.test'--"
+POST /reservas fecha/hora              422  0.01s "'"
+POST /reservas fecha/hora              422  0.01s '"'
+POST /reservas fecha/hora              422  0.01s "' OR '1'='1"
+POST /reservas fecha/hora              422  0.01s "' OR 1=1--"
+POST /reservas fecha/hora              422  0.01s '1 OR 1=1'
+POST /reservas fecha/hora              422  0.01s '1; DROP TABLE reservas--'
+POST /reservas fecha/hora              422  0.01s "' UNION SELECT email,password,null,null,null,"
+POST /reservas fecha/hora              422  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+POST /reservas fecha/hora              422  0.01s "'; SELECT pg_sleep(5)--"
+POST /reservas fecha/hora              422  0.01s "%' OR '%'='"
+POST /reservas fecha/hora              422  0.01s "\\'"
+POST /reservas fecha/hora              422  0.01s '1)) OR ((1=1'
+POST /reservas fecha/hora              422  0.01s '$ne'
+POST /reservas fecha/hora              422  0.01s "admin@taller.test'--"
+POST /reservas servicio_id             422  0.01s "'"
+POST /reservas servicio_id             422  0.01s '"'
+POST /reservas servicio_id             422  0.01s "' OR '1'='1"
+POST /reservas servicio_id             422  0.01s "' OR 1=1--"
+POST /reservas servicio_id             422  0.01s '1 OR 1=1'
+POST /reservas servicio_id             422  0.01s '1; DROP TABLE reservas--'
+POST /reservas servicio_id             422  0.01s "' UNION SELECT email,password,null,null,null,"
+POST /reservas servicio_id             422  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"
+POST /reservas servicio_id             422  0.01s "'; SELECT pg_sleep(5)--"
+POST /reservas servicio_id             422  0.01s "%' OR '%'='"
+POST /reservas servicio_id             422  0.01s "\\'"
+POST /reservas servicio_id             422  0.01s '1)) OR ((1=1'
+POST /reservas servicio_id             422  0.01s '$ne'
+POST /reservas servicio_id             422  0.01s "admin@taller.test'--"
+POST /vehiculos placa (personal)       201  0.02s "'"
+POST /vehiculos placa (personal)       201  0.01s '"'
+POST /vehiculos placa (personal)       201  0.01s "' OR '1'='1"
+POST /vehiculos placa (personal)       201  0.01s "' OR 1=1--"
+POST /vehiculos placa (personal)       201  0.01s '1 OR 1=1'
+POST /vehiculos placa (personal)       201  0.01s '1; DROP TABLE reservas--'
+POST /vehiculos placa (personal)       201  0.01s "' UNION SELECT email,password,null,null,null,"
+POST /vehiculos placa (personal)       201  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"  <-- REVISAR
+POST /vehiculos placa (personal)       201  0.01s "'; SELECT pg_sleep(5)--"  <-- REVISAR
+POST /vehiculos placa (personal)       201  0.01s "%' OR '%'='"
+POST /vehiculos placa (personal)       201  0.01s "\\'"
+POST /vehiculos placa (personal)       201  0.01s '1)) OR ((1=1'
+POST /vehiculos placa (personal)       201  0.01s '$ne'
+POST /vehiculos placa (personal)       201  0.01s "admin@taller.test'--"
+GET /reservas/{id} en la ruta          500  0.01s "'"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s '"'  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "' OR '1'='1"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "' OR 1=1--"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s '1 OR 1=1'  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s '1; DROP TABLE reservas--'  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "' UNION SELECT email,password,null,null,null,"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "'; SELECT pg_sleep(5)--"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "%' OR '%'='"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "\\'"  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s '1)) OR ((1=1'  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s '$ne'  <-- REVISAR
+GET /reservas/{id} en la ruta          500  0.01s "admin@taller.test'--"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "'"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s '"'  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "' OR '1'='1"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "' OR 1=1--"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s '1 OR 1=1'  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s '1; DROP TABLE reservas--'  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "' UNION SELECT email,password,null,null,null,"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "1' AND (SELECT pg_sleep(5)) IS NULL--"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "'; SELECT pg_sleep(5)--"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "%' OR '%'='"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "\\'"  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s '1)) OR ((1=1'  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s '$ne'  <-- REVISAR
+GET /talleres/{taller}/servicios       500  0.01s "admin@taller.test'--"  <-- REVISAR
+
+Total: 154 peticiones; 28 con 500; 2 con texto de error SQL; 0 lentas (>4 s)
