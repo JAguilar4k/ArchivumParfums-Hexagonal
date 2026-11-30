@@ -15,9 +15,9 @@ Investigación 2 del curso ISW-621, Programación en Ambiente Web II. Auditoría
 
 La API del taller mecánico protege bien lo más importante. Ninguna de las 124 peticiones que intentaron leer o cambiar datos de otro taller tuvo éxito, ni con la cuenta del personal, ni con la del dueño, ni con la del mecánico, ni con la del cliente. Un cliente tampoco puede ver ni cambiar las citas de otro cliente del mismo taller. Los campos sensibles que un atacante intentaría colar en el cuerpo de la petición (taller, cliente, estado, quién revisó) se rechazan. El inicio de sesión limita los intentos, los tokens vencen y se revocan al cerrar sesión o cambiar la contraseña, no hay secretos en el historial del repositorio y los webhooks de pago se verifican con firma y no se procesan dos veces.
 
-**No encontramos ningún hallazgo crítico ni alto.** Los problemas están en otro lado: la API confía en que cada usuario autenticado use la agenda de forma razonable, y no pone límites de cantidad ni de ritmo.
+**Tras pruebas en vivo y revisión de código exhaustivas, no encontramos ningún hallazgo crítico ni alto.** Los problemas están en otro lado: la API confía en que cada usuario autenticado use la agenda de forma razonable, y no pone límites de cantidad ni de ritmo.
 
-El hallazgo más importante es que **una sola cuenta de cliente puede reservar todos los horarios de su taller**. En la prueba, una cuenta reservó diez citas seguidas y dejó el día sin ningún horario libre. El siguiente cliente que quiso reservar recibió "No hay un mecánico disponible". Como las citas se pueden pedir hasta siete días antes, la misma cuenta puede bloquear la semana entera. Para el negocio eso significa clientes reales que no logran reservar y personal que tiene que cancelar citas falsas una por una.
+El hallazgo más importante es que **una sola cuenta de cliente puede reservar todos los horarios de su taller**. En la prueba, una cuenta reservó diez citas seguidas y dejó el día sin horario libre; el siguiente cliente recibió "No hay un mecánico disponible". Como las citas se piden hasta siete días antes, una cuenta puede bloquear la semana entera: clientes reales que no logran reservar y personal que cancela citas falsas una por una.
 
 Las pruebas de inyección SQL (154 peticiones), de XSS y de valores extremos no encontraron ningún camino. En total hay **tres hallazgos de severidad media y tres de severidad baja**. Recomendamos atender primero el límite de citas activas por cliente (enviamos un pull request con esa corrección y su prueba) y después un límite de ritmo general para las operaciones de escritura.
 
@@ -31,11 +31,11 @@ Las pruebas de inyección SQL (154 peticiones), de XSS y de valores extremos no 
 
 ## 2. Método
 
-1. Se clonó el repositorio en una carpeta aparte, se instaló con su README y se levantó la API con PostgreSQL local. El seeder `TallerAccountsDemoSeeder` creó el taller A con una cuenta por rol; con [`preparar-taller-b.php`](evidencia-investigacion-2/preparar-taller-b.php) se creó un taller B con las mismas cuatro cuentas y datos propios (horarios, servicio, vehículo, inspección, cita y orden de trabajo). Todo es ficticio y nada salió de la máquina.
+1. Se clonó el repositorio en una carpeta aparte, se instaló con su README y se levantó la API con PostgreSQL local. El seeder `TallerAccountsDemoSeeder` creó el taller A con una cuenta por rol; con [`preparar-taller-b.php`](evidencia-investigacion-2/preparar-taller-b.php) se creó un taller B con las mismas cuatro cuentas y datos propios (horarios, servicio, vehículo, cita y trabajo). Todo es ficticio y nada salió de la máquina.
 2. Con cada rol del taller A se intentó leer y modificar cada recurso del taller B, cambiando el identificador en la URL y en el cuerpo ([`matriz-entre-talleres.py`](evidencia-investigacion-2/matriz-entre-talleres.py)); se repitió dentro del mismo taller entre dos clientes y entre roles sobre operaciones del personal.
 3. Se revisó el código de cada caso de uso con la lista del OWASP API Security Top 10 (edición 2023) y se confirmó cada sospecha con una petición real antes de anotarla.
-4. Se ejecutó `composer audit`, `npm audit` y una búsqueda de patrones de secretos sobre los 245 commits de todas las ramas.
-5. La suite del proyecto (1428 pruebas Pest) pasó en la copia local, salvo dos pruebas del contrato OpenAPI que dependen del `APP_URL` que usamos.
+4. Se ejecutó `composer audit`, `npm audit` y un barrido de patrones de secretos sobre los 247 commits de las 17 ramas ([barrido-secretos](evidencia-investigacion-2/barrido-secretos.md)).
+5. La suite del proyecto (1428 pruebas Pest) pasó en la copia local, salvo dos del contrato OpenAPI que dependen de nuestro `APP_URL`.
 
 La severidad sigue la escala común del curso: **crítica** (datos de otro negocio u otra persona, o cobrar mal), **alta** (compromete seguridad o integridad con una condición adicional), **media** (degrada el servicio o la calidad sin comprometer datos) y **baja** (mejora recomendable).
 
@@ -43,7 +43,7 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 
 | Riesgo | Veredicto | Evidencia |
 |---|---|---|
-| API1 Autorización a nivel de objeto | **Correcto entre talleres; un caso menor dentro del taller (H-03)** | 124 de 124 peticiones del taller A contra recursos del taller B respondieron 403, 404 o 422 ([resultado](evidencia-investigacion-2/resultado-matriz-entre-talleres.txt)). Un cliente recibe 404 al leer, reprogramar, cancelar o consultar el saldo de la cita de otro cliente. Los repositorios filtran siempre por el `taller_id` del usuario autenticado, nunca por el de la URL. |
+| API1 Autorización a nivel de objeto | **Correcto entre talleres; un caso menor dentro del taller (H-03)** | 124 de 124 peticiones del taller A contra recursos del taller B respondieron 403, 404 o 422 ([resultado](evidencia-investigacion-2/resultado-matriz-entre-talleres.txt)). Un cliente recibe 404 sobre la cita de otro cliente. Los repositorios filtran siempre por el `taller_id` del usuario autenticado, nunca por el de la URL; lo mismo se confirmó en los pagos (saldo, captura, conciliación, devoluciones): [pagos entre talleres](evidencia-investigacion-2/resultado-cross-tenant-pagos.txt). |
 | API2 Autenticación | **Correcto** | Las 63 operaciones protegidas responden 401 sin token. El sexto intento fallido de inicio de sesión con el mismo correo responde 429 (5 por minuto por correo e IP, 30 por IP). Los tokens vencen a las 24 horas, el cierre de sesión revoca el token y el cambio de contraseña revoca los demás. Cambiar `X-Forwarded-For` no reinicia el contador. |
 | API3 Autorización a nivel de propiedad | **Correcto** | Diez intentos de asignación masiva (`taller_id`, `cliente_id`, `estado`, `revisado_por`, `colaborador_id`, `vehiculo_id`, `realizada_por`) se rechazaron con 422 o se ignoraron. Las respuestas no incluyen contraseñas, hashes ni nonces. |
 | API4 Consumo de recursos sin restricción | **Parcial (H-02)** | Hay límites en inicio de sesión, cuentas, IA, horarios disponibles, demostración y webhooks, y la paginación es fija de 15. Las demás operaciones de escritura no tienen límite: un cliente creó 100 órdenes de trabajo en 1,3 segundos. |
@@ -60,15 +60,15 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 - **Control de acceso por rol:** correcto, salvo H-04. Observación: el rol dueño solo puede cambiar la capacidad física de su taller; conviene confirmar que esa es la matriz de permisos deseada.
 - **Propiedad del recurso:** correcta para citas y pagos. Débil para vehículos, que no tienen dueño en el modelo (H-03).
 - **Dependencias:** hallazgo bajo (H-05). `npm audit` de producción no reporta avisos. Las seis alertas de npm son de dependencias de desarrollo.
-- **Secretos en el repositorio:** correcto. No hay `.env` en ningún commit, `.env.example` no trae valores y solo aparecen llaves sintéticas de prueba como `onvo_test_synthetic`.
+- **Secretos en el repositorio:** correcto. En las 17 ramas y 247 commits, el único archivo de entorno es `.env.example` y está vacío; las coincidencias de "clave en vivo" son cadenas de prueba que verifican su rechazo ([barrido](evidencia-investigacion-2/barrido-secretos.md)).
 - **CORS:** aceptable, ver API8.
 - **Límites de tasa:** parcial, ver H-02.
 
 ### Otras pruebas sin hallazgo
 
-- **Inyección SQL:** 154 peticiones con comillas, `UNION SELECT`, `OR 1=1` y `pg_sleep` en rutas y cuerpos ([`inyeccion-sql.py`](evidencia-investigacion-2/inyeccion-sql.py), [salida](evidencia-investigacion-2/resultado-inyeccion-sql.txt)) no produjeron ningún error de SQL ni retraso; las consultas usan parámetros y las cargas se guardan literales.
-- **XSS:** la API no tiene puntos de inyección (el cliente no usa `v-html` ni `{!! !!}`) y el HTML enviado se guarda como texto.
-- **Valores extremos, estados y cuentas:** precio negativo, año fuera de rango, `servicio_id` de 2^63 y fecha imposible se rechazan con 422, igual que las transiciones de estado inválidas; cambiar el correo exige la contraseña actual ([`pruebas-adicionales.py`](evidencia-investigacion-2/pruebas-adicionales.py)).
+- **Inyección SQL:** 154 peticiones con comillas, `UNION SELECT`, `OR 1=1` y `pg_sleep` ([`inyeccion-sql.py`](evidencia-investigacion-2/inyeccion-sql.py), [salida](evidencia-investigacion-2/resultado-inyeccion-sql.txt)) no dieron error de SQL ni retraso; las consultas usan parámetros y las cargas quedan literales. También se revisó el código: no hay SQL cruda con interpolación, ni `eval/exec/unserialize`, ni subida de archivos.
+- **XSS:** la API no tiene puntos de inyección (el cliente no usa `v-html`) y el HTML se guarda como texto.
+- **Valores extremos, estados y cuentas:** precio negativo, año fuera de rango, `servicio_id` de 2^63 y fecha imposible se rechazan con 422, igual que las transiciones inválidas; cambiar el correo exige la contraseña actual ([`pruebas-adicionales.py`](evidencia-investigacion-2/pruebas-adicionales.py)).
 
 ## 4. Hallazgos
 
@@ -130,15 +130,15 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 Vale la pena decirlo, porque es la mayor parte del sistema:
 
 - **El aislamiento no depende de la URL.** El taller sale siempre del usuario autenticado y cada repositorio lo usa en la consulta. Por eso cambiar `/talleres/2` o `taller_id` no sirve de nada.
-- **Las respuestas no filtran existencia.** Un recurso de otro taller o de otro cliente responde igual que uno inexistente.
-- **El cuerpo de la petición está cerrado.** Los campos que solo el servidor debe decidir se declaran prohibidos en la validación.
-- **Los pagos están bien defendidos:** montos calculados en el servidor, claves de idempotencia, verificación posterior con el proveedor, devoluciones solo para el personal y bloqueo por taller al tocar el acuerdo financiero.
+- **Las respuestas no filtran existencia.** Un recurso de otro taller responde igual que uno inexistente.
+- **El cuerpo está cerrado.** Los campos que solo decide el servidor se rechazan en la validación.
+- **Los pagos están bien defendidos:** montos calculados en el servidor, claves de idempotencia, verificación posterior con el proveedor, devoluciones solo para el personal y bloqueo por taller.
 - **Las cuentas están bien cuidadas:** contraseñas de 12 a 72 bytes, enlaces de verificación de un solo uso, revocación de sesiones y respuestas genéricas en la recuperación.
-- **Las pruebas acompañan:** el proyecto ya tiene matrices de acceso cruzado (`MatrizAccesoCruzadoTest`, `SanctumTenantIsolationTest`), y nuestras peticiones confirmaron lo que esas pruebas afirman.
+- **Las pruebas acompañan:** el proyecto ya tiene matrices de acceso cruzado y aislamiento, y nuestras peticiones confirmaron lo que afirman.
 
 ## 6. Recomendación principal
 
-Si el equipo solo puede atender una cosa antes de la entrega final, que sea **H-01**: limitar las citas activas por cliente dentro de la transacción de la reserva. Es un cambio de pocas líneas, ya tiene prueba en nuestro pull request y cierra el único camino que encontramos para dañar el negocio sin conocer ninguna contraseña ajena.
+Si el equipo solo puede atender una cosa antes de la entrega final, que sea **H-01**: limitar las citas activas por cliente dentro de la transacción de la reserva. Es un cambio de pocas líneas, ya tiene prueba en nuestro pull request y cierra el único camino que encontramos para dañar el negocio sin una contraseña ajena.
 
 ## 7. Comunicación con el equipo auditado
 
