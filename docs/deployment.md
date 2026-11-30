@@ -42,10 +42,11 @@ Pide, sin mostrarlas, la llave secreta y la pública de prueba de ONVO, el secre
 
 Con las contraseñas puestas, cargar una sola vez los datos ficticios de los seeders (#27) y después el catálogo real de la tienda piloto (#355), que tarda unos minutos y se puede repetir sin duplicar perfumes:
 
+Solo `archivum` puede entrar a `/srv/archivum`, así que el `cd` también corre como ese usuario:
+
 ```bash
-cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal
-sudo -u archivum php artisan db:seed --force
-sudo -u archivum php artisan db:seed --class='Database\Seeders\PilotCatalogSeeder' --force
+sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan db:seed --force'
+sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan db:seed --class="Database\Seeders\PilotCatalogSeeder" --force'
 ```
 
 ## 4. Registrar los webhooks

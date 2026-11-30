@@ -71,5 +71,5 @@ php artisan route:cache
 sudo /usr/bin/systemctl reload php8.4-fpm
 sudo /usr/bin/systemctl restart archivum-worker
 echo "Listo. Si la base está vacía, cargue los datos de demostración y el catálogo real con:"
-echo "  cd $API_DIR && php artisan db:seed --force"
-echo "  cd $API_DIR && php artisan db:seed --class='Database\\Seeders\\PilotCatalogSeeder' --force"
+echo "  sudo -u archivum bash -c 'cd $API_DIR && php artisan db:seed --force'"
+echo "  sudo -u archivum bash -c 'cd $API_DIR && php artisan db:seed --class=\"Database\\Seeders\\PilotCatalogSeeder\" --force'"
