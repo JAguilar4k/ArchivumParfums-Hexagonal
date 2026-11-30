@@ -48,7 +48,7 @@ ask() {
 
 ask ONVO_SECRET_KEY "Llave secreta de prueba de ONVO (onvo_test_...)"
 ask ONVO_PUBLISHABLE_KEY "Llave pública de prueba de ONVO"
-ask ONVO_WEBHOOK_SECRET "Secreto de firma del webhook de ONVO (whsec_...)"
+ask ONVO_WEBHOOK_SECRET "Secreto de firma del webhook de ONVO"
 ask PAYPAL_CLIENT_ID "Client ID del sandbox de PayPal"
 ask PAYPAL_CLIENT_SECRET "Secret del sandbox de PayPal"
 ask PAYPAL_WEBHOOK_ID "Webhook ID del sandbox de PayPal"

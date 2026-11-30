@@ -55,7 +55,7 @@ sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-ap
 
 1. Crear un webhook con la URL `https://<dominio>/api/v1/webhooks/onvo`.
 2. Elegir los eventos `checkout_session.succeeded`, `payment_intent.succeeded`, `payment_intent.failed` y `payment_intent.processing`.
-3. Copiar el secreto de firma (empieza por `whsec_`) y ponerlo en `ONVO_WEBHOOK_SECRET` con `secrets.sh`.
+3. Copiar el secreto de firma y ponerlo en `ONVO_WEBHOOK_SECRET` con `secrets.sh`.
 4. Usar *Probar conexión*: la API responde 200 a `webhook_endpoint.test` sin cambiar ningún pago.
 
 ONVO firma cada intento en `X-Onvo-Signature` con HMAC-SHA256 sobre `t.cuerpo`; la API rechaza con 401 una firma que no coincide o que tiene más de cinco minutos.
