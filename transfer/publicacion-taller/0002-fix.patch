@@ -1,0 +1,108 @@
+From 7212cd93c888fc307507e1d7afb58452773b08d1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:38:50 +0000
+Subject: [PATCH 2/2] fix(reservas): limitar las citas activas de cada cliente
+ por taller
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Un cliente puede tener como máximo tres citas pendientes, en revisión o
+confirmadas que no hayan terminado. El conteo corre bajo el mismo bloqueo
+del taller que la reserva, para que dos solicitudes paralelas no lo salten.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01KA8iY4YMCwxGVDYzjSb8pF
+---
+ .../Application/UseCases/RequestReservation.php   |  5 +++++
+ .../Reservations/Domain/Contracts/Repository.php  |  2 ++
+ .../Reservations/Domain/Entities/Reserva.php      | 15 +++++++++++++++
+ .../Repositories/EloquentRepository.php           | 10 ++++++++++
+ 4 files changed, 32 insertions(+)
+
+diff --git a/src/Booking/Reservations/Application/UseCases/RequestReservation.php b/src/Booking/Reservations/Application/UseCases/RequestReservation.php
+index ee39849..fe50be9 100644
+--- a/src/Booking/Reservations/Application/UseCases/RequestReservation.php
++++ b/src/Booking/Reservations/Application/UseCases/RequestReservation.php
+@@ -76,6 +76,11 @@ public function execute(
+                 throw RuleViolation::withMessages(['taller_id' => 'Selecciona un taller activo.']);
+             }
+ 
++            // Under the same lock, so parallel requests cannot exceed the limit.
++            Reserva::assertClientCanBook(
++                $this->repository->countActiveForClient($taller->id, $usuario->id, $this->clock->now())
++            );
++
+             // Re-read under lock: availability and agreement use the same current service.
+             $servicio = $this->lookup->lockRequestedService($servicio->id, $taller);
+             if ($servicio === null) {
+diff --git a/src/Booking/Reservations/Domain/Contracts/Repository.php b/src/Booking/Reservations/Domain/Contracts/Repository.php
+index f66dd4c..a239203 100644
+--- a/src/Booking/Reservations/Domain/Contracts/Repository.php
++++ b/src/Booking/Reservations/Domain/Contracts/Repository.php
+@@ -11,6 +11,8 @@ interface Repository
+ {
+     public function createReservation(array $values): State;
+ 
++    public function countActiveForClient(int $workshopId, int $clientId, Instant $now): int;
++
+     public function pageForActor(Actor $actor, int $page): Page;
+ 
+     public function findForActorWithService(int $id, Actor $actor): State;
+diff --git a/src/Booking/Reservations/Domain/Entities/Reserva.php b/src/Booking/Reservations/Domain/Entities/Reserva.php
+index 190fe18..5cf8738 100644
+--- a/src/Booking/Reservations/Domain/Entities/Reserva.php
++++ b/src/Booking/Reservations/Domain/Entities/Reserva.php
+@@ -12,6 +12,21 @@ final class Reserva extends State
+ {
+     public const MAX_ADVANCE_DAYS = 7;
+ 
++    /** One client account may hold at most this many upcoming reservations per workshop. */
++    public const MAX_ACTIVE_PER_CLIENT = 3;
++
++    /** States that still occupy the agenda, as in EloquentAgendaSource. */
++    public const ACTIVE_STATES = ['pendiente', 'en_revision', 'confirmada'];
++
++    public static function assertClientCanBook(int $activeReservations): void
++    {
++        if ($activeReservations >= self::MAX_ACTIVE_PER_CLIENT) {
++            throw RuleViolation::withMessages([
++                'fecha' => 'Ya tiene '.self::MAX_ACTIVE_PER_CLIENT.' citas activas en este taller. Cancele una o espere a que se atienda antes de solicitar otra.',
++            ]);
++        }
++    }
++
+     public static function assertWorkAllowsCancellation(?State $work): void
+     {
+         if ($work !== null && in_array($work->estado, ['en_proceso', 'finalizado'], true)) {
+diff --git a/src/Booking/Reservations/Infrastructure/Persistence/Repositories/EloquentRepository.php b/src/Booking/Reservations/Infrastructure/Persistence/Repositories/EloquentRepository.php
+index d622496..e24d1c7 100644
+--- a/src/Booking/Reservations/Infrastructure/Persistence/Repositories/EloquentRepository.php
++++ b/src/Booking/Reservations/Infrastructure/Persistence/Repositories/EloquentRepository.php
+@@ -4,6 +4,7 @@
+ 
+ use Illuminate\Support\Facades\DB;
+ use Src\Booking\Reservations\Domain\Contracts\Repository;
++use Src\Booking\Reservations\Domain\Entities\Reserva;
+ use Src\Booking\Reservations\Infrastructure\Persistence\Models\ReservaModel;
+ use Src\Booking\Reservations\Infrastructure\Persistence\Models\SolicitudCancelacionModel;
+ use Src\Scheduling\WorkAssignments\Infrastructure\Persistence\Models\TrabajoTallerModel;
+@@ -22,6 +23,15 @@ public function createReservation(array $values): State
+         return $this->mapper->required(ReservaModel::create($this->mapper->values($values)));
+     }
+ 
++    public function countActiveForClient(int $workshopId, int $clientId, Instant $now): int
++    {
++        return ReservaModel::where('taller_id', $workshopId)
++            ->where('cliente_id', $clientId)
++            ->whereIn('estado', Reserva::ACTIVE_STATES)
++            ->where('fin_programado', '>', $now->format('Y-m-d H:i:s'))
++            ->count();
++    }
++
+     public function pageForActor(Actor $actor, int $page): Page
+     {
+         return $this->mapper->page(ReservaModel::visibleTo($actor)->with('servicio')->orderBy('inicio_programado')->orderBy('id')->paginate(15, ['*'], 'page', $page));
+-- 
+2.43.0
+

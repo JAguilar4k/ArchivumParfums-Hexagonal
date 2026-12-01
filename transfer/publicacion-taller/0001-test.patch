@@ -1,0 +1,118 @@
+From d967a7470730b62302bcf6fb5a0893e0b249534d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:38:50 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?test(reservas):=20cubrir=20el=20l=C3=ADmite?=
+ =?UTF-8?q?=20de=20citas=20activas=20por=20cliente?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Una sola cuenta de cliente podía reservar todos los horarios del taller.
+La prueba falla sin el límite: la cuarta cita activa responde 201.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01KA8iY4YMCwxGVDYzjSb8pF
+---
+ .../ReservaLimiteCitasActivasTest.php         | 90 +++++++++++++++++++
+ 1 file changed, 90 insertions(+)
+ create mode 100644 tests/Feature/Reservations/ReservaLimiteCitasActivasTest.php
+
+diff --git a/tests/Feature/Reservations/ReservaLimiteCitasActivasTest.php b/tests/Feature/Reservations/ReservaLimiteCitasActivasTest.php
+new file mode 100644
+index 0000000..958e550
+--- /dev/null
++++ b/tests/Feature/Reservations/ReservaLimiteCitasActivasTest.php
+@@ -0,0 +1,90 @@
++<?php
++
++use Carbon\Carbon;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Src\Booking\Reservations\Infrastructure\Persistence\Models\ReservaModel as Reserva;
++use Src\Catalog\Services\Infrastructure\Persistence\Models\ServicioModel as Servicio;
++use Src\Identity\Users\Infrastructure\Persistence\Models\UserModel as User;
++use Src\Staff\Mechanics\Infrastructure\Persistence\Models\ColaboradorModel as Colaborador;
++use Src\Staff\Mechanics\Infrastructure\Persistence\Models\HorarioMecanicoModel as HorarioMecanico;
++use Src\Workshops\OpeningHours\Infrastructure\Persistence\Models\HorarioTallerModel as HorarioTaller;
++use Src\Workshops\Profile\Infrastructure\Persistence\Models\TallerModel as Taller;
++
++uses(RefreshDatabase::class);
++
++beforeEach(function () {
++    Carbon::setTestNow(Carbon::parse('2026-10-18 08:00:00'));
++
++    $this->fecha = Carbon::now()->next(Carbon::MONDAY)->toDateString();
++
++    $this->taller = Taller::create(['nombre' => 'Taller Principal', 'activo' => true, 'capacidad_fisica' => 1]);
++
++    $this->cliente = User::factory()->create(['taller_id' => $this->taller->id, 'rol' => 'cliente']);
++    $this->otroCliente = User::factory()->create(['taller_id' => $this->taller->id, 'rol' => 'cliente']);
++
++    $this->servicio = Servicio::create([
++        'taller_id' => $this->taller->id,
++        'nombre' => 'Cambio de aceite',
++        'duracion_minutos' => 60,
++        'precio' => 15000,
++        'activo' => true,
++    ]);
++
++    HorarioTaller::create([
++        'taller_id' => $this->taller->id,
++        'dia_semana' => 1,
++        'hora_apertura' => '08:00',
++        'hora_cierre' => '17:00',
++        'cerrado' => false,
++    ]);
++
++    $mecanico = Colaborador::create([
++        'taller_id' => $this->taller->id,
++        'nombre' => 'Mecánico Principal',
++        'tipo' => 'mecanico',
++        'activo' => true,
++    ]);
++
++    HorarioMecanico::create([
++        'colaborador_id' => $mecanico->id,
++        'dia_semana' => 1,
++        'hora_inicio' => '08:00',
++        'hora_fin' => '17:00',
++        'descanso' => false,
++    ]);
++
++    $this->solicitar = fn (User $cliente, string $hora) => $this->actingAs($cliente)->postJson('/api/v1/reservas', [
++        'servicio_id' => $this->servicio->id,
++        'fecha' => $this->fecha,
++        'hora' => $hora,
++    ]);
++});
++
++it('impide que un cliente ocupe la agenda con más citas activas que el límite', function () {
++    foreach (['08:00', '09:00', '10:00'] as $hora) {
++        ($this->solicitar)($this->cliente, $hora)->assertCreated();
++    }
++
++    ($this->solicitar)($this->cliente, '11:00')
++        ->assertUnprocessable()
++        ->assertJsonValidationErrors('fecha');
++
++    expect(Reserva::where('cliente_id', $this->cliente->id)->count())->toBe(3);
++
++    // The rest of the agenda stays available for other clients.
++    ($this->solicitar)($this->otroCliente, '11:00')->assertCreated();
++});
++
++it('no cuenta las citas canceladas ni las que ya terminaron', function () {
++    foreach (['08:00', '09:00', '10:00'] as $hora) {
++        ($this->solicitar)($this->cliente, $hora)->assertCreated();
++    }
++
++    Reserva::where('cliente_id', $this->cliente->id)->orderBy('id')->first()->update(['estado' => 'cancelada']);
++
++    ($this->solicitar)($this->cliente, '11:00')->assertCreated();
++
++    Carbon::setTestNow(Carbon::parse($this->fecha.' 15:00:00'));
++
++    ($this->solicitar)($this->cliente, '16:00')->assertCreated();
++});
+-- 
+2.43.0
+
