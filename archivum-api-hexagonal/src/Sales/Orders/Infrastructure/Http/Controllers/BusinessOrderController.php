@@ -20,11 +20,10 @@ final readonly class BusinessOrderController
 {
     public function index(IndexOrders $request, ListBusinessOrders $listOrders): AnonymousResourceCollection
     {
-        $orders = $listOrders->execute($request->filled('estado') ? $request->string('estado')->toString() : null);
-        $page = $request->integer('pagina', 1);
-        $perPage = $request->integer('por_pagina', 15);
+        $page = $listOrders->execute($request->filled('estado') ? $request->string('estado')->toString() : null,
+            $request->integer('pagina', 1), $request->integer('por_pagina', 15));
 
-        return OrderResource::collection(new LengthAwarePaginator(array_slice($orders, ($page - 1) * $perPage, $perPage), count($orders), $perPage, $page,
+        return OrderResource::collection(new LengthAwarePaginator($page->items, $page->total, $page->perPage, $page->page,
             ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'pagina']));
     }
 
