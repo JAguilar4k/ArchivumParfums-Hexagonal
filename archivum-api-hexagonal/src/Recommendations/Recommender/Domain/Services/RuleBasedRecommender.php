@@ -42,22 +42,11 @@ final readonly class RuleBasedRecommender
     {
         $preferences = $this->preferences($this->plain($text), $catalog);
 
-        $matches = [];
-        foreach ($catalog as $perfume) {
-            if ($preferences->budget !== null && ! $perfume->fitsBudget($preferences->budget)) {
-                continue;
-            }
-
-            $match = $this->match($perfume, $preferences);
-
-            // A perfume that shares nothing with the text has nothing to build its reason from: it is not recommended.
-            if ($match->score() > 0) {
-                $matches[] = $match;
-            }
-        }
-
-        // The best first; usort keeps the order of the showcase among perfumes with the same score.
-        usort($matches, fn (RuleMatch $first, RuleMatch $second): int => $second->score() <=> $first->score());
+        // A perfume that shares nothing with the text has nothing to build its reason from: it is not recommended.
+        $matches = array_values(array_filter(
+            array_column($this->ranked($preferences, $catalog), 'match'),
+            fn (RuleMatch $match): bool => $match->score() > 0,
+        ));
 
         return new Recommendation(
             RecommendationOrigin::Rules,
@@ -67,6 +56,50 @@ final readonly class RuleBasedRecommender
                 array_slice($matches, 0, Recommendation::MAX_PERFUMES),
             ),
         );
+    }
+
+    /**
+     * The perfumes of the showcase worth sending to the AI for the text, at most $limit, the ones that share the most
+     * with it first. A showcase of thousands of perfumes would otherwise travel whole to the provider on every request:
+     * hundreds of thousands of tokens that cost money and time and may not fit the 10 s limit (R50). Perfumes over the
+     * budget are left out, since the validation discards them anyway (R49); when few perfumes share something with the
+     * text, the rest of the showcase fills the list in its order, so the AI can still read what the rules do not.
+     *
+     * @param  list<CatalogPerfume>  $catalog  The perfumes of the store's showcase.
+     * @return list<CatalogPerfume>
+     */
+    public function shortlist(string $text, array $catalog, int $limit): array
+    {
+        if (count($catalog) <= $limit) {
+            return $catalog;
+        }
+
+        $preferences = $this->preferences($this->plain($text), $catalog);
+
+        return array_slice(array_column($this->ranked($preferences, $catalog), 'perfume'), 0, $limit);
+    }
+
+    /**
+     * The perfumes of the showcase within the budget, each with what it shares with the preferences, the best first.
+     * usort keeps the order of the showcase among perfumes with the same score.
+     *
+     * @param  list<CatalogPerfume>  $catalog
+     * @return list<array{perfume: CatalogPerfume, match: RuleMatch}>
+     */
+    private function ranked(CustomerPreferences $preferences, array $catalog): array
+    {
+        $ranked = [];
+        foreach ($catalog as $perfume) {
+            if ($preferences->budget !== null && ! $perfume->fitsBudget($preferences->budget)) {
+                continue;
+            }
+
+            $ranked[] = ['perfume' => $perfume, 'match' => $this->match($perfume, $preferences)];
+        }
+
+        usort($ranked, fn (array $first, array $second): int => $second['match']->score() <=> $first['match']->score());
+
+        return $ranked;
     }
 
     /**

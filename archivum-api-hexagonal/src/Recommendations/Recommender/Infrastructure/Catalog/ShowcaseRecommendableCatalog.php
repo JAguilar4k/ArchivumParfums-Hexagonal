@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Src\Recommendations\Recommender\Infrastructure\Catalog;
 
-use Src\Catalog\Showcase\Infrastructure\Persistence\Models\ShowcaseNoteModel;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection;
 use Src\Catalog\Showcase\Infrastructure\Persistence\Models\ShowcasePerfumeModel;
-use Src\Catalog\Showcase\Infrastructure\Persistence\Models\ShowcaseTagModel;
-use Src\Catalog\Showcase\Infrastructure\Persistence\Models\ShowcaseVariantModel;
 use Src\Recommendations\Recommender\Application\Contracts\RecommendableCatalog;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogVariant;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
+use stdClass;
 
 /**
  * Reads the catalog of the recommender from the read models of the showcase (#48), so both apply the one rule of what a
@@ -27,52 +31,91 @@ final readonly class ShowcaseRecommendableCatalog implements RecommendableCatalo
     /**
      * The AI may take up to its limit to answer, so the request does not run inside a transaction (business:route,context):
      * the catalog is read in a short transaction of its own, pinned to the store for the row-level policies.
+     *
+     * A showcase may hold thousands of perfumes with tens of thousands of notes, so the rows are read as plain records
+     * instead of models: hydrating every perfume with its relations took most of a second on each request with the
+     * pilot catalog (self-audit of December 2026). The rule of what a visitor may see is still the one of the showcase
+     * models: scopeVisible for the perfumes and the relation of the sellable presentations for the prices.
      */
     public function perfumes(): array
     {
         $businessId = $this->context->current()->value;
 
-        return $this->transaction->run($businessId, fn (): array => array_values(
-            ShowcasePerfumeModel::query()
-                ->visible()
-                ->where('business_id', $businessId)
-                ->with(['sellableVariants', 'tags', 'notes'])
+        return $this->transaction->run($businessId, function () use ($businessId): array {
+            $visible = fn (): Builder => ShowcasePerfumeModel::query()->visible()->where('business_id', $businessId);
+
+            $variants = $this->rowsOf(fn (ShowcasePerfumeModel $perfume): HasMany => $perfume->sellableVariants(), $visible(), $businessId, ['perfume_id', 'size_ml', 'sale_price']);
+            $tags = $this->rowsOf(fn (ShowcasePerfumeModel $perfume): HasMany => $perfume->tags(), $visible(), $businessId, ['perfume_id', 'kind', 'value']);
+            $notes = $this->rowsOf(fn (ShowcasePerfumeModel $perfume): HasMany => $perfume->notes(), $visible(), $businessId, ['perfume_id', 'note']);
+
+            return array_values($visible()
                 ->orderByRaw('lower(brand), lower(name), id')
-                ->get()
-                ->map(fn (ShowcasePerfumeModel $model): CatalogPerfume => $this->toPerfume($model))
-                ->all(),
-        ));
+                ->toBase()
+                ->get(['id', 'brand', 'name', 'concentration', 'family'])
+                ->map(fn (stdClass $perfume): CatalogPerfume => $this->toPerfume(
+                    $perfume,
+                    $variants->get($perfume->id, new Collection),
+                    $tags->get($perfume->id, new Collection),
+                    $notes->get($perfume->id, new Collection),
+                ))
+                ->all());
+        });
     }
 
-    private function toPerfume(ShowcasePerfumeModel $model): CatalogPerfume
+    /**
+     * The rows of one relation of the showcase perfume for every visible perfume of the store, by perfume, keeping the
+     * conditions and the order of the relation.
+     *
+     * @param  Closure(ShowcasePerfumeModel): HasMany<covariant Model, ShowcasePerfumeModel>  $relation
+     * @param  Builder<ShowcasePerfumeModel>  $visible
+     * @param  list<string>  $columns
+     * @return Collection<array-key, Collection<int, stdClass>>
+     */
+    private function rowsOf(Closure $relation, Builder $visible, string $businessId, array $columns): Collection
     {
-        $tags = ['time_of_day' => [], 'climate' => [], 'occasion' => []];
-        foreach ($model->tags->sortBy('value') as $tag) {
-            /** @var ShowcaseTagModel $tag */
+        /** @var HasMany<covariant Model, ShowcasePerfumeModel> $query */
+        $query = Relation::noConstraints(fn (): HasMany => $relation(new ShowcasePerfumeModel));
+
+        return $query->getQuery()
+            ->where('business_id', $businessId)
+            ->whereIn('perfume_id', $visible->select('id'))
+            ->toBase()
+            ->get($columns)
+            ->groupBy('perfume_id');
+    }
+
+    /**
+     * @param  Collection<int, stdClass>  $variants
+     * @param  Collection<int, stdClass>  $tags
+     * @param  Collection<int, stdClass>  $notes
+     */
+    private function toPerfume(stdClass $model, Collection $variants, Collection $tags, Collection $notes): CatalogPerfume
+    {
+        $tagsByKind = ['time_of_day' => [], 'climate' => [], 'occasion' => []];
+        foreach ($tags->sortBy('value') as $tag) {
             match ($tag->kind) {
-                'time_of_day' => $tags['time_of_day'][] = $tag->value,
-                'climate' => $tags['climate'][] = $tag->value,
-                default => $tags['occasion'][] = $tag->value,
+                'time_of_day' => $tagsByKind['time_of_day'][] = (string) $tag->value,
+                'climate' => $tagsByKind['climate'][] = (string) $tag->value,
+                default => $tagsByKind['occasion'][] = (string) $tag->value,
             };
         }
 
         // A note may be in more than one layer of the pyramid; the recommender only needs its name once.
-        $notes = [];
-        foreach ($model->notes->sortBy('note') as $note) {
-            /** @var ShowcaseNoteModel $note */
-            $notes[mb_strtolower($note->note)] ??= $note->note;
+        $names = [];
+        foreach ($notes->sortBy('note') as $note) {
+            $names[mb_strtolower((string) $note->note)] ??= (string) $note->note;
         }
 
         return new CatalogPerfume(
-            $model->id,
-            $model->brand,
-            $model->name,
-            $model->concentration,
-            $model->family,
-            array_values($notes),
-            $tags,
-            array_values($model->sellableVariants->map(
-                fn (ShowcaseVariantModel $variant): CatalogVariant => new CatalogVariant($variant->size_ml, (int) $variant->sale_price),
+            (string) $model->id,
+            (string) $model->brand,
+            (string) $model->name,
+            $model->concentration === null ? null : (string) $model->concentration,
+            $model->family === null ? null : (string) $model->family,
+            array_values($names),
+            $tagsByKind,
+            array_values($variants->map(
+                fn (stdClass $variant): CatalogVariant => new CatalogVariant((int) $variant->size_ml, (int) $variant->sale_price),
             )->all()),
         );
     }
