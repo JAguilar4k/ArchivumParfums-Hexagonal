@@ -124,7 +124,7 @@ Cada regla debería tener al menos una prueba que la nombre, y cada issue cita e
 
 - **R23.** Un pedido puede llevar botellas (bajo pedido) y decants.
 - **R24.** Al crear el pedido se cobra el 50 % de las botellas más el 100 % de los decants que no se paguen con paquete; el resto de las botellas se paga al entregar. El porcentaje configurado se aplica una sola vez sobre el total de las botellas y se redondea al colón superior; el pedido conserva ese porcentaje aunque cambie después la configuración. Si lo que toca cobrar es ₡0, el pedido se confirma sin pasar por la pasarela.
-- **R25.** Al crear el pedido se reservan los ml de sus decants. Si no se paga en 30 min (**supuesto**), el pedido vence y los ml se liberan.
+- **R25.** Al crear el pedido se reservan los ml de sus decants. Si no se paga en 30 min (**supuesto**), el pedido vence y los ml se liberan. Un cliente tiene como máximo 2 pedidos pendientes de pago a la vez en una tienda; un tercero se rechaza con un conflicto hasta que pague, cancele o venza uno de ellos.
 - **R26.** Con el pago confirmado, el pedido pasa a `confirmed`: los ml reservados se consumen al preparar los decants y las botellas esperan su orden de compra.
 - **R27.** Cuando la orden de compra se recibe, sus pedidos ligados pasan a `ready` y se avisa al cliente.
 - **R28.** La entrega es en persona o por retiro y se coordina fuera del sistema (WhatsApp, o el extra de WhatsApp). El dueño marca `delivered` cuando no queda saldo.
