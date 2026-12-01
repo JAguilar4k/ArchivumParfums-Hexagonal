@@ -48,6 +48,11 @@ final class HoldLockedOrderForCompetingOperation implements OrderRepository
         return $this->orders->nextLineId();
     }
 
+    public function countPendingPayment(string $customerId): int
+    {
+        return $this->orders->countPendingPayment($customerId);
+    }
+
     public function find(OrderId $id, bool $forUpdate = false): ?Order
     {
         $order = $this->orders->find($id, $forUpdate);

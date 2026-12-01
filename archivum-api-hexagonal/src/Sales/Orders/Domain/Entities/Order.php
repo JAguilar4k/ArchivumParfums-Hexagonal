@@ -24,6 +24,13 @@ final class Order
      */
     public const int MAX_LINES = 20;
 
+    /**
+     * Largest number of orders a customer may have waiting for their payment in one store at a time (R25): each one
+     * keeps its decant ml reserved until it is paid or expires, so without a limit one customer could hold the whole
+     * stock of a bottle with orders they never pay.
+     */
+    public const int MAX_PENDING_PAYMENT = 2;
+
     /** @param list<OrderLine> $lines */
     private function __construct(
         public readonly OrderId $id,
