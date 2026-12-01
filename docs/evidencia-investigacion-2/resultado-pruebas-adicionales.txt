@@ -1,0 +1,65 @@
+== Identificadores no numéricos en la ruta (personal del taller A)
+  404 POST /auth/email/verify/{id}/{hash}
+  404 GET /auth/users/{id}
+  500 GET /talleres/{taller}/capacidad-fisica
+  500 PUT /talleres/{taller}/capacidad-fisica
+  500 GET /talleres/{taller}/servicios
+  500 GET /talleres/{taller}/cierres-excepcionales
+  500 PUT /talleres/{taller}/cierres-excepcionales
+  500 PATCH /colaboradores/{colaborador}
+  500 PUT /colaboradores/{colaborador}/especialidades
+  500 GET /talleres/{taller}/horarios-disponibles
+  500 GET /talleres/{taller}/disponibilidad
+  500 POST /talleres/{taller}/horas-extraordinarias
+  500 GET /mecanicos/{mecanico}/horarios
+  500 PUT /mecanicos/{mecanico}/horarios
+  500 GET /talleres/{taller}/horarios
+  500 PUT /talleres/{taller}/horarios
+  404 POST /vehiculos/{vehiculo}/inspecciones
+  500 POST /reservas/{reserva}/sandbox
+  500 POST /reservas/{reserva}/pagos
+  500 GET /reservas/{reserva}/saldo
+  500 POST /pagos/{pago}/sincronizacion
+  500 POST /pagos/{pago}/captura
+  500 POST /pagos/{pago}/conciliacion
+  500 POST /movimientos/{movimiento}/devoluciones
+  500 POST /devoluciones/{devolucion}/conciliacion
+  500 GET /reservas/{reserva}
+  500 PATCH /reservas/{reserva}
+  500 PATCH /reservas/{reserva}/cancelar
+  500 PATCH /servicios/{servicio}
+  500 PATCH /servicios/{servicio}/activar
+  500 PATCH /servicios/{servicio}/desactivar
+  500 PATCH /solicitudes-cancelacion/{solicitud}/resolver
+  500 GET /talleres/{taller}
+  404 POST /reservas/{reserva}/trabajos
+  404 PUT /reservas/{reserva}/trabajos/{trabajo}
+  500 PATCH /trabajos/{trabajo}/mecanico
+  404 PATCH /trabajos/{trabajo}/confirmar
+  404 POST /inspecciones/{inspeccion}/trabajos
+  404 PATCH /trabajos/{trabajo}/estado
+  404 PATCH /trabajos/{trabajo}/iniciar
+  404 PATCH /trabajos/{trabajo}/finalizar
+  404 POST /trabajos/{trabajo}/observaciones
+  404 POST /trabajos/{trabajo}/repuestos
+  404 GET /trabajos/{trabajo}
+  404 GET /vehiculos/{vehiculo}
+  404 GET /workspace/{section}
+  -> 31 operaciones responden 500
+Sin sesión: GET /talleres/abc/servicios: 500 {"type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "Ocurrió un error interno. Inténtelo nuevamente más tarde."}
+Id fuera de rango: GET /vehiculos/99999999999999999999: 500 {"type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "Ocurrió un error interno. Inténtelo nuevamente más tarde."}
+== Valores extremos
+precio negativo: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"precio": ["The precio field must be at least 0."]}}
+capacidad negativa: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"capacidad_fisica": ["The capacidad fisica field must be at least 1."]}}
+año fuera de rango: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"anio": ["The anio field must be between 1886 and 2100."]}}
+servicio_id 2^63: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"servicio_id": ["The servicio id field must be an integer."]}}
+fecha imposible: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"fecha": ["The fecha field must match the format Y-m-d."]}}
+== Cuentas
+perfil con rol y taller: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"request": ["La solicitud contiene campos no permitidos."]}}
+correo de otra cuenta: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"current_password": ["Confirma la contraseña actual para cambiar el correo."]}}
+verificar el correo de otra cuenta: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+login: correo inexistente: 401 {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "No fue posible completar la solicitud."}
+== Máquina de estados de trabajos
+finalizar sin iniciar: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"estado": ["La transición de estado solicitada no está permitida."]}}
+estado arbitrario: 422 {"type": "about:blank", "title": "Unprocessable Content", "status": 422, "detail": "Los datos proporcionados no son válidos.", "errors": {"estado": ["La transición de estado solicitada no está permitida."]}}
+HTML en observación (se guarda como texto): 200 {"message": "Observación registrada correctamente.", "data": {"trabajo_id": 107, "taller_id": 1, "usuario_id": 1, "observacion": "<img src=x onerror=alert(1)>", "updated_at": "2026-11-30T01:45:24.000000Z", "created_at": "2026-11-30T01:45:24.000000Z", "id": 2}}

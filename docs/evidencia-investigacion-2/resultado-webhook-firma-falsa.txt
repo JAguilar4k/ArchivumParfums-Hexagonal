@@ -1,0 +1,10 @@
+== Forjados: deben responder 401 (firma no válida) ==
+1. sin cabecera de firma: 401 {"type":"about:blank","title":"Unauthorized","status":401,"detail":"No fue posible completar la solicitud."}
+2. firma con secreto equivocado: 401 {"type":"about:blank","title":"Unauthorized","status":401,"detail":"No fue posible completar la solicitud."}
+3. v1 basura (64 hex): 401 {"type":"about:blank","title":"Unauthorized","status":401,"detail":"No fue posible completar la solicitud."}
+4. firma correcta pero caducada (t-400s): 401 {"type":"about:blank","title":"Unauthorized","status":401,"detail":"No fue posible completar la solicitud."}
+5. sin t, solo v1 correcta: 401 {"type":"about:blank","title":"Unauthorized","status":401,"detail":"No fue posible completar la solicitud."}
+
+== Control positivo: firma correcta con el secreto real ==
+   (debe PASAR el 401 y llegar a la validación/proceso del cuerpo)
+6. firma correcta, cuerpo válido: 202 {"received":true}

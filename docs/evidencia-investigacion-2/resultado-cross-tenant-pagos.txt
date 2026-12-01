@@ -1,0 +1,32 @@
+== Control: el dueño del recurso (cliente B) sí accede a lo suyo ==
+B_cliente GET /reservas/1/saldo: 200 {"data": {"remaining": {"minor": 2500000, "currency": "CRC"}, "status": "unpaid", "grossReceived": {"minor": 0, "currency": "CRC"}, "refunded": {"minor": 0, "currency": "CRC"}, "collectible": {"minor": 2500000, "currency": "CRC"}, "total": {"minor": 2500000, "currency": "CRC"}, "received": {"minor":
+B_cliente POST /pagos/1/sincronizacion: 200 {"data": {"id": 1, "agreementId": 1, "reservationId": 1, "provider": "onvo", "mode": "advance", "amount": {"minor": 750000, "currency": "CRC"}, "status": "cancelled", "reference": null, "checkoutUrl": null, "method": "checkout"}}
+
+== Entre talleres: el taller A contra el pago 1 / reserva 1 del taller B ==
+A_personal GET /reservas/1/saldo: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /reservas/1/pagos: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /pagos/1/sincronizacion: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /pagos/1/captura: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /pagos/1/conciliacion: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /movimientos/1/devoluciones: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_personal POST /devoluciones/1/conciliacion: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+
+A_cliente GET /reservas/1/saldo: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_cliente POST /reservas/1/pagos: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_cliente POST /pagos/1/sincronizacion: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_cliente POST /pagos/1/captura: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_cliente POST /pagos/1/conciliacion: 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
+A_cliente POST /movimientos/1/devoluciones: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_cliente POST /devoluciones/1/conciliacion: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+
+A_dueno GET /reservas/1/saldo: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /reservas/1/pagos: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /pagos/1/sincronizacion: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /pagos/1/captura: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /pagos/1/conciliacion: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /movimientos/1/devoluciones: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_dueno POST /devoluciones/1/conciliacion: 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+
+== Directorio de usuarios e inspecciones entre talleres ==
+A_personal GET /auth/users/8 (usuario del taller B): 403 {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "No tiene permisos para realizar esta operación."}
+A_personal POST /vehiculos/1/inspecciones (vehículo del taller B): 404 {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "El recurso solicitado no existe."}
