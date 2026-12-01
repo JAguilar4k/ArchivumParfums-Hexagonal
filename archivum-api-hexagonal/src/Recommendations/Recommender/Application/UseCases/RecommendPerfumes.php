@@ -21,6 +21,12 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 final readonly class RecommendPerfumes
 {
     /**
+     * The most perfumes of the showcase the AI reads on each request. About 50 perfumes are some 6 000 tokens of
+     * catalog; the pilot showcase whole, about 2 500 perfumes, was some 280 000 (self-audit of December 2026).
+     */
+    public const int MAX_AI_CATALOG = 50;
+
+    /**
      * Receive the showcase of the store, the mask of the contact data, the AI, the check of what it answers with the
      * record of what it discards, and the recommender without AI.
      */
@@ -36,7 +42,8 @@ final readonly class RecommendPerfumes
     /**
      * Recommend up to five perfumes of the showcase of the store of the address for what the customer describes (R48).
      * Only the text, without the emails and phones it may carry, and the catalog reach the AI (R51): this use case does
-     * not even know who asks. What the AI suggests is checked against the catalog (R49), and when the AI fails, runs
+     * not even know who asks. The AI reads only the perfumes that share the most with the text, at most
+     * MAX_AI_CATALOG. What the AI suggests is checked against the catalog it read (R49), and when the AI fails, runs
      * out of time or nothing it suggests is valid, the rules recommender answers instead (R50). Brand, name and prices
      * always come from the catalog.
      */
@@ -89,8 +96,10 @@ final readonly class RecommendPerfumes
             return $this->rules->recommend($text, $catalog);
         }
 
+        $shortlist = $this->rules->shortlist($text, $catalog, self::MAX_AI_CATALOG);
+
         try {
-            $validation = $this->validator->validate($this->ai->recommend($text, $catalog), $catalog);
+            $validation = $this->validator->validate($this->ai->recommend($text, $shortlist), $shortlist);
 
             if ($validation->discarded !== []) {
                 $this->discarded->record($validation->discarded);

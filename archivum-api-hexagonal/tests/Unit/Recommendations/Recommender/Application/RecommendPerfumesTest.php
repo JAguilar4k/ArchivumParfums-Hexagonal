@@ -193,3 +193,45 @@ it('does not ask the AI when the showcase is empty, and recommends nothing', fun
     expect($ai->received)->toBe([])
         ->and($result)->toEqual(new RecommendationResult('rules', [], null, null, null, 50_000, []));
 });
+
+it('R50: sends the AI at most MAX_AI_CATALOG perfumes of a large showcase, the ones that share the most with the text first', function () {
+    // A showcase larger than the limit: vanilla perfumes at the end of its order, where a cut by position would drop them.
+    $plain = array_map(
+        fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a10-%012d', $index), 'Casa Ficticia', "Agua {$index}", null, null, ['Bergamota'],
+            ['time_of_day' => ['day'], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
+        range(1, RecommendPerfumes::MAX_AI_CATALOG + 30),
+    );
+    $vanilla = array_map(
+        fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a11-%012d', $index), 'Casa Ficticia', "Vainilla {$index}", null, null, ['Vainilla'],
+            ['time_of_day' => ['night'], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
+        range(1, 3),
+    );
+    $ai = FakeAiRecommender::failing();
+
+    recommendPerfumes($ai, [...$plain, ...$vanilla])->execute('Algo con vainilla para la noche.');
+
+    $sent = $ai->received[0]['catalog'];
+    expect($sent)->toHaveCount(RecommendPerfumes::MAX_AI_CATALOG)
+        ->and(array_slice($sent, 0, 3))->toEqual($vanilla)
+        ->and(array_slice($sent, 3))->toEqual(array_slice($plain, 0, RecommendPerfumes::MAX_AI_CATALOG - 3));
+});
+
+it('R49: checks what the AI suggests against the perfumes it read, not the whole showcase', function () {
+    $catalog = array_map(
+        fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a10-%012d', $index), 'Casa Ficticia', "Agua {$index}", null, null, [],
+            ['time_of_day' => [], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
+        range(1, RecommendPerfumes::MAX_AI_CATALOG + 1),
+    );
+    $unread = end($catalog);
+    $discarded = new RecordingDiscardedSuggestions;
+    $ai = FakeAiRecommender::answering(new Recommendation(
+        RecommendationOrigin::Ai,
+        new CustomerPreferences([], null, null, null, null),
+        [new SuggestedPerfume($unread->id, 'Un perfume que la IA no recibió.')],
+    ));
+
+    $result = recommendPerfumes($ai, $catalog, $discarded)->execute('Algo elegante.');
+
+    expect($result->origin)->toBe('rules')
+        ->and($discarded->recorded)->toBe([[DiscardCause::NotInCatalog]]);
+});

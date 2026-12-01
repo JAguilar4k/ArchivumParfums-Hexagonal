@@ -145,3 +145,26 @@ it('suggests nothing when the text shares nothing with the showcase', function (
 
     expect($recommendation)->toEqual(new Recommendation(RecommendationOrigin::Rules, new CustomerPreferences([], null, null, null, null), []));
 });
+
+it('shortlists the whole showcase for the AI when it fits the limit, in its order', function (): void {
+    $showcase = array_values(rulesShowcase());
+
+    expect((new RuleBasedRecommender(new FakeRuleReasons))->shortlist('Algo para regalar.', $showcase, 4))->toBe($showcase);
+});
+
+it('shortlists for the AI the perfumes that share the most with the text, then the rest of the showcase in its order', function (): void {
+    $showcase = rulesShowcase();
+
+    $shortlist = (new RuleBasedRecommender(new FakeRuleReasons))->shortlist('Rosa para la tarde.', array_values($showcase), 3);
+
+    expect($shortlist)->toBe([$showcase['rose'], $showcase['amber'], $showcase['citrus']]);
+});
+
+it('leaves out of the shortlist the perfumes over the budget', function (): void {
+    $showcase = rulesShowcase();
+
+    // The amber one starts at ₡62 000 and the rose one at ₡70 000; the leather one has no presentation for sale.
+    $shortlist = (new RuleBasedRecommender(new FakeRuleReasons))->shortlist('Algo para la noche, máximo 65 mil.', array_values($showcase), 3);
+
+    expect($shortlist)->toBe([$showcase['amber'], $showcase['citrus']]);
+});
