@@ -147,6 +147,56 @@ it('returns 409 and rolls back the complete cart when the second bottle is short
     assertDatabaseHas('decant_bottles', ['id' => $first->id, 'reserved_ml' => 0, 'remaining_ml' => 100]);
 });
 
+it('R25: returns 409 to a third unpaid order of the customer and stores nothing of it', function () {
+    $business = actingAsCustomer();
+    StoredOrders::create($business);
+    StoredOrders::create($business);
+    $bottle = DecantBottleModel::factory()->create(['business_id' => $business->business->id]);
+
+    postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
+        ->assertConflict()->assertJsonPath('type', rtrim((string) config('app.url'), '/').'/problemas/conflicto')
+        ->assertJsonPath('detail', 'Ya tiene 2 pedidos pendientes de pago en esta tienda. Pague o cancele uno antes de hacer otro.');
+
+    $this->scopeQueriesTo($business->business->id);
+    assertDatabaseCount('orders', 2);
+    assertDatabaseCount('decant_movements', 0);
+    assertDatabaseHas('decant_bottles', ['id' => $bottle->id, 'reserved_ml' => 0, 'remaining_ml' => 100]);
+});
+
+it('R25: counts only the unpaid orders of the customer in that store', function (string $other) {
+    $business = actingAsCustomer();
+    StoredOrders::create($business);
+    StoredOrders::create($business, $other);
+    $bottle = DecantBottleModel::factory()->create(['business_id' => $business->business->id]);
+
+    postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
+        ->assertCreated()->assertJsonPath('data.estado', 'pendiente_de_pago');
+})->with(['confirmed', 'cancelled', 'expired', 'delivered']);
+
+it('R25: still accepts a free order and orders of other customers or other stores when the limit is reached', function () {
+    $business = actingAsCustomer();
+    StoredOrders::create($business);
+    StoredOrders::create($business);
+    $free = StoredPerfumes::create($business->business->id, variants: [[100, 0, 0]]);
+
+    postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [
+        ['presentacion_id' => $free->variants[0]->id->value, 'cantidad' => 1],
+    ]])->assertCreated()->assertJsonPath('data.estado', 'confirmado');
+
+    $otherStore = StaffedBusiness::create();
+    $this->scopeQueriesTo($otherStore->business->id);
+    $bottle = DecantBottleModel::factory()->create(['business_id' => $otherStore->business->id]);
+    postJson('/api/v1/tiendas/'.$otherStore->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
+        ->assertCreated();
+
+    $this->scopeQueriesTo($business->business->id);
+    $otherCustomer = UserModel::factory()->create();
+    Sanctum::actingAs($otherCustomer, ['*']);
+    $ownBottle = DecantBottleModel::factory()->create(['business_id' => $business->business->id]);
+    postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $ownBottle->id, 'ml' => 5]]])
+        ->assertCreated();
+});
+
 it('lists only the customer own orders across two businesses with global pagination', function () {
     $first = actingAsCustomer();
     $second = StaffedBusiness::create();
