@@ -102,6 +102,8 @@ if [[ ! -f "$API_DIR/.env" ]]; then
     set_env APP_DEBUG false
     set_env APP_URL "https://$DOMAIN"
     set_env LOG_LEVEL warning
+    # Un archivo por día, conservado 14 días (config/logging.php), para que el registro no llene el disco.
+    set_env LOG_STACK daily
     set_env DB_PASSWORD "${APP_PASSWORD:?Los roles ya existían: ponga DB_PASSWORD y DB_ADMIN_PASSWORD a mano}"
     set_env DB_ADMIN_PASSWORD "$OWNER_PASSWORD"
     set_env ARCHIVUM_DEMO_PASSWORD ""

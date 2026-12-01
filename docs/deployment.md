@@ -90,11 +90,13 @@ Trae la rama de Backend con su submódulo y `main` de Web, instala las dependenc
 
 Si se cambia el `.env` a mano, correr `php artisan config:cache` y reiniciar el worker (`sudo systemctl restart archivum-worker`), porque la configuración queda en caché.
 
+Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `laravel.log` que crece sin límite. Para pasarlo al registro diario, poner `LOG_STACK=daily` en su `.env` y seguir el paso anterior; el `laravel.log` viejo se puede guardar o borrar a mano.
+
 ## Dónde mirar cuando algo falla
 
 | Qué | Dónde |
 | --- | --- |
-| Errores de la API | `/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/storage/logs/laravel.log` |
+| Errores de la API | `/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/storage/logs/laravel-AAAA-MM-DD.log`, un archivo por día que se borra a los 14 días |
 | Worker | `sudo journalctl -u archivum-worker -f` |
 | Peticiones y certificado | `/var/log/caddy/archivum.log` y `sudo journalctl -u caddy` |
 | Avisos de pago | La tabla `webhook_events`: su `status` y su `error` |
