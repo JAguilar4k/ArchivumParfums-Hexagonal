@@ -51,6 +51,12 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         return $model === null ? null : $this->toDomain($model);
     }
 
+    public function countPendingPayment(string $customerId): int
+    {
+        return OrderModel::query()->where('business_id', $this->business->current()->value)
+            ->where('customer_id', $customerId)->where('status', OrderStatus::PendingPayment->value)->count();
+    }
+
     /** @return list<Order> */
     public function all(?string $userId = null, ?OrderStatus $status = null): array
     {

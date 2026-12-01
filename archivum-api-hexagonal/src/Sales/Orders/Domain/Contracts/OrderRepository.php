@@ -18,6 +18,9 @@ interface OrderRepository
 
     public function save(Order $order): void;
 
+    /** Count the orders of a customer of the current store that still wait for their payment. */
+    public function countPendingPayment(string $customerId): int;
+
     /** Store the aggregate only while its row still has the status it was read with; answer whether it did. */
     public function saveIfStatus(Order $order, OrderStatus $expected): bool;
 }

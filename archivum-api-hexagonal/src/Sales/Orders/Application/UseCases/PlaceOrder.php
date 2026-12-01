@@ -14,6 +14,7 @@ use Src\Sales\Orders\Application\DTOs\PlaceOrderCommand;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
 use Src\Sales\Orders\Domain\Entities\Order;
 use Src\Sales\Orders\Domain\Entities\OrderLine;
+use Src\Sales\Orders\Domain\Exceptions\OrderConflictException;
 use Src\Sales\Orders\Domain\ValueObjects\OrderLineKind;
 use Src\Sales\Orders\Domain\ValueObjects\OrderStatus;
 use Src\Shared\Domain\Contracts\BusinessContext;
@@ -31,7 +32,9 @@ final readonly class PlaceOrder
      * (R25, R26, R34); the order does not charge it (R24). The packs are locked before the lines that name them are
      * saved, and then the bottles, each pack and each bottle in the order of its identifier, as every transaction that
      * changes several of them does, so two transactions never wait for each other. An order that waits for its payment
-     * is checked again at its deadline, when it expires if it is still unpaid (R25).
+     * is checked again at its deadline, when it expires if it is still unpaid (R25). A customer may have at most
+     * Order::MAX_PENDING_PAYMENT unpaid orders in the store: the customer is locked first, before the packs and the
+     * bottles, so two orders placed at once are counted one after the other.
      */
     public function execute(PlaceOrderCommand $command): Order
     {
@@ -49,6 +52,14 @@ final readonly class PlaceOrder
 
             $at = new DateTimeImmutable($command->placedAt);
             $order = Order::create($this->orders->nextId(), $this->business->current(), $this->customers->findOrCreate($command->userId), $lines, $at, $at->modify('+'.$settings['expiry_minutes'].' minutes'), $settings['deposit_percent']);
+
+            if ($order->status === OrderStatus::PendingPayment) {
+                $this->customers->lock($order->customerId);
+
+                if ($this->orders->countPendingPayment($order->customerId) >= Order::MAX_PENDING_PAYMENT) {
+                    throw new OrderConflictException('orders.too_many_pending', ['max' => Order::MAX_PENDING_PAYMENT]);
+                }
+            }
 
             $redeemed = array_filter($order->lines, fn (OrderLine $line): bool => $line->decantPackId !== null);
             uasort($redeemed, fn (OrderLine $a, OrderLine $b): int => strcmp((string) $a->decantPackId, (string) $b->decantPackId));
