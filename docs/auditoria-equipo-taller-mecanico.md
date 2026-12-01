@@ -144,7 +144,7 @@ Si el equipo solo puede atender una cosa antes de la entrega final, que sea **H-
 
 | Producto | Estado |
 |---|---|
-| Issues en el repositorio auditado, uno por hallazgo | Pendientes de publicar |
-| Pull request de corrección de H-01 | Pendiente de publicar |
+| Issues, uno por hallazgo | [#288](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/288) (H-01), [#289](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/289), [#290](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/290), [#291](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/291), [#292](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/292), [#293](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/293) |
+| Pull request de corrección de H-01 | [#294](https://github.com/Danna-uma/taller-mecanico-plataforma/pull/294) |
 
 Ningún hallazgo es crítico, así que no hizo falta el aviso previo al docente que pide el enunciado para esos casos. Cada hallazgo se comunica al equipo auditado por su issue antes de la presentación.
