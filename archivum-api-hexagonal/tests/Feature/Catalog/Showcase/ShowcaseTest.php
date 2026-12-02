@@ -10,6 +10,7 @@ use Src\Catalog\Perfumes\Domain\ValueObjects\NoteLayer;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Catalog\Perfumes\Domain\ValueObjects\TimeOfDay;
+use Src\Decants\Bottles\Infrastructure\Persistence\Models\DecantBottleModel;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\Catalog\StoredPerfumes;
@@ -116,6 +117,39 @@ it('does not count the price of a presentation that cannot be sold', function ()
         ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_maximo=59000&texto=mixto'))->toBe([]);
 });
 
+it('keeps, with con_decants, only the perfumes with an open bottle whose free ml fit the smallest decant size', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    $bottle = fn (string $variantId, int $remaining, int $reserved = 0): DecantBottleModel => DecantBottleModel::factory()
+        ->forPresentation($first, $variantId, 75)->withRemainingMl($remaining)->create(['reserved_ml' => $reserved]);
+    $open = StoredPerfumes::create($first, 'Decants', 'Abierta', variants: [[75, 85000, 85000]]);
+    $almostEmpty = StoredPerfumes::create($first, 'Decants', 'Casi vacía', variants: [[75, 85000, 85000]]);
+    $unsellable = StoredPerfumes::create($first, 'Decants', 'Sin precio', variants: [[50, 60000, 60000], [75, null, null]]);
+    $empty = StoredPerfumes::create($first, 'Decants', 'Vacía', variants: [[75, 85000, 85000]]);
+    $bottle($open->variants[0]->id->value, 7, 2);
+    $bottle($almostEmpty->variants[0]->id->value, 3, 2);
+    $bottle($unsellable->variants[1]->id->value, 75);
+    $bottle($empty->variants[0]->id->value, 0);
+    DecantBottleModel::factory()->create();
+
+    expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe(['Abierta'])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?con_decants=true'))->toBe(['Abierta'])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?con_decants=0'))->toHaveCount(8)
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1&texto=oud'))->toBe([])
+        ->and(showcaseNames(TwoBusinesses::SECOND, '?con_decants=1'))->toBe([]);
+});
+
+it('uses the decant sizes of the store to decide whether a bottle still offers decants', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    $perfume = StoredPerfumes::create($first, 'Decants', 'Abierta', variants: [[75, 85000, 85000]]);
+    DecantBottleModel::factory()->forPresentation($first, $perfume->variants[0]->id->value, 75)->withRemainingMl(7)->create(['reserved_ml' => 2]);
+
+    DB::table('businesses')->where('id', $first)->update(['settings' => json_encode(['decant_sizes_ml' => [10]], JSON_THROW_ON_ERROR)]);
+    expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe([]);
+
+    DB::table('businesses')->where('id', $first)->update(['settings' => json_encode(['decant_sizes_ml' => [10, 5]], JSON_THROW_ON_ERROR)]);
+    expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe(['Abierta']);
+});
+
 it('combines the filters', function () {
     expect(showcaseNames(TwoBusinesses::FIRST, '?momento=dia&clima=calido'))->toBe(['Sal Marina', 'Alba de Azahar'])
         ->and(showcaseNames(TwoBusinesses::FIRST, '?momento=dia&clima=calido&precio_maximo=100000'))->toBe(['Alba de Azahar'])
@@ -168,6 +202,7 @@ it('answers 422 to a filter that cannot match anything', function (string $query
     'climate outside the list' => ['?clima=hirviendo', 'clima'],
     'negative price' => ['?precio_maximo=-1', 'precio_maximo'],
     'price that is not a number' => ['?precio_maximo=barato', 'precio_maximo'],
+    'decants that is not yes or no' => ['?con_decants=quizas', 'con_decants'],
     'page zero' => ['?pagina=0', 'pagina'],
     'size over the maximum' => ['?por_pagina=101', 'por_pagina'],
 ]);
