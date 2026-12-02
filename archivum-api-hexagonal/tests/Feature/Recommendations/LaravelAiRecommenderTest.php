@@ -194,6 +194,7 @@ it('R50: reports an error of the provider as unavailable, without letting an exc
 it('logs the cause and the duration of a failure, never the text of the customer', function (Closure $answer, string $cause, int $atLeastMs): void {
     Sleep::fake();
     Http::fake([GEMINI_INTERACTIONS => $answer]);
+    Log::shouldReceive('info')->zeroOrMoreTimes();
     Log::shouldReceive('warning')->once()->with('The AI recommender is unavailable.', Mockery::on(
         fn (array $context): bool => array_keys($context) === ['cause', 'duration_ms']
             && $context['cause'] === $cause
@@ -212,9 +213,17 @@ it('logs the cause and the duration of a failure, never the text of the customer
     'answer without the shape of the schema' => [fn () => fn () => Http::response(geminiAnswer('{"perfumes": []}')), 'recommendations.ai_invalid_output', 0],
 ]);
 
-it('logs nothing when the provider answers in time', function (): void {
+it('logs the token usage and duration when the provider answers in time, without warnings or customer text', function (): void {
     Http::fake([GEMINI_INTERACTIONS => Http::response(geminiAnswer(recommenderAnswer()))]);
     Log::shouldReceive('warning')->never();
+    Log::shouldReceive('info')->once()->with('The AI recommender answered.', Mockery::on(
+        fn (array $context): bool => array_keys($context) === ['input_tokens', 'output_tokens', 'total_tokens', 'duration_ms']
+            && $context['input_tokens'] === 900
+            && $context['output_tokens'] === 120
+            && $context['total_tokens'] === 1_020
+            && is_int($context['duration_ms'])
+            && $context['duration_ms'] >= 0,
+    ));
 
     expect(app(AiRecommender::class)->recommend(RECOMMENDER_TEXT, recommenderCatalog())->origin)->toBe(RecommendationOrigin::Ai);
 });
