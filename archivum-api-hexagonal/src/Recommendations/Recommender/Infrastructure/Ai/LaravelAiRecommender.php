@@ -62,6 +62,14 @@ final readonly class LaravelAiRecommender implements AiRecommender
             throw new AiUnavailableException('recommendations.ai_timed_out');
         }
 
+        // Record the provider token usage and duration for cost visibility, never the customer's text (R51, #362).
+        Log::info('The AI recommender answered.', [
+            'input_tokens' => $response->usage->inputTokens,
+            'output_tokens' => $response->usage->outputTokens,
+            'total_tokens' => $response->usage->inputTokens + $response->usage->outputTokens,
+            'duration_ms' => (int) round($startedAt->diffInMilliseconds(Carbon::now())),
+        ]);
+
         return $this->recommendation($response->toArray());
     }
 

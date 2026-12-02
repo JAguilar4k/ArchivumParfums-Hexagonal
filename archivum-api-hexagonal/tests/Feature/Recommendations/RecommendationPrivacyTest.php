@@ -201,6 +201,13 @@ it('logs how many values and perfumes the validation discarded and why, never th
 
     $logged = array_map(fn (MessageLogged $entry): array => [$entry->level, $entry->message, $entry->context], $entries->getArrayCopy());
 
-    expect($logged)->toBe([['info', 'The validation discarded part of the AI suggestion.', ['discarded' => 2, 'causes' => ['not_in_catalog' => 1, 'repeated' => 1]]]])
+    expect($logged)->toHaveCount(2)
+        ->and($logged[0][0])->toBe('info')
+        ->and($logged[0][1])->toBe('The AI recommender answered.')
+        ->and($logged[0][2]['input_tokens'])->toBe(900)
+        ->and($logged[0][2]['output_tokens'])->toBe(120)
+        ->and($logged[0][2]['total_tokens'])->toBe(1020)
+        ->and($logged[0][2]['duration_ms'])->toBeInt()->toBeGreaterThanOrEqual(0)
+        ->and($logged[1])->toBe(['info', 'The validation discarded part of the AI suggestion.', ['discarded' => 2, 'causes' => ['not_in_catalog' => 1, 'repeated' => 1]]])
         ->and(valuesIn((string) json_encode($logged, JSON_UNESCAPED_UNICODE), [PRIVACY_MASKED_TEXT, 'otra tienda', $scenario['perfume'], ...$scenario['personal']]))->toBe([]);
 });
