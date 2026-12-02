@@ -7,25 +7,25 @@ Investigación 2 del curso ISW-621, Programación en Ambiente Web II. Auditoría
 | Equipo auditor | ArchivumParfums (JAguilar4k/ArchivumParfums-Hexagonal) |
 | Proyecto auditado | [Danna-uma/taller-mecanico-plataforma](https://github.com/Danna-uma/taller-mecanico-plataforma), repositorio privado |
 | Versión auditada | `main` en el commit `c6d3e6a` (17/11/2026 15:55, hora de Costa Rica), último commit antes del cierre del Avance 2 |
-| Fecha de la auditoría | 29 y 30 de noviembre de 2026 |
+| Fecha de la auditoría | 29 y 30 de noviembre de 2026; H-07 y H-08, 1 y 2 de diciembre |
 | Entorno de prueba | Copia local propia: PHP 8.4.11, PostgreSQL 16.15, dos talleres ficticios |
 | Evidencia | [`docs/evidencia-investigacion-2/`](evidencia-investigacion-2/) |
 
 ## Resumen para quien no va a leer el resto
 
-La API del taller mecánico protege bien lo más importante. Ninguna de las 124 peticiones que intentaron leer o cambiar datos de otro taller tuvo éxito, ni con la cuenta del personal, ni con la del dueño, ni con la del mecánico, ni con la del cliente. Un cliente tampoco puede ver ni cambiar las citas de otro cliente del mismo taller. Los campos sensibles que un atacante intentaría colar en el cuerpo de la petición (taller, cliente, estado, quién revisó) se rechazan. El inicio de sesión limita los intentos, los tokens vencen y se revocan al cerrar sesión o cambiar la contraseña, no hay secretos en el historial del repositorio y los webhooks de pago se verifican con firma y no se procesan dos veces.
+La API del taller mecánico protege bien lo más importante. Ninguna de las 124 peticiones que intentaron leer o cambiar datos de otro taller tuvo éxito, con ninguno de los cuatro roles (personal, dueño, mecánico y cliente). Un cliente tampoco puede ver ni cambiar las citas de otro cliente del mismo taller. Los campos sensibles que un atacante intentaría colar en el cuerpo de la petición (taller, cliente, estado, quién revisó) se rechazan. El inicio de sesión limita los intentos, los tokens vencen y se revocan, no hay secretos en el repositorio y los webhooks de pago se verifican con firma y no se procesan dos veces.
 
 **Tras pruebas en vivo y revisión de código exhaustivas, no encontramos ningún hallazgo crítico ni alto.** Los problemas están en otro lado: la API confía en que cada usuario autenticado use la agenda de forma razonable, y no pone límites de cantidad ni de ritmo.
 
 El hallazgo más importante es que **una sola cuenta de cliente puede reservar todos los horarios de su taller**. En la prueba, una cuenta reservó diez citas seguidas y dejó el día sin horario libre; el siguiente cliente recibió "No hay un mecánico disponible". Como las citas se piden hasta siete días antes, una cuenta puede bloquear la semana entera: clientes reales que no logran reservar y personal que cancela citas falsas una por una.
 
-Las pruebas de inyección SQL (154 peticiones), de XSS y de valores extremos no encontraron ningún camino. En total hay **tres hallazgos de severidad media y tres de severidad baja**. Recomendamos atender primero el límite de citas activas por cliente (enviamos un pull request con esa corrección y su prueba) y después un límite de ritmo general para las operaciones de escritura.
+Las pruebas de inyección SQL (154 peticiones), de XSS y de valores extremos no encontraron ningún camino. En total hay **tres hallazgos de severidad media y cinco de severidad baja**. Recomendamos atender primero el límite de citas activas por cliente (enviamos un pull request con esa corrección y su prueba) y después un límite de ritmo general para las operaciones de escritura.
 
 ## 1. Alcance
 
 **Qué se auditó.** La API REST bajo `/api/v1` del commit `c6d3e6a`: sus 72 operaciones del contrato `openapi/v1.json`, la autenticación con Sanctum, la autorización por rol (personal, dueño, colaborador o mecánico, y cliente), el aislamiento entre talleres, la propiedad de los recursos, los webhooks de ONVO y PayPal (por lectura de código), la integración con Gemini (por lectura de código), las dependencias de Composer y npm, el historial de git en busca de secretos, CORS, encabezados y límites de tasa.
 
-**Por qué ese commit.** El enunciado pide auditar la etiqueta `v-avance2` congelada el 18 de noviembre, pero el repositorio auditado no tiene ninguna etiqueta. Tomamos el estado de `main` al cierre del Avance 2 (18/11 a las 13:00): su último commit es `c6d3e6a`, del 17/11, que ya incluye la rama `avance2` (`3609451`). Los cambios posteriores, 43 commits hasta `cee40a6`, no se auditaron. El pull request de corrección sí se preparó sobre el `main` actual, para que el equipo lo pueda fusionar.
+**Por qué ese commit.** El enunciado pide auditar la etiqueta `v-avance2` congelada el 18 de noviembre, pero el repositorio auditado no tiene ninguna etiqueta. Tomamos el estado de `main` al cierre del Avance 2 (18/11 a las 13:00): su último commit es `c6d3e6a`, del 17/11, que ya incluye la rama `avance2` (`3609451`). Los cambios posteriores, 43 commits hasta `cee40a6`, no se auditaron. El pull request de corrección sí se preparó sobre el `main` actual, para que el equipo lo pueda fusionar. H-08 se reprodujo sobre `c6d3e6a`; H-07 es la configuración del repositorio.
 
 **Qué quedó fuera.** El despliegue compartido del equipo (no se tocó), las pasarelas ONVO y PayPal y el proveedor Gemini (prohibido probar contra terceros: se revisó solo el código y sus pruebas), el cliente Vue más allá de lo que expone la API, las pruebas de carga y las otras tres pistas.
 
@@ -44,7 +44,7 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 | Riesgo | Veredicto | Evidencia |
 |---|---|---|
 | API1 Autorización a nivel de objeto | **Correcto entre talleres; un caso menor dentro del taller (H-03)** | 124 de 124 peticiones del taller A contra recursos del taller B respondieron 403, 404 o 422 ([resultado](evidencia-investigacion-2/resultado-matriz-entre-talleres.txt)). Un cliente recibe 404 sobre la cita de otro cliente. Los repositorios filtran siempre por el `taller_id` del usuario autenticado, nunca por el de la URL; lo mismo se confirmó en los pagos (saldo, captura, conciliación, devoluciones): [pagos entre talleres](evidencia-investigacion-2/resultado-cross-tenant-pagos.txt). |
-| API2 Autenticación | **Correcto** | Las 63 operaciones protegidas responden 401 sin token. El sexto intento fallido de login responde 429 (5/min por correo+IP, 30/min por IP). Los tokens vencen a las 24 horas, el cierre de sesión revoca el token y el cambio de contraseña revoca los demás. |
+| API2 Autenticación | **Correcto, con una observación baja (H-08)** | Las 63 operaciones protegidas responden 401 sin token. El sexto intento fallido de login responde 429 (5/min por correo+IP, 30/min por IP). Los tokens vencen a las 24 horas, el cierre de sesión revoca el token y el cambio de contraseña revoca los demás. El registro, en cambio, revela si un correo ya tiene cuenta (H-08). |
 | API3 Autorización a nivel de propiedad | **Correcto** | Diez intentos de asignación masiva (`taller_id`, `cliente_id`, `estado`, `revisado_por`, `colaborador_id`, `vehiculo_id`, `realizada_por`) se rechazaron con 422 o se ignoraron. Las respuestas no incluyen contraseñas, hashes ni nonces. |
 | API4 Consumo de recursos sin restricción | **Parcial (H-02)** | Hay límites en inicio de sesión, cuentas, IA, horarios disponibles, demostración y webhooks, y la paginación es fija de 15. Las demás operaciones de escritura no tienen límite: un cliente creó 100 órdenes de trabajo en 1,3 segundos. |
 | API5 Autorización a nivel de función | **Correcto, con una excepción baja (H-04)** | Cliente, mecánico y dueño reciben 403 en las operaciones del personal (servicios, horarios, colaboradores, vehículos, trabajos). La excepción es que cualquier dueño puede registrar talleres nuevos. |
@@ -125,15 +125,37 @@ La severidad sigue la escala común del curso: **crítica** (datos de otro negoc
 - **Impacto para el negocio:** un visitante sin cuenta puede llenar el registro de errores con peticiones triviales y disparar alertas falsas de monitoreo. No expone datos ni cambia nada.
 - **Recomendación:** restringir los parámetros de ruta a enteros con `->whereNumber('...')` en cada ruta, o un `Route::pattern` global, para que un identificador inválido responda 404.
 
+### H-07 · Baja · La rama `main` no exige revisión ni impide la fusión directa
+
+- **Dónde:** la configuración del repositorio en GitHub. La rama `main` no tiene ninguna regla de protección.
+- **Riesgo:** CICD-SEC-1, controles insuficientes en el flujo de integración (OWASP Top 10 de CI/CD). No pertenece al API Top 10.
+- **Cómo reproducirlo:**
+  1. Con acceso al repositorio, consultar `GET https://api.github.com/repos/Danna-uma/taller-mecanico-plataforma/branches/main`: responde `"protected": false`.
+  2. Abrir cualquier pull request abierto, por ejemplo [#294](https://github.com/Danna-uma/taller-mecanico-plataforma/pull/294): GitHub permite fusionarlo sin ninguna revisión aprobada.
+- **Contexto:** el repositorio es privado y está en el plan gratuito de GitHub, que no permite reglas de protección en repositorios privados. Por eso es tanto un punto de proceso como de configuración.
+- **Impacto para el negocio:** un cambio puede llegar a `main`, la rama que se entrega y se despliega, sin que nadie más lo lea, y la revisión es el control que detecta a tiempo los errores de seguridad. No expone datos.
+- **Recomendación:** hacer público el repositorio para habilitar la protección gratuita y exigir un pull request con al menos una revisión aprobada y los checks en verde; o, si debe seguir privado, acordar por escrito que cada cambio entra por un pull request revisado por otra persona.
+
+### H-08 · Baja · El registro revela si un correo ya tiene cuenta
+
+- **Dónde:** `POST /api/v1/auth/register`, en el método `unique()` de `src/Identity/Users/Infrastructure/Persistence/EloquentAccounts.php`.
+- **Riesgo OWASP:** API2, autenticación (enumeración de cuentas).
+- **Cómo reproducirlo:**
+  1. `POST /api/v1/auth/register` con un correo que ya tiene cuenta, aunque sea de otro taller: responde 422 con `{"errors":{"email":["El correo no está disponible."]}}`.
+  2. La misma petición con un correo nuevo responde 201.
+  3. `POST /api/v1/auth/forgot-password` responde 200 con el mismo mensaje genérico en los dos casos, como corresponde.
+- **Impacto para el negocio:** cualquiera puede comprobar si una persona tiene cuenta en la plataforma, un dato útil para un correo de phishing dirigido. La ruta tiene límite de ritmo (`throttle:account-public`), que frena la enumeración masiva, y no se expone ningún otro dato de la cuenta.
+- **Recomendación:** responder igual en los dos casos, como ya hace la recuperación de contraseña, y avisar por correo a quien ya tiene la cuenta.
+
 ## 5. Lo que está bien hecho
 
-Vale la pena decirlo, porque es la mayor parte del sistema:
+Es la mayor parte del sistema:
 
 - **El aislamiento no depende de la URL.** El taller sale siempre del usuario autenticado y cada repositorio lo usa en la consulta. Por eso cambiar `/talleres/2` o `taller_id` no sirve de nada.
-- **Las respuestas no filtran existencia.** Un recurso de otro taller responde igual que uno inexistente.
+- **Entre talleres no se filtra existencia.** Un recurso de otro taller responde igual que uno inexistente.
 - **El cuerpo está cerrado.** Los campos que solo decide el servidor se rechazan en la validación.
 - **Los pagos están bien defendidos:** montos calculados en el servidor, claves de idempotencia, verificación posterior con el proveedor, devoluciones solo para el personal y bloqueo por taller.
-- **Las cuentas están bien cuidadas:** contraseñas de 12 a 72 bytes, enlaces de verificación de un solo uso, revocación de sesiones y respuestas genéricas en la recuperación.
+- **Las cuentas están bien cuidadas:** contraseñas de 12 a 72 bytes, enlaces de verificación de un solo uso, revocación de sesiones y respuestas genéricas en la recuperación (no así en el registro, H-08).
 - **Las pruebas acompañan:** el proyecto ya tiene matrices de acceso cruzado y aislamiento, y nuestras peticiones confirmaron lo que afirman.
 
 ## 6. Recomendación principal
@@ -144,7 +166,7 @@ Si el equipo solo puede atender una cosa antes de la entrega final, que sea **H-
 
 | Producto | Estado |
 |---|---|
-| Issues, uno por hallazgo | [#288](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/288) (H-01), [#289](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/289), [#290](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/290), [#291](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/291), [#292](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/292), [#293](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/293) |
+| Issues, uno por hallazgo | [#288](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/288) (H-01), [#289](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/289), [#290](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/290), [#291](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/291), [#292](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/292), [#293](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/293), [#296](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/296) (H-07), [#297](https://github.com/Danna-uma/taller-mecanico-plataforma/issues/297) (H-08) |
 | Pull request de corrección de H-01 | [#294](https://github.com/Danna-uma/taller-mecanico-plataforma/pull/294) |
 
-Ningún hallazgo es crítico, así que no hizo falta el aviso previo al docente que pide el enunciado para esos casos. Cada hallazgo se comunica al equipo auditado por su issue antes de la presentación.
+Ningún hallazgo es crítico, así que no hizo falta el aviso previo al docente que pide el enunciado para esos casos. Cada hallazgo se comunicó al equipo auditado por su issue antes de la presentación.
