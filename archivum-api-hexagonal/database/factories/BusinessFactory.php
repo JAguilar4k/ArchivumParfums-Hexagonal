@@ -26,7 +26,9 @@ final class BusinessFactory extends Factory
 
         return [
             'name' => $name,
-            'slug' => Str::slug($name),
+            // Faker lists accented and plain spellings of some last names (Macías and Macias), which reach the same
+            // slug, so a unique number keeps businesses_slug_unique from failing when one test creates both.
+            'slug' => Str::slug($name).'-'.fake()->unique()->numberBetween(1000, 9999),
             'timezone' => 'America/Costa_Rica',
             'location_text' => null,
             // As an object, as the repository stores it, so the business stores {} instead of a JSON array.
