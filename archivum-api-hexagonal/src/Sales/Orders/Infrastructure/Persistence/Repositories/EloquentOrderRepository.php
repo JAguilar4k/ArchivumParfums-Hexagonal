@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Src\Sales\Orders\Application\Contracts\OrderSearch;
+use Src\Sales\Orders\Application\DTOs\OrderPage;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
 use Src\Sales\Orders\Domain\Entities\Order;
 use Src\Sales\Orders\Domain\Entities\OrderLine;
@@ -71,6 +72,20 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         }
 
         return array_values($query->get()->map(fn (OrderModel $model): Order => $this->toDomain($model))->all());
+    }
+
+    public function page(?OrderStatus $status, int $page, int $perPage): OrderPage
+    {
+        $query = $this->query();
+
+        if ($status !== null) {
+            $query->where('orders.status', $status->value);
+        }
+
+        $total = $query->count();
+        $models = $query->orderByDesc('orders.created_at')->orderByDesc('orders.id')->offset(($page - 1) * $perPage)->limit($perPage)->get();
+
+        return new OrderPage(array_values($models->map(fn (OrderModel $model): Order => $this->toDomain($model))->all()), $total, $page, $perPage);
     }
 
     /** Store the aggregate inside a savepoint, translating integrity failures after rollback. */

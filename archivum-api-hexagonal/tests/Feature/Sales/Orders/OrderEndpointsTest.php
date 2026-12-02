@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -239,6 +240,24 @@ it('filters owner orders using Spanish states and conceals other tenants', funct
         ->assertJsonPath('data.0.id', $confirmed['order']->id)->assertJsonPath('data.0.cliente.nombre', $first->customer->name);
     getJson('/api/v1/panel/pedidos?estado=confirmed')->assertUnprocessable()->assertJsonStructure(['errores' => ['estado']]);
     getJson('/api/v1/panel/pedidos/'.$foreign['order']->id)->assertNotFound();
+});
+
+it('reads from the database only the page of owner orders it answers', function () {
+    $owner = actingAsOwner();
+    $orders = collect(range(1, 12))->map(fn (): OrderModel => StoredOrders::create($owner, withBottle: false)['order']);
+    $newestFirst = $orders->sortByDesc(fn (OrderModel $order): string => $order->created_at->format('Y-m-d H:i:s.u').$order->id)->pluck('id')->values();
+    $loaded = 0;
+    Event::listen('eloquent.retrieved: '.OrderModel::class, function () use (&$loaded): void {
+        $loaded++;
+    });
+
+    getJson('/api/v1/panel/pedidos?por_pagina=5&pagina=2')->assertOk()
+        ->assertJsonCount(5, 'data')
+        ->assertJsonPath('meta.total', 12)
+        ->assertJsonPath('meta.last_page', 3)
+        ->assertJsonPath('data.*.id', $newestFirst->slice(5, 5)->values()->all());
+
+    expect($loaded)->toBe(5);
 });
 
 it('returns 403 to staff and customers on every owner order action', function (string $role) {
