@@ -179,6 +179,35 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
                     ->where('priced.sale_price', '<=', $filters->maxPrice),
             );
         }
+
+        if ($filters->withDecants) {
+            $this->withDecants($query);
+        }
+    }
+
+    /**
+     * Keep the perfumes with an open bottle of a sellable presentation whose free ml fit the smallest decant size of the
+     * store: the same bottles that decantsOf offers in the detail.
+     *
+     * @param  Builder<ShowcasePerfumeModel>  $query
+     */
+    private function withDecants(Builder $query): void
+    {
+        $query->whereExists(
+            fn (QueryBuilder $bottles) => $bottles->selectRaw('1')
+                ->from('decant_bottles as b')
+                ->join('perfume_variants as v', fn ($join) => $join->on('v.id', '=', 'b.perfume_variant_id')->on('v.business_id', '=', 'b.business_id'))
+                ->join('businesses as business', 'business.id', '=', 'b.business_id')
+                ->whereColumn('v.perfume_id', 'perfumes.id')
+                ->whereColumn('v.business_id', 'perfumes.business_id')
+                ->where('v.is_active', true)
+                ->whereNotNull('v.sale_price')
+                ->where('b.status', 'open')
+                ->whereRaw(
+                    "b.remaining_ml - b.reserved_ml >= (SELECT min(size::integer) FROM jsonb_array_elements_text(coalesce(business.settings->'decant_sizes_ml', ?::jsonb)) AS size)",
+                    [json_encode(BusinessSettings::DEFAULT_DECANT_SIZES_ML, JSON_THROW_ON_ERROR)],
+                ),
+        );
     }
 
     /** A LIKE pattern that finds the text anywhere, with the wildcards of the text escaped so it is searched as typed. */
