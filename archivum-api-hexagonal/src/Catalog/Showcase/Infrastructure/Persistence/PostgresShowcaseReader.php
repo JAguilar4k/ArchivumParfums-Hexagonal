@@ -204,7 +204,7 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
                 ->whereNotNull('v.sale_price')
                 ->where('b.status', 'open')
                 ->whereRaw(
-                    "b.remaining_ml - b.reserved_ml >= (SELECT min(size::integer) FROM jsonb_array_elements_text(coalesce(business.settings->'decant_sizes_ml', ?::jsonb)) AS size)",
+                    "b.remaining_ml - b.reserved_ml >= (SELECT min(size::integer) FROM jsonb_array_elements_text(coalesce(nullif(business.settings->'decant_sizes_ml', 'null'::jsonb), ?::jsonb)) AS size)",
                     [json_encode(BusinessSettings::DEFAULT_DECANT_SIZES_ML, JSON_THROW_ON_ERROR)],
                 ),
         );
