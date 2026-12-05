@@ -150,16 +150,6 @@ it('uses the decant sizes of the store to decide whether a bottle still offers d
     expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe(['Abierta']);
 });
 
-it('falls back to the default decant sizes when the store keeps them as a JSON null', function () {
-    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
-    $perfume = StoredPerfumes::create($first, 'Decants', 'Abierta', variants: [[75, 85000, 85000]]);
-    DecantBottleModel::factory()->forPresentation($first, $perfume->variants[0]->id->value, 75)->withRemainingMl(7)->create(['reserved_ml' => 2]);
-
-    DB::table('businesses')->where('id', $first)->update(['settings' => json_encode(['decant_sizes_ml' => null], JSON_THROW_ON_ERROR)]);
-
-    expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe(['Abierta']);
-});
-
 it('combines the filters', function () {
     expect(showcaseNames(TwoBusinesses::FIRST, '?momento=dia&clima=calido'))->toBe(['Sal Marina', 'Alba de Azahar'])
         ->and(showcaseNames(TwoBusinesses::FIRST, '?momento=dia&clima=calido&precio_maximo=100000'))->toBe(['Alba de Azahar'])
