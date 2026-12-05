@@ -31,9 +31,22 @@ final class IndexShowcase extends FormRequest
             'clima' => ['sometimes', 'nullable', 'string', Rule::in(array_keys(PerfumeVocabulary::CLIMATES))],
             'ocasion' => ['sometimes', 'nullable', 'string', 'max:'.PerfumeTag::MAX_OCCASION_LENGTH],
             'precio_maximo' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'con_decants' => ['sometimes', 'nullable', 'boolean'],
             'pagina' => ['sometimes', 'integer', 'min:1'],
             'por_pagina' => ['sometimes', 'integer', 'min:1', 'max:'.ShowcaseFilters::MAX_PER_PAGE],
         ];
+    }
+
+    /**
+     * Accept con_decants also as the words true and false, which is how a query string writes a boolean, besides 1 and 0.
+     */
+    protected function prepareForValidation(): void
+    {
+        $withDecants = $this->query('con_decants');
+
+        if ($withDecants === 'true' || $withDecants === 'false') {
+            $this->merge(['con_decants' => $withDecants === 'true']);
+        }
     }
 
     /**
@@ -64,6 +77,7 @@ final class IndexShowcase extends FormRequest
             'clima' => 'clima',
             'ocasion' => 'ocasión',
             'precio_maximo' => 'precio máximo',
+            'con_decants' => 'solo con decants',
             'pagina' => 'página',
             'por_pagina' => 'resultados por página',
         ];
@@ -82,6 +96,7 @@ final class IndexShowcase extends FormRequest
             climate: isset($validated['clima']) ? PerfumeVocabulary::CLIMATES[$validated['clima']] : null,
             occasion: $this->text($validated, 'ocasion'),
             maxPrice: isset($validated['precio_maximo']) ? (int) $validated['precio_maximo'] : null,
+            withDecants: $this->boolean('con_decants'),
             page: (int) ($validated['pagina'] ?? 1),
             perPage: (int) ($validated['por_pagina'] ?? ShowcaseFilters::DEFAULT_PER_PAGE),
         );

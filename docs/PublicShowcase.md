@@ -1,6 +1,6 @@
 # Vitrina pública de perfumes de una tienda (#48)
 
-`GET /api/v1/tiendas/{tienda}/perfumes` publica, sin autenticación, los perfumes de una tienda, paginados y filtrables por texto, familia, nota, momento, clima, ocasión y precio máximo. Es el segundo módulo de **solo lectura**: `Src\Catalog\Showcase`, sin capa `Domain`. Usa el perfil público y el resolvedor de `{tienda}` de [PublicBusinessProfile.md](PublicBusinessProfile.md) (#47), el precio de venta de [SalePriceCalculation.md](SalePriceCalculation.md) (#43) y las fotos de [LogoAndPerfumePhotoUpload.md](LogoAndPerfumePhotoUpload.md) (#44).
+`GET /api/v1/tiendas/{tienda}/perfumes` publica, sin autenticación, los perfumes de una tienda, paginados y filtrables por texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants. Es el segundo módulo de **solo lectura**: `Src\Catalog\Showcase`, sin capa `Domain`. Usa el perfil público y el resolvedor de `{tienda}` de [PublicBusinessProfile.md](PublicBusinessProfile.md) (#47), el precio de venta de [SalePriceCalculation.md](SalePriceCalculation.md) (#43) y las fotos de [LogoAndPerfumePhotoUpload.md](LogoAndPerfumePhotoUpload.md) (#44).
 
 ## Qué se muestra
 
@@ -27,9 +27,10 @@ Todos se combinan, y todos se resuelven **en PostgreSQL**, junto con el orden (m
 | `clima` | `calido`, `templado` o `frio` |
 | `ocasion` | Igual a la ocasión, sin distinguir mayúsculas; texto libre |
 | `precio_maximo` | Entero ≥ 0: el perfume tiene **alguna presentación vendible** de ese precio o menos |
+| `con_decants` | `1`/`true` o `0`/`false`: con `1`, solo los perfumes con una **botella abierta** de una presentación vendible cuyos ml libres (restantes menos reservados) alcanzan el **tamaño de decant más pequeño** de la tienda; son las mismas botellas que ofrecen decants en el detalle |
 | `pagina`, `por_pagina` | Mínimo 1; hasta 100 por página, 20 por defecto |
 
-Un filtro inválido (`momento=madrugada`, `clima=hirviendo`, `precio_maximo=-1`, `por_pagina=101`) responde 422 `datos-invalidos` con `errores`. Una tienda inexistente responde 404 `no-encontrado`.
+Un filtro inválido (`momento=madrugada`, `clima=hirviendo`, `precio_maximo=-1`, `con_decants=quizas`, `por_pagina=101`) responde 422 `datos-invalidos` con `errores`. Una tienda inexistente responde 404 `no-encontrado`.
 
 ## Flujo
 
@@ -76,9 +77,10 @@ La palabras de `momento` y `clima` se toman de `PerfumeVocabulary`, del mismo co
 
 | Tema | Decisión | Estado |
 | --- | --- | --- |
-| `precio_maximo` y los decants | Solo cuenta el precio de las presentaciones vendibles; los decants de las botellas abiertas no existen aún | **Pendiente**, se decide con #75 |
+| `precio_maximo` y los decants | Solo cuenta el precio de las presentaciones vendibles (las botellas); el precio de los decants no entra | Resuelto: el panel de filtros lo muestra como «Precio máximo de la botella», y los decants tienen su propio filtro, `con_decants` |
 | Comparar familia y ocasión | Como texto, sin distinguir mayúsculas | Hasta que #36 defina sus listas |
 | `nota` | Contiene el texto, en cualquier capa | **Propuesta** |
+| `con_decants` | Usa la misma regla que los decants del detalle (#75), resuelta en un `EXISTS` con los tamaños de decant de la tienda | Pedido por el menú «Decants» de Web (2026-12-02) |
 | Consultas N+1 | Carga anticipada; la prueba que cuenta consultas llega con #141 | Como pide el issue |
 
 ## Qué verifican las pruebas
@@ -90,6 +92,7 @@ La palabras de `momento` y `clima` se toman de `PerfumeVocabulary`, del mismo co
 | Solo las presentaciones vendibles, y los campos exactos | «shows each perfume with its public fields…» |
 | Cada filtro, y la combinación | Cuatro pruebas de filtros |
 | `precio_maximo` no cuenta lo que no se vende | «does not count the price of a presentation that cannot be sold» |
+| `con_decants` y los tamaños de decant de la tienda | «keeps, with con_decants, only the perfumes…» y «uses the decant sizes of the store…» |
 | Paginación | «pages the showcase» |
 | Filtros inválidos: 422; tienda inexistente: 404 | «answers 422…» y «answers 404…» |
 | Aislamiento con dos tiendas | «never includes the perfumes of another store…» |

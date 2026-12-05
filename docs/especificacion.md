@@ -297,7 +297,7 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 |---|---|---|
 | GET | `/tiendas/{tienda}` | Perfil de la tienda |
 | GET | `/tiendas/{tienda}/servicios` | Servicios agendables |
-| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión y precio máximo |
+| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants |
 | GET | `/tiendas/{tienda}/perfumes/{perfume}` | Detalle con presentaciones y decants disponibles |
 | GET | `/tiendas/{tienda}/disponibilidad` | Franjas libres por servicio, fecha y, opcional, persona |
 | GET | `/tiendas/{tienda}/paquetes` | Paquetes de decants a la venta |

@@ -7765,6 +7765,16 @@
                         }
                     },
                     {
+                        "name": "con_decants",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
                         "name": "pagina",
                         "in": "query",
                         "schema": {
