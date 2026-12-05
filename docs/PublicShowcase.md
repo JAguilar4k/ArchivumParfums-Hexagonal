@@ -77,7 +77,7 @@ La palabras de `momento` y `clima` se toman de `PerfumeVocabulary`, del mismo co
 
 | Tema | Decisión | Estado |
 | --- | --- | --- |
-| `precio_maximo` y los decants | Solo cuenta el precio de las presentaciones vendibles; los decants de las botellas abiertas no existen aún | **Pendiente**, se decide con #75 |
+| `precio_maximo` y los decants | Solo cuenta el precio de las presentaciones vendibles (las botellas); el precio de los decants no entra | Resuelto: el panel de filtros lo muestra como «Precio máximo de la botella», y los decants tienen su propio filtro, `con_decants` |
 | Comparar familia y ocasión | Como texto, sin distinguir mayúsculas | Hasta que #36 defina sus listas |
 | `nota` | Contiene el texto, en cualquier capa | **Propuesta** |
 | `con_decants` | Usa la misma regla que los decants del detalle (#75), resuelta en un `EXISTS` con los tamaños de decant de la tienda | Pedido por el menú «Decants» de Web (2026-12-02) |
