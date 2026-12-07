@@ -10,6 +10,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use Src\Accounts\Users\Infrastructure\Tenancy\CustomerBusinessContext;
+use Src\Scheduling\Waitlist\Application\UseCases\AcceptWaitlistOffer;
 use Src\Scheduling\Waitlist\Application\UseCases\JoinWaitlist;
 use Src\Scheduling\Waitlist\Application\UseCases\LeaveWaitlist;
 use Src\Scheduling\Waitlist\Application\UseCases\ListMyWaitlistEntries;
@@ -49,6 +50,16 @@ final readonly class CustomerWaitlistController
         $parts = $context->eachBusiness(fn (): array => app(ListMyWaitlistEntries::class)->execute($userId));
 
         return CustomerWaitlistEntry::collection(array_merge(...$parts));
+    }
+
+    /** Accept the open offer of an entry of the customer, which confirms its held appointment. */
+    public function accept(Request $request, string $entrada, AcceptWaitlistOffer $accept): CustomerWaitlistEntry
+    {
+        return new CustomerWaitlistEntry($accept->execute(
+            $entrada,
+            (string) $request->user()?->getAuthIdentifier(),
+            now()->toDateTimeImmutable(),
+        ));
     }
 
     /** Cancel a waiting entry owned by the customer of the session. */

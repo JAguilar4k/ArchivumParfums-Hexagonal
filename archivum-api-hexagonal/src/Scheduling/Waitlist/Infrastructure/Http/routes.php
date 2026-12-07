@@ -14,5 +14,6 @@ Route::prefix('cuenta/lista-de-espera')->middleware(['auth:sanctum', 'abilities:
     ->controller(CustomerWaitlistController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
+        Route::post('/{entrada}/aceptacion', 'accept')->whereUuid('entrada')->middleware('business:account')->name('accept');
         Route::delete('/{entrada}', 'destroy')->whereUuid('entrada')->middleware('business:account')->name('destroy');
     });

@@ -8,10 +8,12 @@ use DateTimeImmutable;
 use Src\Scheduling\Appointments\Application\Contracts\AppointmentCustomers;
 use Src\Scheduling\Availability\Application\UseCases\GetAvailability;
 use Src\Scheduling\Shared\Domain\ValueObjects\TimeOfDay;
+use Src\Scheduling\Waitlist\Application\Contracts\CustomerWaitlistEntries;
 use Src\Scheduling\Waitlist\Application\DTOs\JoinWaitlistCommand;
 use Src\Scheduling\Waitlist\Application\DTOs\WaitlistEntryView;
 use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
 use Src\Scheduling\Waitlist\Domain\Entities\WaitlistEntry;
+use Src\Scheduling\Waitlist\Domain\Exceptions\WaitlistEntryNotFoundException;
 use Src\Scheduling\Waitlist\Domain\Exceptions\WaitlistJoinConflictException;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\ServiceId;
@@ -24,6 +26,7 @@ final readonly class JoinWaitlist
 {
     public function __construct(
         private WaitlistEntryRepository $entries,
+        private CustomerWaitlistEntries $views,
         private AppointmentCustomers $customers,
         private GetAvailability $availability,
         private BusinessContext $business,
@@ -60,14 +63,7 @@ final readonly class JoinWaitlist
             return $entry;
         });
 
-        return new WaitlistEntryView(
-            $entry->id->value,
-            $entry->businessId->value,
-            $entry->serviceId->value,
-            $entry->date,
-            $entry->timeWindow?->value,
-            $entry->memberId?->value,
-            $entry->status()->value,
-        );
+        return $this->views->find($entry->id->value, $command->userId)
+            ?? throw new WaitlistEntryNotFoundException('problems.no-encontrado.detail');
     }
 }

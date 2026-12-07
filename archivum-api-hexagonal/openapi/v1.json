@@ -2795,6 +2795,100 @@
                 ]
             }
         },
+        "/cuenta/lista-de-espera/{entrada}/aceptacion": {
+            "post": {
+                "operationId": "scheduling.customer.waitlist.accept",
+                "summary": "Accept the open offer of an entry of the customer, which confirms its held appointment",
+                "tags": [
+                    "CustomerWaitlist"
+                ],
+                "parameters": [
+                    {
+                        "name": "entrada",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CustomerWaitlistEntry`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CustomerWaitlistEntry"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicto",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/cuenta/lista-de-espera/{entrada}": {
             "delete": {
                 "operationId": "scheduling.customer.waitlist.destroy",
@@ -9160,11 +9254,39 @@
                     "id": {
                         "type": "string"
                     },
-                    "tienda_id": {
-                        "type": "string"
+                    "tienda": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            },
+                            "slug": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre",
+                            "slug"
+                        ]
                     },
-                    "servicio_id": {
-                        "type": "string"
+                    "servicio": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
+                        ]
                     },
                     "fecha": {
                         "type": "string"
@@ -9181,10 +9303,25 @@
                             null
                         ]
                     },
-                    "persona_id": {
+                    "persona": {
                         "type": [
-                            "string",
+                            "object",
                             "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
                         ]
                     },
                     "estado": {
@@ -9203,7 +9340,7 @@
                             "null"
                         ]
                     },
-                    "cita_apartada": {
+                    "cita": {
                         "type": [
                             "object",
                             "null"
@@ -9212,34 +9349,50 @@
                             "id": {
                                 "type": "string"
                             },
+                            "estado": {
+                                "type": "string"
+                            },
                             "inicia_en": {
                                 "type": "string"
                             },
                             "termina_en": {
                                 "type": "string"
                             },
-                            "persona_id": {
-                                "type": "string"
+                            "persona": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    },
+                                    "nombre": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "nombre"
+                                ]
                             }
                         },
                         "required": [
                             "id",
+                            "estado",
                             "inicia_en",
                             "termina_en",
-                            "persona_id"
+                            "persona"
                         ]
                     }
                 },
                 "required": [
                     "id",
-                    "tienda_id",
-                    "servicio_id",
+                    "tienda",
+                    "servicio",
                     "fecha",
                     "franja",
-                    "persona_id",
+                    "persona",
                     "estado",
                     "oferta_vence_en",
-                    "cita_apartada"
+                    "cita"
                 ],
                 "title": "CustomerWaitlistEntry"
             },

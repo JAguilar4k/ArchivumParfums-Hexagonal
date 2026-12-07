@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Scheduling\Appointments\Domain\Contracts;
 
+use DateTimeImmutable;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
@@ -26,4 +27,7 @@ interface AppointmentRepository
      * @throws AppointmentSlotTakenException when another active appointment already blocks the slot
      */
     public function save(Appointment $appointment): void;
+
+    /** Confirm an offer of the waiting list only while it is held and its deadline has not passed. */
+    public function confirmHeld(AppointmentId $id, DateTimeImmutable $now): bool;
 }

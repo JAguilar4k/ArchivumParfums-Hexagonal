@@ -17,6 +17,7 @@ use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class, ScopesQueriesToBusiness::class);
 
@@ -47,13 +48,14 @@ it('R19: registers in the store of the URL and opens the account record in that 
     $id = $response->json('data.id');
     $response->assertExactJson(['data' => [
         'id' => $id,
-        'tienda_id' => $store->business->id,
-        ...$store->payload(),
+        'tienda' => ['id' => $store->business->id, 'nombre' => $store->business->name, 'slug' => $store->business->slug],
+        'servicio' => ['id' => $store->service->id, 'nombre' => $store->service->name],
+        'fecha' => $store->payload()['fecha'],
         'franja' => 'noche',
-        'persona_id' => $store->member->id,
+        'persona' => ['id' => $store->member->id, 'nombre' => $store->personName()],
         'estado' => 'en_espera',
         'oferta_vence_en' => null,
-        'cita_apartada' => null,
+        'cita' => null,
     ]]);
 
     $this->scopeQueriesTo($store->business->id);
@@ -160,7 +162,7 @@ it('R54: lists and cancels only the entries of the authenticated customer across
 
     $this->scopeQueriesTo(null);
     $listed = getJson(WAITLIST_ACCOUNT)->assertOk()->assertJsonCount(2, 'data')->json('data');
-    expect(array_column($listed, 'id', 'tienda_id'))->toEqual([
+    expect(array_combine(array_column(array_column($listed, 'tienda'), 'id'), array_column($listed, 'id')))->toEqual([
         $first->business->id => $ownFirst,
         $second->business->id => $ownSecond,
     ]);
@@ -176,7 +178,7 @@ it('R54: lists and cancels only the entries of the authenticated customer across
     assertDatabaseHas('waitlist_entries', ['id' => $foreignSecond, 'status' => 'waiting']);
 });
 
-it('lists every state in Spanish and includes the held appointment only in an offered entry', function (): void {
+it('lists every state in Spanish and includes the appointment only in an offered or accepted entry', function (): void {
     $user = actingAsWaitlistCustomer();
     $store = WaitlistStore::create();
     $customer = $store->customer($user);
@@ -202,22 +204,85 @@ it('lists every state in Spanish and includes the held appointment only in an of
     expect(array_column($entries, 'estado', 'id'))->toEqual([
         $waiting => 'en_espera', $offered => 'ofrecida', $accepted => 'aceptada', $expired => 'vencida', $cancelled => 'cancelada',
     ])->and($entries[$offered]['oferta_vence_en'])->toBe($deadline->format(DATE_ATOM))
-        ->and($entries[$offered]['cita_apartada'])->toBe([
+        ->and($entries[$offered]['cita'])->toBe([
             'id' => $held->id,
+            'estado' => 'apartada',
             'inicia_en' => $start->format(DATE_ATOM),
             'termina_en' => $start->modify('+45 minutes')->format(DATE_ATOM),
-            'persona_id' => $store->member->id,
-        ]);
+            'persona' => ['id' => $store->member->id, 'nombre' => $store->personName()],
+        ])
+        ->and($entries[$accepted]['cita']['estado'])->toBe('confirmada')
+        ->and($entries[$accepted]['oferta_vence_en'])->toBeNull();
 
-    foreach ([$accepted, $expired, $cancelled] as $id) {
-        expect($entries[$id]['cita_apartada'])->toBeNull();
+    foreach ([$expired, $cancelled] as $id) {
+        expect($entries[$id]['cita'])->toBeNull();
+    }
+
+    foreach ([$accepted, $expired, $cancelled, $offered] as $id) {
         deleteJson(WAITLIST_ACCOUNT.'/'.$id)->assertConflict();
     }
 
-    deleteJson(WAITLIST_ACCOUNT.'/'.$offered)->assertConflict();
     postJson($store->url(), $store->payload())->assertConflict()->assertJsonPath('detail', __('scheduling.waitlist.already_joined'));
 
     $this->scopeQueriesTo($store->business->id);
     assertDatabaseHas('waitlist_entries', ['id' => $offered, 'status' => 'offered']);
     assertDatabaseHas('appointments', ['id' => $held->id, 'status' => 'held']);
+});
+
+it('R21: accepts an open offer once and confirms its held appointment', function (): void {
+    $user = actingAsWaitlistCustomer();
+    $store = WaitlistStore::create();
+    $entry = $store->offer($store->customer($user)->id, $store->day->setTime(9, 0));
+
+    postJson(WAITLIST_ACCOUNT.'/'.$entry.'/aceptacion')->assertOk()
+        ->assertJsonPath('data.id', $entry)
+        ->assertJsonPath('data.estado', 'aceptada')
+        ->assertJsonPath('data.oferta_vence_en', null)
+        ->assertJsonPath('data.cita.estado', 'confirmada');
+
+    postJson(WAITLIST_ACCOUNT.'/'.$entry.'/aceptacion')->assertConflict()
+        ->assertJsonPath('type', rtrim((string) config('app.url'), '/').'/problemas/conflicto');
+
+    $this->scopeQueriesTo($store->business->id);
+    assertDatabaseHas('waitlist_entries', ['id' => $entry, 'status' => 'accepted']);
+    assertDatabaseHas('appointments', ['status' => 'confirmed', 'hold_expires_at' => null]);
+});
+
+it('R21: refuses an offer past its deadline even before the expiration job runs', function (): void {
+    $user = actingAsWaitlistCustomer();
+    $store = WaitlistStore::create();
+    $deadline = $store->day->setTime(9, 0);
+    $entry = $store->offer($store->customer($user)->id, $deadline);
+    travelTo($deadline);
+
+    postJson(WAITLIST_ACCOUNT.'/'.$entry.'/aceptacion')->assertConflict()
+        ->assertJsonPath('detail', __('scheduling.waitlist.offer_expired'));
+
+    $this->scopeQueriesTo($store->business->id);
+    assertDatabaseHas('waitlist_entries', ['id' => $entry, 'status' => 'offered']);
+    assertDatabaseHas('appointments', ['status' => 'held']);
+});
+
+it('refuses to accept an entry that is still waiting', function (): void {
+    $user = actingAsWaitlistCustomer();
+    $store = WaitlistStore::create();
+    $entry = $store->entry($store->customer($user)->id);
+
+    postJson(WAITLIST_ACCOUNT.'/'.$entry.'/aceptacion')->assertConflict();
+});
+
+it('R54: accepts only the offers of the authenticated customer, whatever their store', function (): void {
+    $user = actingAsWaitlistCustomer();
+    $first = WaitlistStore::create();
+    $second = WaitlistStore::create();
+    $own = $second->offer($second->customer($user)->id, $second->day->setTime(9, 0));
+    $foreign = $first->offer($first->customer(UserModel::factory()->create())->id, $first->day->setTime(9, 0));
+
+    $this->scopeQueriesTo($first->business->id);
+    postJson(WAITLIST_ACCOUNT.'/'.$foreign.'/aceptacion')->assertNotFound();
+    postJson(WAITLIST_ACCOUNT.'/'.Str::uuid7().'/aceptacion')->assertNotFound();
+    postJson(WAITLIST_ACCOUNT.'/'.$own.'/aceptacion')->assertOk()->assertJsonPath('data.tienda.id', $second->business->id);
+
+    $this->scopeQueriesTo($first->business->id);
+    assertDatabaseHas('waitlist_entries', ['id' => $foreign, 'status' => 'offered']);
 });

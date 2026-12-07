@@ -10,4 +10,6 @@ interface CustomerWaitlistEntries
 {
     /** @return list<WaitlistEntryView> */
     public function of(string $userId): array;
+
+    public function find(string $entryId, string $userId): ?WaitlistEntryView;
 }

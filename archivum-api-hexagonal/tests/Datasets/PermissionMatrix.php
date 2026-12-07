@@ -120,6 +120,7 @@ function permissionMatrixRows(): array
         'lista de espera' => [
             'anotarme en la lista' => ['POST', 'api/v1/tiendas/{tienda}/lista-de-espera', [], customerOnly(422)],
             'listar mis entradas' => ['GET', 'api/v1/cuenta/lista-de-espera', [], customerOnly(200)],
+            'aceptar una oferta' => ['POST', 'api/v1/cuenta/lista-de-espera/{entrada}/aceptacion', [], customerOnly(409)],
             'salir de la lista' => ['DELETE', 'api/v1/cuenta/lista-de-espera/{entrada}', [], customerOnly(204)],
         ],
         'pedidos' => [
