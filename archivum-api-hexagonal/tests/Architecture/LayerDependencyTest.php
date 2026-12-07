@@ -7,6 +7,8 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
+use Src\Purchasing\Suppliers\Domain\ValueObjects\SupplierId;
 
 /**
  * Namespaces of every layer of a given name under src/, such as Src\Shared\Domain.
@@ -85,8 +87,13 @@ foreach (layerNamespaces('Domain') as $domain) {
     $foreign = foreignModules($domain);
 
     if ($foreign !== []) {
-        arch("the domain {$domain} only knows its module and the shared kernels", function () use ($domain, $foreign) {
-            expect($domain)->not->toUse($foreign);
+        arch("the domain {$domain} only knows its module, the shared kernels and allowed identities", function () use ($domain, $foreign) {
+            $identities = match ($domain) {
+                'Src\\Purchasing\\SupplierPrices\\Domain', 'Src\\Purchasing\\PurchaseOrders\\Domain' => [PerfumeVariantId::class, SupplierId::class],
+                default => [],
+            };
+
+            expect($domain)->not->toUse($foreign)->ignoring($identities);
         });
     }
 }
