@@ -19,7 +19,7 @@ final class FakePackPayments implements PackPayments
     /** @var array<string, PackPayment> the attempt of each pack */
     private array $attempts = [];
 
-    public function start(string $packId, string $userId, string $method): PackPayment
+    public function start(string $packId, string $userId, string $method, ?string $gateway = null): PackPayment
     {
         $this->started[] = ['pack' => $packId, 'user' => $userId, 'method' => $method];
 

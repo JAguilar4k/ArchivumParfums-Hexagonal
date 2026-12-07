@@ -111,7 +111,7 @@ it('R33: buys the offer for the customer, waiting for its payment, and starts th
     fakeOnvoForPacks();
 
     $response = buyPack($business, $offer->id, body: [
-        'monto' => 1, 'precio' => 1, 'estado' => 'activo', 'decants_restantes' => 99, 'pasarela' => 'paypal', 'business_id' => (string) Str::uuid7(),
+        'monto' => 1, 'precio' => 1, 'estado' => 'activo', 'decants_restantes' => 99, 'business_id' => (string) Str::uuid7(),
     ]);
 
     $packId = (string) $response->json('data.id');

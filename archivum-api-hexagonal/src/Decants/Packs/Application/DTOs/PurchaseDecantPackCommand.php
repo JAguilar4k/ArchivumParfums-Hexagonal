@@ -18,5 +18,6 @@ final readonly class PurchaseDecantPackCommand
         public ?string $idempotencyKey,
         public string $method,
         public string $purchasedAt,
+        public ?string $gateway = null,
     ) {}
 }

@@ -44,7 +44,7 @@ final readonly class PurchaseDecantPack
      * not yet (R33). The pack waits for its payment until the deadline of the store, when the queue expires it if it
      * still waits (#159), and the payment of the full price of the stored offer starts once the pack is saved, never
      * inside its transaction. The same purchase sent again with the same key answers the pack already bought and its
-     * payment, without a second charge, also when both requests arrive at once; the same key for another offer is
+     * payment, allowing a change to its pending attempt without a second charge. The same key for another offer is
      * refused. A purchase without a key, or with another one, is a new one.
      *
      * @throws DecantPackPlanNotFoundException when the offer does not exist in the store or is not on sale
@@ -66,8 +66,12 @@ final readonly class PurchaseDecantPack
         // A pack that still waits starts its payment or answers the attempt already pending; one bought before that no
         // longer waits answers its last attempt, so sending the purchase again never charges it twice.
         $payment = $pack->statusAt($at) === DecantPackStatus::PendingPayment
-            ? $this->payments->start($pack->id->value, $command->userId, $command->method)
+            ? $this->payments->start($pack->id->value, $command->userId, $command->method, $command->gateway)
             : $this->payments->last($pack->id->value);
+
+        if ($payment?->status === 'succeeded') {
+            $pack = $this->transaction->run(fn (): DecantPack => $this->packs->find($pack->id) ?? $pack);
+        }
 
         return new PurchasedPack($pack, $payment, $created);
     }

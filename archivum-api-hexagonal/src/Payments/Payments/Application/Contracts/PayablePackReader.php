@@ -10,7 +10,7 @@ use Src\Payments\Payments\Application\DTOs\PayablePack;
 interface PayablePackReader
 {
     /** Lock the pack this user bought in the current business, to start its payment; past its payment deadline it is not payable. */
-    public function findForPayment(string $packId, string $userId): PayablePack;
+    public function findForPayment(string $packId, string $userId, ?string $gateway = null): PayablePack;
 
     /** Lock the pack a payment pays, with no customer: a verified notice of the provider confirms it, not a person. */
     public function findForUpdate(string $packId): PayablePack;

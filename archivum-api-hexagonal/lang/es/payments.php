@@ -9,7 +9,7 @@ return [
     'invalid_refund' => 'El reembolso supera el monto disponible del pago.',
     'not_refundable' => 'El pago no tiene dinero confirmado que se pueda devolver.',
     'unavailable' => 'No pudimos consultar la pasarela. El pago sigue pendiente; no vuelvas a crear el cobro.',
-    'unsupported_method' => 'La pasarela configurada no admite ese medio de pago.',
+    'unsupported_method' => 'La pasarela no admite ese medio de pago.',
     'invalid_configuration' => 'La pasarela de pruebas no está configurada correctamente.',
     'invalid_exchange_rate' => 'Configura un tipo de cambio positivo antes de cobrar en dólares.',
     'invalid_amount' => 'El monto que devolvió la pasarela no coincide con el pago.',

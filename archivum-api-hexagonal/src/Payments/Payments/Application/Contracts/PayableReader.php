@@ -8,7 +8,7 @@ use Src\Payments\Payments\Application\DTOs\PayableOrder;
 
 interface PayableReader
 {
-    public function findForPayment(string $orderId, string $userId, bool $startingPayment = true): PayableOrder;
+    public function findForPayment(string $orderId, string $userId, ?string $gateway = null): PayableOrder;
 
     /** Whether the order belongs to this user as a customer of the current business; it only reads, without locking it. */
     public function isOwnedBy(string $orderId, string $userId): bool;

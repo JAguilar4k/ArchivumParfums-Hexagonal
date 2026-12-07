@@ -20,9 +20,9 @@ final readonly class PaymentPackPayments implements PackPayments
 {
     public function __construct(private StartPayment $startPayment, private PaymentRepository $payments) {}
 
-    public function start(string $packId, string $userId, string $method): PackPayment
+    public function start(string $packId, string $userId, string $method, ?string $gateway = null): PackPayment
     {
-        return $this->packPaymentOf($this->startPayment->execute(new Payable('decant_pack', $packId), $userId, PaymentMethod::from($method)));
+        return $this->packPaymentOf($this->startPayment->execute(new Payable('decant_pack', $packId), $userId, PaymentMethod::from($method), $gateway));
     }
 
     public function last(string $packId): ?PackPayment

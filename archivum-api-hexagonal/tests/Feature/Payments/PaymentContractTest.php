@@ -41,6 +41,18 @@ it('documents successful reused created and uncertain payment responses with the
     expect($document['components']['schemas']['PaymentResource']['properties']['consulta_pendiente']['type'])->toBe('boolean');
 });
 
+it('documents the optional gateway selection and the public store default', function (): void {
+    $schemas = paymentApiContract()['components']['schemas'];
+
+    foreach (['StorePayment', 'StorePackPurchase'] as $request) {
+        expect($schemas[$request]['properties']['pasarela'])->toBe(['type' => 'string', 'enum' => ['onvo', 'paypal']])
+            ->and($schemas[$request]['required'] ?? [])->not->toContain('pasarela');
+    }
+
+    expect($schemas['PublicBusiness']['properties']['pasarela_por_defecto'])->toBe(['type' => 'string', 'enum' => ['onvo', 'paypal']])
+        ->and($schemas['PublicBusiness']['required'])->toContain('pasarela_por_defecto');
+});
+
 it('describes order amounts and each line without empty schemas', function (): void {
     $document = paymentApiContract();
     $order = $document['components']['schemas']['OrderResource'];
