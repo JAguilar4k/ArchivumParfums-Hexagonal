@@ -35,6 +35,7 @@ final readonly class GetPublicBusiness
             $business->logoPath === null ? null : $this->storage->url($business->logoPath),
             $business->appointmentPlace,
             $business->timezone,
+            $business->defaultGateway,
         );
     }
 }
