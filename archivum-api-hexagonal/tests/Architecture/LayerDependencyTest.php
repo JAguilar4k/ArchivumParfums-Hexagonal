@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use PhpParser\Node\Name;
+use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\ParserFactory;
+
 /**
  * Namespaces of every layer of a given name under src/, such as Src\Shared\Domain.
  *
@@ -20,20 +26,31 @@ function layerNamespaces(string $layer): array
     );
 }
 
-/**
- * The framework: Illuminate and the namespace of every Laravel package installed, such as Laravel\Ai or
- * Laravel\Sanctum. Pest finds a namespace through the autoloader, and no package maps the bare Laravel\ prefix,
- * so the name Laravel alone would match nothing.
- *
- * @return list<string>
- */
-function frameworkNamespaces(): array
+function assertNoFrameworkDependencies(string $layer): void
 {
-    /** @var array<string, list<string>> $autoload */
-    $autoload = require dirname(__DIR__, 2).'/vendor/composer/autoload_psr4.php';
-    $laravel = array_filter(array_keys($autoload), fn (string $prefix): bool => str_starts_with($prefix, 'Laravel\\'));
+    $directory = dirname(__DIR__, 2).'/'.str_replace('\\', '/', lcfirst($layer));
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory));
+    $parser = (new ParserFactory)->createForNewestSupportedVersion();
+    $resolver = new NodeTraverser(new NameResolver);
+    $finder = new NodeFinder;
+    $dependencies = [];
 
-    return ['Illuminate', ...array_map(fn (string $prefix): string => rtrim($prefix, '\\'), array_values($laravel))];
+    // Read references from the layer's source so optional vendor integrations need not be autoloaded.
+    foreach ($files as $file) {
+        if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+            continue;
+        }
+
+        $nodes = $resolver->traverse($parser->parse((string) file_get_contents($file->getPathname())) ?? []);
+
+        foreach ($finder->findInstanceOf($nodes, Name::class) as $name) {
+            if (preg_match('/^(Illuminate|Laravel)(\\\\|$)/i', $name->toString()) === 1) {
+                $dependencies[] = $file->getPathname().':'.$name->getStartLine().' uses '.$name->toString();
+            }
+        }
+    }
+
+    expect($dependencies)->toBe([]);
 }
 
 /**
@@ -54,7 +71,7 @@ function foreignModules(string $domain): array
 
 foreach (layerNamespaces('Domain') as $domain) {
     arch("the domain {$domain} does not depend on the framework", function () use ($domain) {
-        expect($domain)->not->toUse(frameworkNamespaces());
+        assertNoFrameworkDependencies($domain);
     });
 
     $outer = [...layerNamespaces('Application'), ...layerNamespaces('Infrastructure')];
@@ -76,7 +93,7 @@ foreach (layerNamespaces('Domain') as $domain) {
 
 foreach (layerNamespaces('Application') as $application) {
     arch("the application layer {$application} does not depend on the framework", function () use ($application) {
-        expect($application)->not->toUse(frameworkNamespaces());
+        assertNoFrameworkDependencies($application);
     });
 
     $infrastructure = layerNamespaces('Infrastructure');

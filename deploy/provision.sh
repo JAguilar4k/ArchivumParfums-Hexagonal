@@ -96,6 +96,9 @@ fi
 
 echo "==> .env de producción"
 if [[ ! -f "$API_DIR/.env" ]]; then
+    REVERB_ID="$(openssl rand -hex 12)"
+    REVERB_KEY="$(openssl rand -hex 16)"
+    REVERB_SECRET="$(openssl rand -hex 32)"
     cp "$API_DIR/.env.example" "$API_DIR/.env"
     set_env() { sed -i "s|^#\? \?$1=.*|$1=$2|" "$API_DIR/.env"; }
     set_env APP_ENV production
@@ -109,10 +112,17 @@ if [[ ! -f "$API_DIR/.env" ]]; then
     set_env ARCHIVUM_DEMO_PASSWORD ""
     set_env ARCHIVUM_PLATFORM_ADMIN_PASSWORD ""
     set_env ARCHIVUM_WEB_ORIGIN "https://$DOMAIN"
+    set_env REVERB_APP_ID "$REVERB_ID"
+    set_env REVERB_APP_KEY "$REVERB_KEY"
+    set_env REVERB_APP_SECRET "$REVERB_SECRET"
+    set_env REVERB_HOST "$DOMAIN"
+    set_env REVERB_PORT 443
+    set_env REVERB_SCHEME https
     set_env PAYMENTS_RETURN_URL "https://$DOMAIN/pagos/procesando"
     set_env PAYMENTS_CANCEL_URL "https://$DOMAIN/cuenta/pedidos"
     # La SPA se compila con este mismo .env: la API queda en el mismo dominio.
     set_env VITE_API_URL "https://$DOMAIN/api/v1"
+    set_env VITE_REVERB_APP_KEY '"${REVERB_APP_KEY}"'
     chown archivum:archivum "$API_DIR/.env"
     chmod 600 "$API_DIR/.env"
 fi
@@ -120,6 +130,7 @@ fi
 echo "==> Servicios"
 install -m 644 "$REPO_DIR/deploy/php-fpm-archivum.conf" /etc/php/8.4/fpm/pool.d/archivum.conf
 install -m 644 "$REPO_DIR/deploy/archivum-worker.service" /etc/systemd/system/archivum-worker.service
+install -m 644 "$REPO_DIR/deploy/archivum-reverb.service" /etc/systemd/system/archivum-reverb.service
 install -m 644 "$REPO_DIR/deploy/archivum-cron" /etc/cron.d/archivum
 install -m 440 "$REPO_DIR/deploy/sudoers-archivum" /etc/sudoers.d/archivum
 visudo -cf /etc/sudoers.d/archivum
@@ -129,7 +140,7 @@ printf '[Service]\nEnvironment=ARCHIVUM_DOMAIN=%s\n' "$DOMAIN" > /etc/systemd/sy
 # Caddy lee la SPA y la carpeta public de la API, nada más.
 usermod -aG archivum caddy
 systemctl daemon-reload
-systemctl enable php8.4-fpm archivum-worker caddy
+systemctl enable php8.4-fpm archivum-worker archivum-reverb caddy
 
 echo "==> Primera publicación"
 sudo -u archivum bash "$REPO_DIR/deploy/release.sh" --first
