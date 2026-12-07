@@ -16,6 +16,7 @@ use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentStatus;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Availability\Application\Contracts\AvailabilityReader;
 use Src\Scheduling\Shared\Domain\ValueObjects\Weekday;
+use Src\Scheduling\Waitlist\Application\Contracts\WaitlistOfferDeadlines;
 use Src\Scheduling\Waitlist\Application\Exceptions\WaitlistEntryNoLongerWaitingException;
 use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\AppointmentId as OfferedAppointmentId;
@@ -30,6 +31,7 @@ final readonly class OfferFreedSlot
         private BusinessRepository $businesses,
         private MemberRepository $members,
         private AvailabilityReader $availability,
+        private WaitlistOfferDeadlines $deadlines,
         private TransactionRunner $transaction,
     ) {}
 
@@ -71,12 +73,14 @@ final readonly class OfferFreedSlot
             $held = Appointment::offer($id, $freed, new CustomerId($entry->customerId->value), $entry->id->value, $deadline);
 
             try {
-                $this->transaction->run(function () use ($held, $entry): void {
+                $this->transaction->run(function () use ($held, $entry, $deadline): void {
                     $this->appointments->save($held);
 
                     if (! $this->entries->offerIfWaiting($entry)) {
                         throw new WaitlistEntryNoLongerWaitingException;
                     }
+
+                    $this->deadlines->checkAt($held->id, $held->businessId, $deadline);
                 });
             } catch (WaitlistEntryNoLongerWaitingException) {
                 continue;

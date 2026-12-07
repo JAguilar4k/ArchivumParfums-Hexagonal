@@ -93,6 +93,15 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
             ->update(['status' => AppointmentStatus::Confirmed->value, 'hold_expires_at' => null]) === 1;
     }
 
+    public function expireHeld(AppointmentId $id, DateTimeImmutable $now): bool
+    {
+        return $this->query()
+            ->where('appointments.id', $id->value)
+            ->where('status', AppointmentStatus::Held->value)
+            ->where('hold_expires_at', '<=', $now->format('Y-m-d H:i:s.uP'))
+            ->update(['status' => AppointmentStatus::Expired->value, 'hold_expires_at' => null]) === 1;
+    }
+
     /**
      * Write the appointment and its perfumes in their own transaction. Inside the transaction of the request it is a
      * savepoint, and Laravel answers a deadlock there with a DeadlockException once it has rolled the savepoint back.

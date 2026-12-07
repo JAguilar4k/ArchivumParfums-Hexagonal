@@ -30,4 +30,7 @@ interface AppointmentRepository
 
     /** Confirm an offer of the waiting list only while it is held and its deadline has not passed. */
     public function confirmHeld(AppointmentId $id, DateTimeImmutable $now): bool;
+
+    /** Expire an offer of the waiting list only while it is held and once its deadline has passed. */
+    public function expireHeld(AppointmentId $id, DateTimeImmutable $now): bool;
 }

@@ -353,6 +353,11 @@ test('leaves no customer record behind when the booking loses its slot as it is 
         {
             return $this->repository->confirmHeld($id, $now);
         }
+
+        public function expireHeld(AppointmentId $id, DateTimeImmutable $now): bool
+        {
+            return $this->repository->expireHeld($id, $now);
+        }
     });
 
     postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first']))->assertConflict()

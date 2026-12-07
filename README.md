@@ -229,6 +229,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Vencimiento de las ofertas de la lista de espera (#154) | Claude Code | El caso de uso `ExpireWaitlistOffer`, el trabajo en cola que corre al vencer el apartado y sus pruebas. | Pasan Pint, Larastan y las pruebas de Scheduling y arquitectura con el reloj simulado. Revisión del equipo pendiente. |
 | Aceptar una oferta de la lista de espera (#153) | Claude Code | El caso de uso `AcceptWaitlistOffer`, su endpoint, los nombres de tienda, servicio y persona en la respuesta, y sus pruebas. | Pasan Pint, Larastan y las pruebas de Scheduling, permisos, aislamiento y arquitectura, con la carrera entre aceptar y vencer contra PostgreSQL. Revisión del equipo pendiente. |
 | Oferta del espacio liberado (#152) | Codex y Claude Code | El evento de cancelación, el trabajo en cola y el caso de uso `OfferFreedSlot` que ofrece el espacio al siguiente de la fila, con sus pruebas. | Pasan Pint, Larastan y las pruebas de Scheduling, Tenancy y Architecture, con la carrera de dos procesos contra PostgreSQL. Revisión del equipo pendiente. |
 | Anotarse en la lista de espera (#151) | Codex y Claude Code | Los casos de uso, endpoints, persistencia y pruebas para anotarse, consultar y salir de la lista de espera. | Pasan Pint, Larastan y las pruebas de lista de espera, citas, permisos, aislamiento y arquitectura. Revisión del equipo pendiente. |
