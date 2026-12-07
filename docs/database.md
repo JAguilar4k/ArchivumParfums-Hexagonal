@@ -26,6 +26,39 @@ git add -- archivum-api-hexagonal/database/migrations
 
 El PR de backend fija esa revisión. El check `Quality` aprovisiona PostgreSQL 18, aplica las migraciones con `archivum_owner` y ejecuta la suite de Pest.
 
+## Índices de los listados (#141)
+
+Los listados del panel, la vitrina y la disponibilidad leen las relaciones con cargas anticipadas, joins o consultas por conjunto. Las pruebas comparan las consultas de peticiones HTTP con 1 y 20 registros en PostgreSQL bajo el rol `archivum_app`. En la disponibilidad se compara 1 y 20 personas con su horario, bloqueo y cita.
+
+| Tabla | Columnas del índice btree | Uso |
+| --- | --- | --- |
+| `perfumes` | `(business_id, is_active)` | Catálogo visible por tienda |
+| `perfumes` | `(business_id, is_active, lower(family))` | Filtro de familia en la vitrina **(nuevo)** |
+| `perfume_notes` | `(business_id, perfume_id, layer, note)` | Notas de los perfumes del panel y filtro de notas en vitrina |
+| `perfume_tags` | `(business_id, perfume_id, kind, value)` | Carga y filtro de etiquetas |
+| `perfume_variants` | `(business_id, perfume_id, size_ml)` | Carga de presentaciones y búsqueda por perfume |
+| `perfume_variants` | `(business_id, is_active)` | Filtro de presentaciones activas |
+| `services` | `(business_id, is_active)` | Servicios públicos activos |
+| `business_hours` | `(business_id, weekday)` | Horario de la tienda por día de la semana |
+| `members` | `(business_id, attends_appointments)` | Personas que atienden citas **(nuevo)** |
+| `staff_schedules` | `(business_id, member_id, weekday)` | Horario por persona y día de la semana |
+| `schedule_blocks` | `(business_id, starts_at, ends_at)` | Bloqueos por intervalo en la tienda |
+| `schedule_blocks` | `(business_id, member_id, starts_at)` | Bloqueos por persona e intervalo **(nuevo)** |
+| `appointments` | `(business_id, starts_at)` | Citas de la tienda por fecha |
+| `appointments` | `(business_id, member_id, starts_at)` | Citas por persona y fecha, para la disponibilidad y la futura agenda, con todos los estados **(nuevo)** |
+| `appointments` | `(business_id, customer_id, starts_at)` | Citas de la cuenta por fecha |
+| `appointment_perfumes` | `(business_id, appointment_id, perfume_id)` | Perfumes de las citas |
+| `decant_bottles` | `(business_id, opened_at, id)` | Paginación del panel por apertura e identificador en orden descendente **(nuevo)** |
+| `decant_bottles` | `(business_id, perfume_variant_id, status)` | Botellas abiertas por presentación en vitrina |
+| `orders` | `(business_id, created_at DESC, id DESC)` | Paginación del panel |
+| `orders` | `(business_id, customer_id, created_at)` | Historial de pedidos de la cuenta |
+| `orders` | `(business_id, status, expires_at)` | Filtro por estado mediante el prefijo `(business_id, status)` |
+| `order_lines` | `(business_id, order_id)` | Líneas de los pedidos |
+
+La migración reversible `2026_12_07_000020_add_listing_indexes.php` crea los cinco índices marcados como nuevos. El índice GiST parcial `appointments_member_slot_exclusion` ya existe y aplica la exclusión de traslapes de las citas `held` y `confirmed`. El btree por persona y fecha también cubre las citas canceladas y atendidas. La prueba `ListingIndexesTest` verifica estos índices en `pg_indexes`.
+
+La agenda del personal (#137) queda pendiente de cobertura al integrarse su endpoint.
+
 ## Seguridad a nivel de fila
 
 [Políticas de PostgreSQL](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/database.md#seguridad-a-nivel-de-fila).
