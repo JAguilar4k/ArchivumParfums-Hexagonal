@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Shared\Infrastructure\Logging;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Log\Logger;
 use Monolog\Logger as Monolog;
 use Monolog\LogRecord;
@@ -42,8 +43,12 @@ final class RedactSensitiveData
     /** Redact the message, the context and the extra data of an entry. */
     public function redact(LogRecord $record): LogRecord
     {
+        $exception = $record->context['exception'] ?? null;
+
         return $record->with(
-            message: $this->clean($record->message),
+            message: $this->clean($exception instanceof Throwable
+                ? strtr($record->message, $this->queryMessages($exception))
+                : $record->message),
             context: $this->cleanArray($record->context),
             extra: $this->cleanArray($record->extra),
         );
@@ -74,17 +79,38 @@ final class RedactSensitiveData
 
     /**
      * The exception and the ones it wraps, each with its stack trace, as the log needs them to debug. The trace leaves
-     * out the arguments of each call, the only place of a trace where a password or an email would travel.
+     * out call arguments and database error details, which can contain values even in the underlying PDO error.
      */
     private function describe(Throwable $exception): string
     {
         $parts = [];
+        $queryMessages = $this->queryMessages($exception);
 
         for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
-            $parts[] = $current::class.': '.$current->getMessage().' at '.$current->getFile().':'.$current->getLine()."\n".$this->traceOf($current);
+            $message = strtr($current->getMessage(), $queryMessages);
+            $parts[] = $current::class.': '.$message.' at '.$current->getFile().':'.$current->getLine()."\n".$this->traceOf($current);
         }
 
         return $this->clean(implode("\nCaused by: ", $parts));
+    }
+
+    /** @return array<string, string> */
+    private function queryMessages(Throwable $exception): array
+    {
+        $messages = [];
+        $replacement = null;
+
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof QueryException) {
+                $replacement = 'SQLSTATE['.$current->getCode().'] [detalle de consulta oculto]';
+            }
+
+            if ($replacement !== null && $current->getMessage() !== '') {
+                $messages[$current->getMessage()] = $replacement;
+            }
+        }
+
+        return $messages;
     }
 
     /** The stack trace of an exception, one call per line, without arguments. */
