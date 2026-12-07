@@ -5,7 +5,7 @@
 #
 # Trae la rama clonada de Backend (main salvo que provision.sh recibiera ARCHIVUM_BRANCH) con su submódulo
 # de Base de datos y main de Web, instala las dependencias de producción, corre las migraciones con el rol
-# dueño, guarda en caché la configuración y las rutas, compila la SPA y reinicia el worker.
+# dueño, guarda en caché la configuración y las rutas, compila la SPA y reinicia el worker y Reverb.
 set -euo pipefail
 
 HOME_DIR=/srv/archivum
@@ -47,8 +47,17 @@ npm ci --no-audit --no-fund
 npm run build
 
 echo "==> Servicios"
+cd "$API_DIR"
+php artisan queue:restart
+php artisan reverb:restart
 sudo /usr/bin/systemctl reload php8.4-fpm
 sudo /usr/bin/systemctl restart archivum-worker
+# Un servidor preparado antes de #23 no tiene la unidad de Reverb: se publica igual y Reverb queda sin iniciar.
+if systemctl cat archivum-reverb.service >/dev/null 2>&1; then
+    sudo /usr/bin/systemctl restart archivum-reverb
+else
+    echo "    archivum-reverb no está instalado; ver docs/deployment.md."
+fi
 
 if [[ "${1:-}" != "--first" ]]; then
     APP_URL="$(grep '^APP_URL=' "$API_DIR/.env" | cut -d= -f2-)"

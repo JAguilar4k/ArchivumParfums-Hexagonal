@@ -1,6 +1,6 @@
 # Despliegue en producción (#21)
 
-ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, PostgreSQL 18, un worker de la cola y el programador de Laravel. La decisión y sus alternativas están en el [ADR 0014](adr/0014-deploy-on-an-ovhcloud-vps.md). Los archivos del servidor están en [`deploy/`](../deploy/). El servidor clona los tres repositorios del proyecto: Backend (este, con Base de datos como submódulo) y [Web](https://github.com/JAguilar4k/ArchivumParfums-Web) uno al lado del otro en `/srv/archivum`, como los deja `instalar.bat`, para que Web compile con el único `.env` de la API.
+ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, PostgreSQL 18, un worker de la cola, el programador de Laravel y Reverb. La decisión y sus alternativas están en el [ADR 0014](adr/0014-deploy-on-an-ovhcloud-vps.md). Los archivos del servidor están en [`deploy/`](../deploy/). El servidor clona los tres repositorios del proyecto: Backend (este, con Base de datos como submódulo) y [Web](https://github.com/JAguilar4k/ArchivumParfums-Web) uno al lado del otro en `/srv/archivum`, como los deja `instalar.bat`, para que Web compile con el único `.env` de la API.
 
 | Dirección | Qué responde |
 | --- | --- |
@@ -9,6 +9,7 @@ ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, Po
 | `https://<dominio>/up` | El chequeo de salud |
 | `https://<dominio>/api/v1/webhooks/onvo` | Los avisos de ONVO |
 | `https://<dominio>/api/v1/webhooks/paypal` | Los avisos de PayPal |
+| `wss://<dominio>/app/<clave-pública>` | Las conexiones WebSocket de Reverb |
 
 ## 1. Comprar el servidor y apuntar el dominio
 
@@ -77,6 +78,41 @@ sudo systemctl status archivum-worker      # active (running)
 
 Un pago de prueba desde la tienda debe terminar confirmado por el aviso de la pasarela: `webhook_events` guarda el aviso como `processed`.
 
+## Procesos en segundo plano
+
+- **Worker.** `archivum-worker.service` ejecuta `queue:work` sobre la cola `database` con el usuario `archivum`. Se recicla con `--max-time=3600` y systemd lo vuelve a iniciar con `Restart=always`. Los vencimientos de pedidos y paquetes se procesan mediante trabajos diferidos.
+- **Scheduler.** `/etc/cron.d/archivum` llama a `schedule:run` cada minuto con el usuario `archivum`. `php artisan schedule:list` muestra `archivum:reconcile-payments` cada cinco minutos y `sanctum:prune-expired --hours=24` a diario. El barrido de vencimientos se añadirá en #160.
+- **Reverb.** `archivum-reverb.service` escucha en `127.0.0.1:8080` con el usuario `archivum` y `Restart=always`. Caddy sirve `/app/*` para WebSocket seguro y `/apps/*` para la API de publicación de Reverb en el mismo dominio HTTPS. Reverb acepta el host de `ARCHIVUM_WEB_ORIGIN` como origen de WebSocket. La autorización de los canales privados y la publicación de cambios de agenda se incorporan en #167 y #168.
+
+En el `.env` del VPS, `provision.sh` genera una aplicación de Reverb al preparar un servidor nuevo. En un servidor existente, agregar estas variables antes de publicar la versión.
+
+| Variable | Valor de producción |
+| --- | --- |
+| `BROADCAST_CONNECTION` | `reverb`. Si la variable está ausente, Laravel usa la conexión `null`. |
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Valores únicos generados en el servidor. El secreto queda solo en Backend. |
+| `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | `127.0.0.1` y `8080`, los valores fijados en la unidad de systemd. |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Dominio público sin prefijo, `443` y `https`, para publicar por Caddy. |
+| `VITE_REVERB_APP_KEY` | Clave pública de Reverb. Usar `VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"`. |
+| `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | El mismo dominio, puerto y esquema de `REVERB_HOST`, `REVERB_PORT` y `REVERB_SCHEME`. Vite los incorpora al compilar la SPA. |
+
+Para incorporar Reverb a un VPS existente, se requiere la aprobación escrita de Julián. Un operador con acceso root instala `deploy/archivum-reverb.service` en `/etc/systemd/system/`, valida `deploy/sudoers-archivum` con `visudo -cf` y lo instala en `/etc/sudoers.d/archivum` con permisos `0440`. Luego ejecuta `systemctl daemon-reload`, habilita `archivum-reverb`, instala el Caddyfile actualizado en `/etc/caddy/Caddyfile` y recarga Caddy. Con las variables configuradas, publica la versión como `archivum` para instalar la dependencia y arrancar Reverb.
+
+Después de publicar, comprobar en el VPS que cron está activo, que el scheduler muestra las tareas esperadas y que systemd inicia de nuevo cada servicio cuando termina su proceso. Consultar el PID de cada proceso antes y después de la prueba. El PID debe cambiar y el estado debe volver a `active (running)`.
+
+```bash
+sudo systemctl status cron
+sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan schedule:list'
+sudo systemctl status archivum-worker archivum-reverb
+sudo systemctl kill archivum-worker
+# Esperar a que systemd reinicie el worker y comprobar el nuevo PID.
+sudo systemctl status archivum-worker
+sudo systemctl kill archivum-reverb
+# Esperar a que systemd reinicie Reverb y comprobar el nuevo PID.
+sudo systemctl status archivum-reverb
+```
+
+Cuando estén disponibles #167 y #168, iniciar sesión en la tienda de demostración como dueño y abrir la agenda. Crear, mover o cancelar una cita desde otra sesión. Verificar en el navegador que la conexión `wss://` se establece y que la agenda muestra el cambio sin recargar la página.
+
 ## Publicar una versión nueva
 
 Después de fusionar en `main`:
@@ -86,9 +122,9 @@ ssh ubuntu@<dominio>
 sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/release.sh
 ```
 
-Trae la rama de Backend con su submódulo y `main` de Web, instala las dependencias sin las de desarrollo (así `composer` no corre `archivum:install`), corre las migraciones con `archivum_owner`, guarda la configuración y las rutas en caché, compila la SPA y reinicia el worker. Al final consulta `/up`.
+Trae la rama de Backend con su submódulo y `main` de Web, instala las dependencias de producción, aplica las migraciones con `archivum_owner`, guarda la configuración, los eventos y las rutas en caché y compila la SPA. Después emite `php artisan queue:restart` y `php artisan reverb:restart`, recarga PHP-FPM y reinicia el worker y Reverb con systemd. Al final consulta `/up`.
 
-Si se cambia el `.env` a mano, correr `php artisan config:cache` y reiniciar el worker (`sudo systemctl restart archivum-worker`), porque la configuración queda en caché.
+Si se cambia el `.env` manualmente, regenerar la caché con `php artisan config:cache` y reiniciar `archivum-worker` y `archivum-reverb`. Si cambian las variables `VITE_REVERB_*`, volver a compilar la SPA.
 
 Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `laravel.log` que crece sin límite. Para pasarlo al registro diario, poner `LOG_STACK=daily` en su `.env` y seguir el paso anterior; el `laravel.log` viejo se puede guardar o borrar a mano.
 
@@ -98,5 +134,6 @@ Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `larave
 | --- | --- |
 | Errores de la API | `/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/storage/logs/laravel-AAAA-MM-DD.log`, un archivo por día que se borra a los 14 días |
 | Worker | `sudo journalctl -u archivum-worker -f` |
+| Reverb | `sudo journalctl -u archivum-reverb -f` |
 | Peticiones y certificado | `/var/log/caddy/archivum.log` y `sudo journalctl -u caddy` |
 | Avisos de pago | La tabla `webhook_events`: su `status` y su `error` |
