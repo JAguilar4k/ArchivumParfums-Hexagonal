@@ -7,13 +7,13 @@ use Illuminate\Support\Str;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
-use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Scheduling\Appointments\Infrastructure\Persistence\Models\AppointmentModel;
 use Src\Scheduling\BusinessHours\Infrastructure\Persistence\Models\BusinessHoursModel;
 use Src\Scheduling\Services\Infrastructure\Persistence\Models\ServiceModel;
 use Src\Scheduling\StaffSchedules\Infrastructure\Persistence\Models\StaffScheduleModel;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Decants\OpenBottle;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\postJson;
@@ -78,7 +78,7 @@ function cancelScenario(): array
         'day' => $day,
         'member' => $member->id,
         'appointment' => cancelAppointmentOf($staffed, $service->id, $member->id, $day->setTime(9, 0)),
-        'perfume' => PerfumeModel::factory()->create(['business_id' => $staffed->business->id])->id,
+        'perfume' => OpenBottle::ofNewPerfume($staffed->business->id),
     ];
 }
 
