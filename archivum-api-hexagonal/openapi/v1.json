@@ -215,6 +215,127 @@
                 }
             }
         },
+        "/panel/reportes/mas-vendidos": {
+            "get": {
+                "operationId": "reporting.best-sellers.index",
+                "summary": "List the perfumes that the business of the session sold the most between two local days, both included, with the\nbottles, the decants and the ml of those decants. An order counts on the day it was placed, once it was paid",
+                "tags": [
+                    "BestSeller"
+                ],
+                "parameters": [
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "required": true,
+                        "description": "Primer d\u00eda del per\u00edodo en la hora de la tienda, como `2026-12-01`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "required": true,
+                        "description": "\u00daltimo d\u00eda del per\u00edodo, incluido.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "description": "Qu\u00e9 ventas ordenan la lista: `botellas` (por defecto) o `decants`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "botellas",
+                                "decants"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "description": "Cu\u00e1ntos perfumes responde: 10 por defecto y hasta 50.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `PerfumeSalesResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PerfumeSalesResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/panel/horario": {
             "get": {
                 "operationId": "scheduling.business_hours.show",
@@ -10210,6 +10331,46 @@
                     "consulta_pendiente"
                 ],
                 "title": "PaymentResource"
+            },
+            "PerfumeSalesResource": {
+                "type": "object",
+                "properties": {
+                    "perfume": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "marca": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "marca",
+                            "nombre"
+                        ]
+                    },
+                    "botellas": {
+                        "type": "integer"
+                    },
+                    "decants": {
+                        "type": "integer"
+                    },
+                    "ml_decants": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "perfume",
+                    "botellas",
+                    "decants",
+                    "ml_decants"
+                ],
+                "title": "PerfumeSalesResource"
             },
             "PlatformBusinessResource": {
                 "type": "object",
