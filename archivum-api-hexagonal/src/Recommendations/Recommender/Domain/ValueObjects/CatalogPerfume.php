@@ -31,8 +31,14 @@ final readonly class CatalogPerfume
      */
     public function fitsBudget(int $budget): bool
     {
+        return $this->fitsPrices(null, $budget);
+    }
+
+    /** Whether the same presentation of the perfume costs at least the minimum and at most the maximum, when given. */
+    public function fitsPrices(?int $min, ?int $max): bool
+    {
         foreach ($this->variants as $variant) {
-            if ($variant->price <= $budget) {
+            if (($min === null || $variant->price >= $min) && ($max === null || $variant->price <= $max)) {
                 return true;
             }
         }

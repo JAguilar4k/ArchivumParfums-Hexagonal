@@ -29,6 +29,12 @@ final class FakeAiRecommender implements AiRecommender
     /** @param  Closure(string, list<CatalogPerfume>): Recommendation  $answer */
     private function __construct(private readonly Closure $answer) {}
 
+    /** @var list<string> The notes it finds in a description. */
+    public array $notes = [];
+
+    /** @var list<string> The texts it was asked for the notes of. */
+    public private(set) array $described = [];
+
     /** Answer the same recommendation every time. */
     public static function answering(Recommendation $recommendation): self
     {
@@ -68,6 +74,13 @@ final class FakeAiRecommender implements AiRecommender
                 ],
             );
         });
+    }
+
+    public function notesFor(string $text): array
+    {
+        $this->described[] = $text;
+
+        return $this->notes;
     }
 
     public function recommend(string $text, array $catalog): Recommendation

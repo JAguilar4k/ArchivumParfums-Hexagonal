@@ -284,3 +284,27 @@ it('discards whole an answer that does not have the shape or the types of the sc
     'an id that is not a text' => recommenderAnswer(['perfumes' => [['id' => 12, 'reason' => 'Encaja.']]]),
     'more than five perfumes' => recommenderAnswer(['perfumes' => array_fill(0, Recommendation::MAX_PERFUMES + 1, ['id' => RECOMMENDER_AMBER_ID, 'reason' => 'Encaja.'])]),
 ]);
+
+it('asks only for the notes of a description, without the catalog, and both requests share the limit of time', function (): void {
+    $timeouts = [];
+    Http::fake([GEMINI_INTERACTIONS => function (Request $request, array $sent) use (&$timeouts) {
+        $timeouts[] = $sent['timeout'];
+        travel(3)->seconds();
+
+        return Http::response(geminiAnswer(count($timeouts) === 1 ? '{"notes":["musgo","pachulí"]}' : recommenderAnswer()));
+    }]);
+    $ai = app(AiRecommender::class);
+
+    expect($ai->notesFor('Como la tierra después de la lluvia'))->toBe(['musgo', 'pachulí']);
+    Http::assertSent(fn (Request $request): bool => ! str_contains($request->body(), RECOMMENDER_AMBER_ID));
+
+    $ai->recommend(RECOMMENDER_TEXT, recommenderCatalog());
+
+    expect($timeouts)->toBe([4, 7]);
+});
+
+it('R50: reports that the notes of a description could not be read', function (): void {
+    Http::fake([GEMINI_INTERACTIONS => Http::response([], 400)]);
+
+    expect(fn () => app(AiRecommender::class)->notesFor('Como la tierra después de la lluvia'))->toThrow(AiUnavailableException::class);
+});

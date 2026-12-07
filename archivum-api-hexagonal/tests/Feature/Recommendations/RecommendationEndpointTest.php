@@ -138,7 +138,7 @@ it('R48: recommends, without authentication, what the AI suggests with the brand
 
     expect($response->json('data'))->toBe([
         'origen' => 'ia',
-        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => 'Cena', 'presupuesto' => 200000],
+        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => 'Cena', 'presupuesto_minimo' => null, 'presupuesto' => 200000],
         'perfumes' => [[
             'id' => $scenario['oud']->id->value,
             'marca' => 'Tom Ford',
@@ -180,7 +180,7 @@ it('R48: answers what the text does not mention as null or as an empty list', fu
     )));
 
     expect(askRecommender('Quiero empezar con algo.')->assertOk()->json('data.preferencias'))
-        ->toBe(['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto' => null]);
+        ->toBe(['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null]);
 });
 
 it('R51: sends the AI only the text and the showcase of the store of the address', function () {
@@ -234,7 +234,7 @@ it('R50: answers 200 with the rules, never 500, when the AI fails, runs out of t
 
     expect($response->json('data'))->toBe([
         'origen' => 'reglas',
-        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => null, 'presupuesto' => null],
+        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null],
         'perfumes' => [[
             'id' => $scenario['oud']->id->value,
             'marca' => 'Tom Ford',
@@ -272,7 +272,7 @@ it('does not ask the AI and recommends nothing when the showcase of the store is
 
     expect(askRecommender(OUD_NIGHT_TEXT)->assertOk()->json('data'))->toBe([
         'origen' => 'reglas',
-        'preferencias' => ['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto' => null],
+        'preferencias' => ['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null],
         'perfumes' => [],
     ])->and($ai->received)->toBe([]);
 });

@@ -95,6 +95,7 @@ final readonly class RecommendPerfumes
             $preferences->occasion,
             $preferences->budget,
             $perfumes,
+            $preferences->minBudget,
         );
     }
 
@@ -110,10 +111,19 @@ final readonly class RecommendPerfumes
             return $this->rules->recommend($text, $catalog);
         }
 
-        $shortlist = $this->rules->shortlist($text, $catalog, self::MAX_AI_CATALOG);
+        $description = $this->description($text, $catalog);
+        $shortlist = $this->rules->shortlist($description, $catalog, self::MAX_AI_CATALOG);
 
         try {
-            $validation = $this->validator->validate($this->ai->recommend($text, $shortlist), $shortlist);
+            $suggestion = $this->ai->recommend($text, $shortlist);
+            $prices = $this->rules->prices($text);
+
+            // The prices written in figures are read by the rules, so the AI cannot lose one end of a range.
+            if (! $prices->isOpen()) {
+                $suggestion = new Recommendation($suggestion->origin, $suggestion->preferences->withPrices($prices), $suggestion->perfumes);
+            }
+
+            $validation = $this->validator->validate($suggestion, $shortlist);
 
             if ($validation->discarded !== []) {
                 $this->discarded->record($validation->discarded);
@@ -126,6 +136,26 @@ final readonly class RecommendPerfumes
             // The adapter already left the cause and the duration in the log, without the text (#120).
         }
 
-        return $this->rules->recommend($text, $catalog);
+        return $this->rules->recommend($description, $catalog);
+    }
+
+    /**
+     * The text the rules read to choose the perfumes. A text that names no note of a large showcase, such as "como una
+     * tarde en casa de mi abuela", is completed with the notes the AI finds in it; without them the AI would read only
+     * the first perfumes of the showcase in alphabetical order.
+     *
+     * @param  list<CatalogPerfume>  $catalog
+     */
+    private function description(string $text, array $catalog): string
+    {
+        if (count($catalog) <= self::MAX_AI_CATALOG || $this->rules->namesNotes($text, $catalog)) {
+            return $text;
+        }
+
+        try {
+            return $text.'. '.implode(', ', $this->ai->notesFor($text));
+        } catch (AiUnavailableException) {
+            return $text;
+        }
     }
 }

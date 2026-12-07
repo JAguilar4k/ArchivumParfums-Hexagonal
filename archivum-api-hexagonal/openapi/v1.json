@@ -15008,6 +15008,12 @@
                                     "null"
                                 ]
                             },
+                            "presupuesto_minimo": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ]
+                            },
                             "presupuesto": {
                                 "type": [
                                     "integer",
@@ -15020,6 +15026,7 @@
                             "momento",
                             "clima",
                             "ocasion",
+                            "presupuesto_minimo",
                             "presupuesto"
                         ]
                     },

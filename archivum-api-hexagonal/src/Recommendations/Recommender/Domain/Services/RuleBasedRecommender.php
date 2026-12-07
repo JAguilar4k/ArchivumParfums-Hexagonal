@@ -8,9 +8,11 @@ use Src\Recommendations\Recommender\Domain\Contracts\RuleReasons;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Climate;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CustomerPreferences;
+use Src\Recommendations\Recommender\Domain\ValueObjects\PriceRange;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 use Src\Recommendations\Recommender\Domain\ValueObjects\RecommendationOrigin;
 use Src\Recommendations\Recommender\Domain\ValueObjects\RuleMatch;
+use Src\Recommendations\Recommender\Domain\ValueObjects\ScentFamily;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\TimeOfDay;
 
@@ -90,7 +92,7 @@ final readonly class RuleBasedRecommender
     {
         $ranked = [];
         foreach ($catalog as $perfume) {
-            if ($preferences->budget !== null && ! $perfume->fitsBudget($preferences->budget)) {
+            if (($preferences->budget !== null || $preferences->minBudget !== null) && ! $perfume->fitsPrices($preferences->minBudget, $preferences->budget)) {
                 continue;
             }
 
@@ -117,29 +119,98 @@ final readonly class RuleBasedRecommender
             }
         }
 
+        // Each note once: thousands of perfumes share a couple of thousand notes.
+        $notes = array_values(array_unique($notes));
+        $prices = $this->pricesIn($text);
+
         return new CustomerPreferences(
-            $this->mentioned($text, $notes),
+            $this->wantedNotes($text, $notes),
             $this->mentionedValue($text, TimeOfDay::cases(), $this->tags($catalog, 'time_of_day')),
             $this->mentionedValue($text, Climate::cases(), $this->tags($catalog, 'climate')),
             $this->mentioned($text, $this->tags($catalog, 'occasion'))[0] ?? null,
-            $this->budget($text),
+            $prices->max,
+            $prices->min,
         );
     }
 
     /** What the perfume shares with the preferences. */
     private function match(CatalogPerfume $perfume, CustomerPreferences $preferences): RuleMatch
     {
-        $wantedNotes = array_map($this->plain(...), $preferences->notes);
         $occasions = array_map($this->plain(...), $perfume->tags['occasion']);
 
         return new RuleMatch(
             $perfume->id,
-            array_values(array_filter($perfume->notes, fn (string $note): bool => in_array($this->plain($note), $wantedNotes, true))),
+            $this->sharedNotes($perfume, $preferences->notes),
             in_array($preferences->timeOfDay, $perfume->tags['time_of_day'], true) ? $preferences->timeOfDay : null,
             in_array($preferences->climate, $perfume->tags['climate'], true) ? $preferences->climate : null,
             $preferences->occasion !== null && in_array($this->plain($preferences->occasion), $occasions, true) ? $preferences->occasion : null,
-            $preferences->budget !== null,
+            $preferences->budget !== null || $preferences->minBudget !== null,
         );
+    }
+
+    /**
+     * The notes the text asks for: the ones it names as the catalog writes them, and the families it names with an
+     * adjective, when the showcase has a note of that family. "Notas cítricas marinas" asks for both families.
+     *
+     * @param  list<string>  $notes  The notes of the showcase.
+     * @return list<string>
+     */
+    private function wantedNotes(string $text, array $notes): array
+    {
+        // A generic note of the catalog, such as "Notas Cítricas", is read as its family and not as a note of its own.
+        $named = array_values(array_filter(
+            $this->mentioned($text, $notes),
+            fn (string $note): bool => ScentFamily::ofGenericNote($this->plain($note)) === null,
+        ));
+
+        // The words of a named note do not name a family too: "té verde" does not ask for green notes.
+        $rest = $text;
+        foreach ($named as $note) {
+            $plain = $this->plain($note);
+            $rest = str_replace($plain, str_repeat(' ', strlen($plain)), $rest);
+        }
+
+        $plainNotes = array_unique(array_map($this->plain(...), $notes));
+        $families = [];
+        foreach (ScentFamily::cases() as $family) {
+            $position = $family->position($rest);
+
+            if ($position !== null && array_any($plainNotes, fn (string $note): bool => $family->includes($note))) {
+                $families[$family->value] = $position;
+            }
+        }
+        asort($families);
+
+        return [...$named, ...array_keys($families)];
+    }
+
+    /**
+     * The notes of the perfume that answer what the text asks for: every note it names and, for each family, one note
+     * of the perfume, so a perfume with both families asked for goes before one with many notes of a single family.
+     *
+     * @param  list<string>  $wanted
+     * @return list<string>
+     */
+    private function sharedNotes(CatalogPerfume $perfume, array $wanted): array
+    {
+        $shared = [];
+        foreach ($wanted as $wantedNote) {
+            $family = ScentFamily::tryFrom($wantedNote);
+
+            foreach ($perfume->notes as $note) {
+                $plain = $this->plain($note);
+
+                if ($family === null ? $plain === $this->plain($wantedNote) : $family->includes($plain)) {
+                    $shared[] = $note;
+
+                    if ($family !== null) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($shared));
     }
 
     /**
@@ -195,38 +266,106 @@ final readonly class RuleBasedRecommender
     }
 
     /**
-     * The budget the text gives: the largest amount of money it names, or null when it names none. An amount is a
-     * number with ₡ before it, with "colones", "mil" or "k" after it, written with thousands separators or of at least
-     * five digits. A number of ml is not money, and neither is a short number such as an age or a year.
+     * Whether the text names a note, or a family of notes, of the showcase.
+     *
+     * @param  list<CatalogPerfume>  $catalog
      */
-    private function budget(string $text): ?int
+    public function namesNotes(string $text, array $catalog): bool
+    {
+        return $this->preferences($this->plain($text), $catalog)->notes !== [];
+    }
+
+    /** The prices the customer's text gives. */
+    public function prices(string $text): PriceRange
+    {
+        return $this->pricesIn($this->plain($text));
+    }
+
+    /**
+     * The prices the plain text gives. Two amounts joined as a range ("entre 20 y 40 mil", "₡20 000 - ₡40 000") are its
+     * two ends and an amount after words such as "más de" or "desde" is a minimum. Any other amount is a maximum, the
+     * largest when there are several.
+     */
+    private function pricesIn(string $text): PriceRange
+    {
+        // "Entre 20 y 40 mil" gives the thousands only once.
+        $text = (string) preg_replace('/(?<![\d.,])(\d{1,3})(\s*(?:y|a|-|–|hasta)\s*₡?\s*\d{1,3}\s*(?:mil|k)(?![\p{L}\p{N}]))/u', '$1 mil$2', $text);
+
+        $min = null;
+        $max = null;
+        $previous = null;
+
+        foreach ($this->amounts($text) as $amount) {
+            $between = $previous === null ? null : substr($text, $previous['end'], $amount['start'] - $previous['end']);
+
+            if ($previous !== null && preg_match('/^\s*(?:y|a|-|–|hasta)\s*(?:los )?$/u', (string) $between) === 1) {
+                // The first end was read as a maximum, or as a minimum after "desde": now it is the low end.
+                $min = min($previous['colones'], $amount['colones']);
+                $max = max($previous['colones'], $amount['colones']);
+            } elseif ($this->isMinimum(substr($text, 0, $amount['start']), substr($text, $amount['end']))) {
+                $min = max($min ?? 0, $amount['colones']);
+            } else {
+                $max = max($max ?? 0, $amount['colones']);
+            }
+
+            $previous = $amount;
+        }
+
+        return $min !== null && $max !== null && $min > $max ? new PriceRange($max, $min) : new PriceRange($min, $max);
+    }
+
+    /** Whether the words around an amount make it the least to pay. "No más de" and "que no cueste más de" do not. */
+    private function isMinimum(string $before, string $after): bool
+    {
+        if (preg_match('/^\s*(?:o mas|en adelante|para arriba|como minimo|minimo)(?![\p{L}\p{N}])/u', $after) === 1) {
+            return true;
+        }
+
+        if (preg_match('/(?<!\p{L})(?:no|nada|nunca|sin)(?!\p{L})[^.,;]{0,25}(?:mas|arriba|encima) de (?:los )?$/u', $before) === 1) {
+            return false;
+        }
+
+        return preg_match('/(?<!\p{L})(?:mas de|mayor(?:es)? (?:a|de)|superior(?:es)? a|minimo(?: de)?|al menos|por lo menos|no menos de|desde|a partir de|arriba de|encima de) ?(?:los )?$/u', $before) === 1;
+    }
+
+    /**
+     * The amounts of money the plain text names, in colones. An amount is a number with ₡ before it, with "colones",
+     * "mil" or "k" after it, written with thousands separators, of at least five digits, or of four after a word that
+     * limits a price. A number of ml is not money, and neither is a short number such as an age or a year.
+     *
+     * @return list<array{colones: int, start: int, end: int}>
+     */
+    private function amounts(string $text): array
     {
         preg_match_all(
             '/(₡\s*)?(\d{1,3}(?:[ .,]\d{3})+|\d+)(\s*(?:mil|k)(?![\p{L}\p{N}]))?(\s*(?:colones|ml|mililitros?)(?![\p{L}\p{N}]))?/u',
             $text,
-            $amounts,
-            PREG_SET_ORDER,
+            $numbers,
+            PREG_SET_ORDER | PREG_OFFSET_CAPTURE,
         );
 
-        $budget = null;
-        foreach ($amounts as $amount) {
-            $unit = trim($amount[4] ?? '');
+        $amounts = [];
+        foreach ($numbers as $number) {
+            [$whole, $start] = $number[0];
+            $unit = trim($number[4][0] ?? '');
 
             if ($unit !== '' && $unit !== 'colones') {
                 continue;
             }
 
-            $digits = (string) preg_replace('/\D/', '', $amount[2]);
-            $thousands = trim($amount[3] ?? '') !== '';
+            $digits = (string) preg_replace('/\D/', '', $number[2][0]);
+            $thousands = trim($number[3][0] ?? '') !== '';
             $colones = (int) $digits * ($thousands ? 1000 : 1);
-            $isMoney = trim($amount[1]) !== '' || $thousands || $unit === 'colones' || $digits !== $amount[2] || strlen($digits) >= 5;
+            $limited = strlen($digits) === 4
+                && preg_match('/(?<!\p{L})(?:(?:mas|menos) de|maximo(?: de)?|minimo(?: de)?|entre(?: \d{4,} y)?) $/u', substr($text, 0, $start)) === 1;
+            $isMoney = trim($number[1][0]) !== '' || $thousands || $unit === 'colones' || $digits !== $number[2][0] || strlen($digits) >= 5 || $limited;
 
-            if ($isMoney && $colones > 0 && ($budget === null || $colones > $budget)) {
-                $budget = $colones;
+            if ($isMoney && $colones > 0) {
+                $amounts[] = ['colones' => $colones, 'start' => $start, 'end' => $start + strlen($whole)];
             }
         }
 
-        return $budget;
+        return $amounts;
     }
 
     /**

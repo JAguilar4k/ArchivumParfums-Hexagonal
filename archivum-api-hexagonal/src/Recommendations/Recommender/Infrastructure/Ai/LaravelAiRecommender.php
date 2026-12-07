@@ -20,14 +20,34 @@ use Throwable;
  * 0012). The provider and the model come from config/ai.php; no type, exception or field name of the SDK or of the
  * provider leaves this class.
  */
-final readonly class LaravelAiRecommender implements AiRecommender
+final class LaravelAiRecommender implements AiRecommender
 {
+    /** The most seconds the notes of a description wait for the provider, out of the limit of the whole recommendation. */
+    private const int NOTES_TIMEOUT_SECONDS = 4;
+
+    /** When the notes of the description were asked for: the limit of the recommendation counts from then. */
+    private ?Carbon $notesAskedAt = null;
+
     /** Receive the seconds the recommendation waits for the provider, fixed in config/archivum.php (R50). */
-    public function __construct(private int $timeoutSeconds) {}
+    public function __construct(private readonly int $timeoutSeconds) {}
+
+    public function notesFor(string $text): array
+    {
+        $this->notesAskedAt = Carbon::now();
+
+        try {
+            $answer = (new NotesAgent)->prompt($text, timeout: min(self::NOTES_TIMEOUT_SECONDS, $this->timeoutSeconds))->toArray();
+        } catch (Throwable) {
+            throw new AiUnavailableException('recommendations.ai_failed');
+        }
+
+        return array_slice($this->notes($answer['notes'] ?? null), 0, NotesAgent::MAX_NOTES);
+    }
 
     public function recommend(string $text, array $catalog): Recommendation
     {
-        $startedAt = Carbon::now();
+        $startedAt = $this->notesAskedAt ?? Carbon::now();
+        $this->notesAskedAt = null;
 
         try {
             return $this->ask($text, $catalog, $startedAt);
@@ -50,7 +70,8 @@ final readonly class LaravelAiRecommender implements AiRecommender
     private function ask(string $text, array $catalog, Carbon $startedAt): Recommendation
     {
         try {
-            $response = (new RecommendationAgent($catalog))->prompt($text, timeout: $this->timeoutSeconds);
+            $remainingSeconds = max(1, $this->timeoutSeconds - (int) floor($startedAt->diffInSeconds(Carbon::now())));
+            $response = (new RecommendationAgent($catalog))->prompt($text, timeout: $remainingSeconds);
         } catch (Throwable) {
             // No exception of the SDK or of the HTTP client leaves the adapter: the AI never brings the application down (R50).
             throw new AiUnavailableException($this->ranOutOfTime($startedAt) ? 'recommendations.ai_timed_out' : 'recommendations.ai_failed');

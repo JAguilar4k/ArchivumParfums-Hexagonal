@@ -241,3 +241,39 @@ it('R49: checks what the AI suggests against the perfumes it read, not the whole
     expect($result->origin)->toBe('rules')
         ->and($discarded->recorded)->toBe([[DiscardCause::NotInCatalog]]);
 });
+
+it('R49: keeps only the suggestions of the AI within the range of prices of the text, even when the AI loses the minimum', function () {
+    $ai = FakeAiRecommender::answering(new Recommendation(
+        RecommendationOrigin::Ai,
+        new CustomerPreferences([], null, null, null, 100_000),
+        [new SuggestedPerfume(CITRUS_PERFUME, 'Fresco.'), new SuggestedPerfume(AMBER_PERFUME, 'Cálido.')],
+    ));
+
+    // The citrus one costs ₡75 000 and the amber one starts at ₡98 000.
+    $result = recommendPerfumes($ai)->execute('Algo entre 80 y 100 mil.');
+
+    expect($result->origin)->toBe('ai')
+        ->and([$result->minBudget, $result->budget])->toBe([80_000, 100_000])
+        ->and(array_map(fn (RecommendedPerfume $perfume): string => $perfume->id, $result->perfumes))->toBe([AMBER_PERFUME]);
+});
+
+it('R48: completes a description that names no note with the notes the AI finds in it', function (string $text, bool $asked) {
+    $catalog = array_map(
+        fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a10-%012d', $index), 'Casa Ficticia', "Agua {$index}", null, null,
+            [$index > RecommendPerfumes::MAX_AI_CATALOG ? 'Café' : 'Bergamota'], ['time_of_day' => [], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
+        range(1, RecommendPerfumes::MAX_AI_CATALOG + 1),
+    );
+    $ai = FakeAiRecommender::failing();
+    $ai->notes = ['café'];
+
+    $result = recommendPerfumes($ai, $catalog)->execute($text);
+
+    // The AI fails to recommend afterwards, so the rules answer with the same notes.
+    expect($ai->described)->toBe($asked ? [$text] : [])
+        ->and($ai->received[0]['text'])->toBe($text)
+        ->and($result->origin)->toBe('rules')
+        ->and($result->notes)->toBe([$asked ? 'Café' : 'Bergamota']);
+})->with([
+    'a memory' => ['Las mañanas en casa de mi abuela', true],
+    'a note of the showcase' => ['Algo con bergamota', false],
+]);

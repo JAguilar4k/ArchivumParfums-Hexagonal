@@ -185,7 +185,7 @@ Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron co
 
 ### IA: recomendador de perfumes
 
-- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
+- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto (un máximo, un mínimo o un rango), o un recuerdo, un lugar o una sensación. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
 - **R49.** Antes de usarse, la salida se valida: esquema correcto, perfumes que existen en esa tienda y están activos, y dentro del presupuesto. Lo inválido se descarta.
 - **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). La IA nunca tumba la aplicación.
 - **R51.** Al proveedor solo se envían el texto del cliente y datos del catálogo, nunca datos personales.

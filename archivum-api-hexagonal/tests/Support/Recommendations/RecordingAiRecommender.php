@@ -19,6 +19,11 @@ final class RecordingAiRecommender implements AiRecommender
 
     public function __construct(private readonly AiRecommender $adapter) {}
 
+    public function notesFor(string $text): array
+    {
+        return $this->adapter->notesFor($text);
+    }
+
     public function recommend(string $text, array $catalog): Recommendation
     {
         $this->received[] = ['text' => $text, 'catalog' => $catalog];
