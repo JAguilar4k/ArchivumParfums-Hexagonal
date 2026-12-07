@@ -180,6 +180,10 @@ Si se cambia el `.env` manualmente, regenerar la caché con `php artisan config:
 
 Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `laravel.log` que crece sin límite. Para pasarlo al registro diario, poner `LOG_STACK=daily` en su `.env` y seguir el paso anterior; el `laravel.log` viejo se puede guardar o borrar a mano.
 
+## Respaldos
+
+El VPS guarda un respaldo diario de PostgreSQL a las 03:30 de Costa Rica y lo conserva localmente durante 14 días. Julián coordina la instalación del cron en el VPS y la elección del destino externo privado. [Procedimiento de respaldo y restauración en Base de datos](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/respaldos.md).
+
 ## Dónde mirar cuando algo falla
 
 `GET /up` es público. Responde `200` con `{"estado":"ok"}` cuando PostgreSQL responde a `select 1` y la caché configurada en `CACHE_STORE` permite escribir, leer y borrar una clave de prueba. Si una comprobación falla, devuelve `503` con un problema RFC 9457 de tipo `servicio-no-disponible`. Para encontrar la causa en el registro de Laravel, busque el valor del encabezado `X-Request-Id` de la respuesta en el campo `request_id`.

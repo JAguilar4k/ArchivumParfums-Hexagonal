@@ -1,0 +1,2 @@
+# Una vez al día, a las 03:30 de Costa Rica: el servidor usa UTC y Costa Rica siempre es UTC-6.
+30 9 * * * postgres /usr/local/sbin/archivum-backup

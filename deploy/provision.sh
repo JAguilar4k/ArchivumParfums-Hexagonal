@@ -46,7 +46,7 @@ curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
 apt-get update
 apt-get install -y \
     php8.4-fpm php8.4-cli php8.4-pgsql php8.4-intl php8.4-mbstring php8.4-xml php8.4-zip php8.4-bcmath php8.4-curl php8.4-gd \
-    postgresql-18 caddy nodejs
+    postgresql-18 caddy nodejs cron rclone
 
 echo "==> Composer"
 EXPECTED="$(curl -fsSL https://composer.github.io/installer.sig)"
@@ -132,6 +132,11 @@ install -m 644 "$REPO_DIR/deploy/php-fpm-archivum.conf" /etc/php/8.4/fpm/pool.d/
 install -m 644 "$REPO_DIR/deploy/archivum-worker.service" /etc/systemd/system/archivum-worker.service
 install -m 644 "$REPO_DIR/deploy/archivum-reverb.service" /etc/systemd/system/archivum-reverb.service
 install -m 644 "$REPO_DIR/deploy/archivum-cron" /etc/cron.d/archivum
+# postgres no puede entrar al directorio privado de archivum.
+install -d -o postgres -g postgres -m 700 /var/backups/archivum
+install -d -o root -g postgres -m 750 /etc/archivum
+install -m 755 "$REPO_DIR/deploy/backup.sh" /usr/local/sbin/archivum-backup
+install -m 644 "$REPO_DIR/deploy/archivum-backup.cron" /etc/cron.d/archivum-backup
 install -m 440 "$REPO_DIR/deploy/sudoers-archivum" /etc/sudoers.d/archivum
 visudo -cf /etc/sudoers.d/archivum
 install -m 644 "$REPO_DIR/deploy/Caddyfile" /etc/caddy/Caddyfile
@@ -141,6 +146,7 @@ printf '[Service]\nEnvironment=ARCHIVUM_DOMAIN=%s\n' "$DOMAIN" > /etc/systemd/sy
 usermod -aG archivum caddy
 systemctl daemon-reload
 systemctl enable php8.4-fpm archivum-worker archivum-reverb caddy
+systemctl enable --now cron
 
 echo "==> Primera publicación"
 sudo -u archivum bash "$REPO_DIR/deploy/release.sh" --first
