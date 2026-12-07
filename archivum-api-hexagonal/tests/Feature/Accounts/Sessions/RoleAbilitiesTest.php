@@ -183,11 +183,12 @@ it('asks no ability on GET /cuenta, DELETE /sesiones/actual and the public route
     $declaring = [];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        $open = in_array($route->uri(), ['api/v1/cuenta', 'api/v1/sesiones/actual'], true)
+        $name = implode('|', $route->methods())." {$route->uri()}";
+        $open = in_array($name, ['GET|HEAD api/v1/cuenta', 'DELETE api/v1/sesiones/actual'], true)
             || ! in_array('auth:sanctum', $route->gatherMiddleware(), true);
 
         if ($open && abilitiesOfRoute($route) !== []) {
-            $declaring[] = implode('|', $route->methods())." {$route->uri()}";
+            $declaring[] = $name;
         }
     }
 

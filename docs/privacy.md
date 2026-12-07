@@ -26,9 +26,11 @@ Este documento lista cada dato personal que guarda ArchivumParfums, para qué se
 - **Datos ficticios.** Los seeders solo crean correos del dominio reservado `.test` y teléfonos de prueba; una prueba falla si eso cambia.
 - **Recomendador con IA.** Al proveedor solo viajan el texto del cliente y el catálogo de la vitrina, con los campos que ya publica (R51, #121): el caso de uso no recibe la cuenta de quien pregunta. Antes de enviarlo, `PersonalDataMask` cambia los correos y teléfonos que el texto traiga por `[correo]` y `[teléfono]`, con los patrones de `RedactSensitiveData`. El log de la IA guarda la causa y la duración de cada falla y cuántos valores se descartaron de una sugerencia, por causa, nunca el texto. `RecommendationPrivacyTest` lo comprueba con un cliente autenticado, la solicitud simulada al proveedor y el log.
 
+- **Eliminar la cuenta (#112).** `DELETE /api/v1/cuenta` con la contraseña actual cambia el nombre por «Cuenta eliminada» y el correo por uno que no recibe mensajes, borra el teléfono en cada tienda, revoca todas las sesiones y deja el correo libre para otro registro. Los pedidos, pagos y reembolsos se conservan por obligación contable, ligados al cliente sin sus datos. Con pedidos en curso o citas por venir responde 409: primero se cancelan o terminan. Los paquetes de decants que queden se pierden. Falta definir cuánto tiempo se conservan los pedidos y pagos.
+
 ## Lo que cubren otros issues
 
-- Exportar y corregir los datos: #111. Eliminar la cuenta: #112.
+- Exportar y corregir los datos: #111.
 - Pulse todavía no está instalado: #180 debe probar que tampoco guarda estos datos. `RedactSensitiveData` no lo cubre.
 - El formulario del recomendador avisa que el texto viaja a un proveedor externo de IA y sugiere no incluir datos personales: es un criterio de aceptación de #128, que lo construye en archivum-web. Julián lo decidió junto con la máscara de #121.
 

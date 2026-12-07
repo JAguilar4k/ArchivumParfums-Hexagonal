@@ -6,6 +6,7 @@ namespace Src\Accounts\Users\Infrastructure;
 
 use Illuminate\Support\ServiceProvider;
 use Src\Accounts\Users\Application\Contracts\CustomerBusinesses;
+use Src\Accounts\Users\Domain\Contracts\CustomerRecords;
 use Src\Accounts\Users\Domain\Contracts\PasswordHasher;
 use Src\Accounts\Users\Domain\Contracts\PlatformAdmins;
 use Src\Accounts\Users\Domain\Contracts\PrivacyConsents;
@@ -15,6 +16,7 @@ use Src\Accounts\Users\Infrastructure\Persistence\Queries\EloquentPlatformAdmins
 use Src\Accounts\Users\Infrastructure\Persistence\Queries\PostgresCustomerBusinesses;
 use Src\Accounts\Users\Infrastructure\Persistence\Repositories\EloquentPrivacyConsents;
 use Src\Accounts\Users\Infrastructure\Persistence\Repositories\EloquentUserRepository;
+use Src\Accounts\Users\Infrastructure\Persistence\Repositories\PostgresCustomerRecords;
 use Src\Accounts\Users\Infrastructure\Security\BcryptPasswordHasher;
 use Src\Accounts\Users\Infrastructure\Tenancy\CustomerBusinessContext;
 use Src\Shared\Infrastructure\Tenancy\ScopeRequestToBusiness;
@@ -28,6 +30,7 @@ final class UsersServiceProvider extends ServiceProvider
      */
     public array $bindings = [
         CustomerBusinesses::class => PostgresCustomerBusinesses::class,
+        CustomerRecords::class => PostgresCustomerRecords::class,
         PasswordHasher::class => BcryptPasswordHasher::class,
         PlatformAdmins::class => EloquentPlatformAdmins::class,
         PrivacyConsents::class => EloquentPrivacyConsents::class,

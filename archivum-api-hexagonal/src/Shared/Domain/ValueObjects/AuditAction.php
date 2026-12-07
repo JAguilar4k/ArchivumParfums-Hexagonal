@@ -15,4 +15,5 @@ enum AuditAction: string
     case ManualPriceChanged = 'variant.manual_price_changed';
     case RefundRequested = 'refund.requested';
     case ManualPaymentRecorded = 'payment.manual_recorded';
+    case AccountDeleted = 'account.deleted';
 }
