@@ -1,0 +1,17 @@
+{
+  "name": "archivum-fotos",
+  "main": "archivum-fotos.mjs",
+  "compatibility_date": "2026-11-23",
+  "vars": {
+    "IMAGE_WIDTHS": "320,640,960"
+  },
+  "r2_buckets": [
+    {
+      "binding": "CATALOG_PHOTOS",
+      "bucket_name": "archivum-fotos"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  }
+}
