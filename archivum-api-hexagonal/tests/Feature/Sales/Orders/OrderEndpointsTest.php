@@ -19,6 +19,7 @@ use Src\Sales\Orders\Infrastructure\Persistence\Models\OrderModel;
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Tests\Support\Businesses\StaffedBusiness;
 use Tests\Support\Catalog\StoredPerfumes;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Notifications\TwilioSandbox;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Sales\StoredOrders;
@@ -333,6 +334,7 @@ it('returns 403 to staff and customers on every owner order action', function (s
 })->with(['colaborador', 'cliente']);
 
 it('R26: consumes a reserved decant once and automatically readies a decant-only order', function () {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsOwner();
     $fixture = StoredOrders::create($business, 'confirmed', false, true);
     $bottle = $fixture['bottle'];
@@ -345,6 +347,9 @@ it('R26: consumes a reserved decant once and automatically readies a decant-only
     $this->scopeQueriesTo($business->business->id);
     assertDatabaseHas('decant_bottles', ['id' => $bottle?->id, 'remaining_ml' => 95, 'reserved_ml' => 0]);
     assertDatabaseCount('decant_movements', 1);
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::OrderReady, $business->business->id, $fixture['order']->customer_id, $fixture['order']->id, ['balance' => '0']],
+    ]);
 });
 
 it('leaves a mixed order confirmed after preparing its decants', function () {
@@ -365,6 +370,7 @@ it('returns 409 for preparation without a paid active order or without reserved 
 ]);
 
 it('marks the residual mixed order ready only after every bottle arrived and every decant was prepared', function () {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsOwner();
     $fixture = StoredOrders::create($business, 'ordered', true, true);
     $root = '/api/v1/panel/pedidos/'.$fixture['order']->id;
@@ -373,8 +379,13 @@ it('marks the residual mixed order ready only after every bottle arrived and eve
 
     postJson($root.'/listo')->assertConflict();
     postJson($root.'/preparacion')->assertOk()->assertJsonPath('data.estado', 'encargado');
+    expect($notifier->notices)->toBeEmpty();
     postJson($root.'/listo')->assertOk()->assertJsonPath('data.estado', 'listo');
     postJson($root.'/listo')->assertConflict();
+
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::OrderReady, $business->business->id, $fixture['order']->customer_id, $fixture['order']->id, ['balance' => '7500']],
+    ]);
 });
 
 it('R28: returns 409 on delivery with a balance and delivers only a fully paid ready order', function () {

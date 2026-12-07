@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Src\Decants\Packs\Infrastructure\Persistence\Models\DecantPackPlanModel;
 use Src\Payments\Payments\Application\UseCases\StartPayment;
@@ -9,10 +10,12 @@ use Src\Payments\Payments\Domain\Exceptions\InvalidPaymentTransitionException;
 use Src\Payments\Payments\Domain\ValueObjects\Payable;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\ValueObjects\BusinessId;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
 use Tests\Support\Catalog\FixedBusinessContext;
 use Tests\Support\Decants\StoredPacks;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\assertDatabaseCount;
@@ -22,6 +25,7 @@ use function Pest\Laravel\postJson;
 pest()->use(RefreshDatabaseAsOwner::class);
 
 it('R33 and R36: switches gateway for the same pack purchase or activates it if the old charge succeeded', function (bool $paid): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsCustomer();
     $business->business->update(['settings' => ['default_gateway' => 'onvo', 'usd_exchange_rate' => 500]]);
     $offer = DecantPackPlanModel::factory()->create(['business_id' => $business->business->id]);
@@ -56,6 +60,12 @@ it('R33 and R36: switches gateway for the same pack purchase or activates it if 
     if ($paid) {
         $retry->assertJsonPath('data.estado', 'activo')->assertJsonPath('data.pago.id', $paymentId)->assertJsonPath('data.pago.estado', 'confirmado');
         assertDatabaseCount('payments', 1);
+        $customerId = (string) DB::table('customers')->where('user_id', $business->customer->id)->value('id');
+        expect($notifier->notices)->toBe([
+            [CustomerNotice::PaymentSucceeded, $business->business->id, $customerId, $paymentId, [
+                'purpose' => 'full', 'payable_type' => 'decant_pack', 'amount_crc' => '40000',
+            ]],
+        ]);
         Http::assertSentCount(5);
 
         return;
@@ -64,6 +74,7 @@ it('R33 and R36: switches gateway for the same pack purchase or activates it if 
     $retry->assertJsonPath('data.pago.pasarela', 'paypal')->assertJsonPath('data.pago.moneda_cobrada', 'USD')->assertJsonPath('data.pago.monto_cobrado', 8000);
     assertDatabaseHas('payments', ['id' => $retry->json('data.pago.id'), 'decant_pack_id' => $packId, 'gateway' => 'paypal', 'exchange_rate' => '500.000000']);
     assertDatabaseCount('payments', 2);
+    expect($notifier->notices)->toBeEmpty();
     Http::assertSentCount(7);
 })->with([false, true]);
 

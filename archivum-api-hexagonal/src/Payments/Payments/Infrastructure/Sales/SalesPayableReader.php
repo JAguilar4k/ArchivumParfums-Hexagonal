@@ -64,7 +64,7 @@ final readonly class SalesPayableReader implements PayableReader
         $gateway ??= $business->settings->defaultGateway;
         $rate = $startingPayment && $gateway === 'paypal' ? $this->exchangeRates->current() : null;
 
-        return new PayableOrder($order->id->value, $businessId->value, $order->status->value, $order->amounts->dueNow, $order->amounts->subtotal, $order->amounts->paid, array_any($order->lines, fn ($line): bool => $line->kind === OrderLineKind::Bottle), $gateway, $rate?->value, $this->refunds->hasPendingRefunds($order->id->value));
+        return new PayableOrder($order->id->value, $businessId->value, $order->customerId, $order->status->value, $order->amounts->dueNow, $order->amounts->subtotal, $order->amounts->paid, array_any($order->lines, fn ($line): bool => $line->kind === OrderLineKind::Bottle), $gateway, $rate?->value, $this->refunds->hasPendingRefunds($order->id->value));
     }
 
     /**

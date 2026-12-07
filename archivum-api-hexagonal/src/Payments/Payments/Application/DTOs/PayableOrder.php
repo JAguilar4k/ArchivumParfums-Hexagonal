@@ -9,6 +9,7 @@ final readonly class PayableOrder
     public function __construct(
         public string $id,
         public string $businessId,
+        public string $customerId,
         public string $status,
         public int $dueNow,
         public int $subtotal,

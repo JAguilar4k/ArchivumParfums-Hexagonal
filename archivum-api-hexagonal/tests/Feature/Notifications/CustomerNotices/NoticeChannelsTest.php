@@ -82,6 +82,52 @@ it('sends by default a mail to the account and a notice in the app, in Spanish',
         ->and(appNotices($business)->first()?->body)->toContain(NOTICE_REFERENCE);
 });
 
+it('renders each new notice once in the app and by mail, with a link to accept a waitlist offer', function (
+    CustomerNotice $notice, array $details, string $title, string $body, ?string $path,
+): void {
+    Mail::fake();
+    config(['archivum.web_origin' => 'https://archivum.example/', 'archivum.notifications.channels' => 'mail,app,whatsapp']);
+    TwilioSandbox::configure();
+    $business = StaffedBusiness::create();
+    $customerId = noticeCustomer($business);
+    $notifier = app(CustomerNotifier::class);
+
+    $notifier->schedule($notice, $business->business->id, $customerId, NOTICE_REFERENCE, $details);
+    $notifier->schedule($notice, $business->business->id, $customerId, NOTICE_REFERENCE, $details);
+
+    $url = 'https://archivum.example'.($path ?? '/');
+    Mail::assertSentCount(1);
+    Mail::assertSent(CustomerNoticeMessage::class, fn (CustomerNoticeMessage $mail): bool => $mail->hasTo($business->customer->email)
+        && $mail->hasSubject($title) && str_contains($mail->render(), $body) && str_contains($mail->render(), 'href="'.$url.'"'));
+    $stored = appNotices($business)->sole();
+    expect([$stored->customer_id, $stored->notice_type, $stored->reference_id, $stored->title, $stored->body])
+        ->toBe([$customerId, $notice->value, NOTICE_REFERENCE, $title, $path === null ? $body : $body."\n".$url]);
+    expect(app(BusinessTransaction::class)->run($business->business->id, fn (): int => DB::table('customer_notice_attempts')
+        ->where('channel', 'whatsapp')->count()))->toBe(0);
+})->with([
+    'waitlist offer' => [
+        CustomerNotice::WaitlistOffer,
+        ['service' => 'Cata', 'starts_at' => '15/12/2026 15:00', 'person' => 'Ana', 'place' => 'Local 2', 'deadline' => '15/12/2026 12:00'],
+        'Hay un espacio para tu cita',
+        'Te apartamos un espacio para Cata el 15/12/2026 15:00 con Ana. Lugar: Local 2. Acepta la oferta en tu lista de espera antes del 15/12/2026 12:00 (hora de la tienda).',
+        '/cuenta/lista-de-espera',
+    ],
+    'order ready' => [
+        CustomerNotice::OrderReady, ['balance' => '7500'], 'Tu pedido está listo',
+        'Tu pedido '.NOTICE_REFERENCE.' está listo. El saldo pendiente es de ₡7.500. Consulta los detalles en Mis pedidos.',
+        null,
+    ],
+    'payment succeeded' => [
+        CustomerNotice::PaymentSucceeded, ['purpose' => 'balance', 'payable_type' => 'order', 'amount_crc' => '7500'],
+        'Confirmamos tu pago', 'Confirmamos el pago de saldo de tu pedido por ₡7.500.', null,
+    ],
+    'PayPal payment' => [
+        CustomerNotice::PaymentSucceeded,
+        ['purpose' => 'full', 'payable_type' => 'decant_pack', 'amount_crc' => '40000', 'amount_usd_cents' => '8000'],
+        'Confirmamos tu pago', 'Confirmamos el pago de monto total de tu paquete de decants por ₡40.000. PayPal cobró US$80,00.', null,
+    ],
+]);
+
 it('R46: sends each notice once through each channel when it is scheduled again', function () {
     Mail::fake();
     $business = StaffedBusiness::create();

@@ -23,8 +23,8 @@ final class CustomerNoticeMessage extends Mailable
     public function content(): Content
     {
         $body = e($this->text->body);
-        $action = e((string) __('notices.open_app', [], 'es'));
-        $link = e(rtrim(config()->string('archivum.web_origin'), '/').'/');
+        $action = e((string) __($this->text->url === null ? 'notices.open_app' : 'notices.open_waitlist', [], 'es'));
+        $link = e($this->text->url ?? rtrim(config()->string('archivum.web_origin'), '/').'/');
 
         return new Content(htmlString: "<p>{$body}</p><p><a href=\"{$link}\">{$action}</a></p>");
     }

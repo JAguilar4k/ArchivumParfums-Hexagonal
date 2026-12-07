@@ -13,8 +13,10 @@ use Src\Payments\Payments\Domain\Contracts\PaymentRepository;
 use Src\Payments\Payments\Infrastructure\Jobs\ProcessPaymentEventJob;
 use Src\Payments\Payments\Infrastructure\Persistence\Models\PaymentModel;
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\EloquentPaymentRepository;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Payments\FailPaymentSave;
 use Tests\Support\Payments\OnvoWebhook;
 use Tests\Support\Payments\StoredPayments;
@@ -35,6 +37,7 @@ pest()->use(RefreshDatabaseAsOwner::class);
 // queue.default to database send it through the database queue of production, and a worker runs it.
 beforeEach(function (): void {
     config([
+        'archivum.notifications.channels' => '',
         'payments.onvo.secret_key' => 'onvo_test_fake',
         'payments.onvo.webhook_secret' => 'webhook_secret_fictitious',
         'payments.paypal.client_id' => 'fake-client',
@@ -380,6 +383,7 @@ it('captures an approved PayPal order and confirms the payment once the capture 
 });
 
 it('confirms a PayPal payment with the notice of its completed capture', function (): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = StaffedBusiness::create();
     $order = StoredOrders::create($business)['order'];
     $payment = StoredPayments::create($business, $order, gateway: 'paypal');
@@ -401,6 +405,11 @@ it('confirms a PayPal payment with the notice of its completed capture', functio
     app(BusinessTransaction::class)->scope($business->business->id);
     assertDatabaseHas('payments', ['id' => $payment->id, 'status' => 'succeeded', 'capture_reference' => 'capture-fictitious-2']);
     assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'confirmed', 'paid' => 7500]);
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::PaymentSucceeded, $business->business->id, $order->customer_id, $payment->id, [
+            'purpose' => 'deposit', 'payable_type' => 'order', 'amount_crc' => '7500', 'amount_usd_cents' => '1500',
+        ]],
+    ]);
 });
 
 it('changes nothing when the notice names a payment that is no longer pending', function (): void {
@@ -465,6 +474,7 @@ it('never applies a notice to a payment of another business', function (): void 
 });
 
 it('R38: applies an event sent twice only once and answers the repeated one without changing anything', function (): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = StaffedBusiness::create();
     $order = StoredOrders::create($business)['order'];
     $payment = StoredPayments::create($business, $order);
@@ -479,6 +489,11 @@ it('R38: applies an event sent twice only once and answers the repeated one with
     assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'confirmed', 'paid' => 7500, 'balance' => 7500]);
     assertDatabaseHas('webhook_events', ['event_id' => $eventId, 'status' => 'processed', 'error' => null]);
     assertDatabaseCount('webhook_events', 1);
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::PaymentSucceeded, $business->business->id, $order->customer_id, $payment->id, [
+            'purpose' => 'deposit', 'payable_type' => 'order', 'amount_crc' => '7500',
+        ]],
+    ]);
     // Only the first arrival asked the provider about the charge.
     Http::assertSentCount(2);
 });

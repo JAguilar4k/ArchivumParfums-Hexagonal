@@ -44,7 +44,7 @@ final class StoreAppNoticeJob extends IdempotentJob
             'notice_type' => $this->notice->value,
             'reference_id' => $this->reference,
             'title' => $text->title,
-            'body' => $text->body,
+            'body' => $text->url === null ? $text->body : $text->body."\n".$text->url,
         ]);
     }
 }

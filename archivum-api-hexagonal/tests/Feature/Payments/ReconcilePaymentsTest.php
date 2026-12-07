@@ -17,8 +17,10 @@ use Src\Payments\Payments\Domain\Exceptions\GatewayUnavailableException;
 use Src\Payments\Payments\Infrastructure\Persistence\Models\PaymentModel;
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\EloquentPaymentRepository;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Payments\FailPaymentSave;
 use Tests\Support\Payments\OnvoWebhook;
 use Tests\Support\Payments\StoredPayments;
@@ -98,8 +100,10 @@ function reconciledState(StaffedBusiness $business, PaymentModel $payment): arra
 }
 
 it('R39: confirms a paid payment whose notice never arrived, as the notice would, and a second run changes nothing', function (): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = StaffedBusiness::create();
-    $payment = StoredPayments::create($business, StoredOrders::create($business)['order']);
+    $order = StoredOrders::create($business)['order'];
+    $payment = StoredPayments::create($business, $order);
     fakeOnvoStatusFor($payment);
     travelTo('2026-11-02 12:05:00');
 
@@ -110,6 +114,11 @@ it('R39: confirms a paid payment whose notice never arrived, as the notice would
 
     reconcilePendingPayments()->expectsOutputToContain('Ningún pago pendiente cambió de estado.')->assertSuccessful();
 
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::PaymentSucceeded, $business->business->id, $order->customer_id, $payment->id, [
+            'purpose' => 'deposit', 'payable_type' => 'order', 'amount_crc' => '7500',
+        ]],
+    ]);
     expect(reconciledState($business, $payment))->toBe(['payment' => 'succeeded', 'order' => 'confirmed', 'paid' => 7500]);
     Http::assertSentCount(2);
 });
