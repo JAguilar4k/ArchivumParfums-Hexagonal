@@ -31,6 +31,7 @@ final class RecommendedPerfumeResource extends JsonResource
             'marca' => $this->perfume->brand,
             'nombre' => $this->perfume->name,
             'razon' => $this->perfume->reason,
+            'disponible_para_prueba' => $this->perfume->testable,
             'presentaciones' => RecommendedVariantResource::collection($this->perfume->variants),
         ];
     }

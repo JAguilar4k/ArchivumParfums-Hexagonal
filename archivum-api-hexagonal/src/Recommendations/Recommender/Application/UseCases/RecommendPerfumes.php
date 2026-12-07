@@ -17,6 +17,8 @@ use Src\Recommendations\Recommender\Domain\Services\SuggestionValidator;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogVariant;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
+use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
+use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
 
 final readonly class RecommendPerfumes
 {
@@ -28,7 +30,7 @@ final readonly class RecommendPerfumes
 
     /**
      * Receive the showcase of the store, the mask of the contact data, the AI, the check of what it answers with the
-     * record of what it discards, and the recommender without AI.
+     * record of what it discards, the recommender without AI and the perfumes that can be tried in an appointment.
      */
     public function __construct(
         private RecommendableCatalog $catalog,
@@ -37,6 +39,7 @@ final readonly class RecommendPerfumes
         private SuggestionValidator $validator,
         private DiscardedSuggestions $discarded,
         private RuleBasedRecommender $rules,
+        private TestablePerfumes $testablePerfumes,
     ) {}
 
     /**
@@ -58,6 +61,11 @@ final readonly class RecommendPerfumes
             $byId[$perfume->id] = $perfume;
         }
 
+        $testable = $this->testablePerfumes->among(array_map(
+            fn (SuggestedPerfume $suggested): string => $suggested->perfumeId,
+            $recommendation->perfumes,
+        ));
+
         $perfumes = [];
         foreach ($recommendation->perfumes as $suggested) {
             // Both recommenders suggest only perfumes of this catalog, so every identifier is found.
@@ -68,6 +76,7 @@ final readonly class RecommendPerfumes
                 $perfume->name,
                 $suggested->reason,
                 array_map(fn (CatalogVariant $variant): RecommendedVariant => new RecommendedVariant($variant->ml, $variant->price), $perfume->variants),
+                in_array($perfume->id, $testable, true),
             );
         }
 

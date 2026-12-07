@@ -10997,6 +10997,9 @@
                     "razon": {
                         "type": "string"
                     },
+                    "disponible_para_prueba": {
+                        "type": "boolean"
+                    },
                     "presentaciones": {
                         "type": "array",
                         "items": {
@@ -11009,6 +11012,7 @@
                     "marca",
                     "nombre",
                     "razon",
+                    "disponible_para_prueba",
                     "presentaciones"
                 ],
                 "title": "RecommendedPerfumeResource"
