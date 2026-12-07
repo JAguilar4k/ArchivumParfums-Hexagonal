@@ -348,6 +348,11 @@ test('leaves no customer record behind when the booking loses its slot as it is 
             ($this->takeTheSlot)();
             $this->repository->save($appointment);
         }
+
+        public function confirmHeld(AppointmentId $id, DateTimeImmutable $now): bool
+        {
+            return $this->repository->confirmHeld($id, $now);
+        }
     });
 
     postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first']))->assertConflict()

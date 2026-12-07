@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Src\Scheduling\Waitlist\Application\UseCases;
+
+use DateTimeImmutable;
+use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
+use Src\Scheduling\Waitlist\Application\Contracts\CustomerWaitlistEntries;
+use Src\Scheduling\Waitlist\Application\DTOs\WaitlistEntryView;
+use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
+use Src\Scheduling\Waitlist\Domain\Exceptions\WaitlistEntryNotFoundException;
+use Src\Scheduling\Waitlist\Domain\Exceptions\WaitlistOfferException;
+use Src\Scheduling\Waitlist\Domain\ValueObjects\WaitlistEntryId;
+use Src\Shared\Domain\Contracts\TransactionRunner;
+
+final readonly class AcceptWaitlistOffer
+{
+    public function __construct(
+        private WaitlistEntryRepository $entries,
+        private AppointmentRepository $appointments,
+        private CustomerWaitlistEntries $views,
+        private TransactionRunner $transaction,
+    ) {}
+
+    /** Confirm the held appointment without checking availability again, because the hold already blocks the slot (R21). */
+    public function execute(string $entryId, string $userId, DateTimeImmutable $now): WaitlistEntryView
+    {
+        $this->transaction->run(function () use ($entryId, $userId, $now): void {
+            $entry = $this->entries->findForCustomerForUpdate(new WaitlistEntryId($entryId), $userId)
+                ?? throw new WaitlistEntryNotFoundException('problems.no-encontrado.detail');
+
+            $entry->accept($now);
+
+            $appointmentId = new AppointmentId((string) $entry->offeredAppointmentId()?->value);
+
+            // The expiration of the offer may have won the race after the entry was read.
+            if (! $this->appointments->confirmHeld($appointmentId, $now)) {
+                throw new WaitlistOfferException('scheduling.waitlist.offer_expired');
+            }
+
+            $this->entries->save($entry);
+        });
+
+        return $this->views->find($entryId, $userId) ?? throw new WaitlistEntryNotFoundException('problems.no-encontrado.detail');
+    }
+}

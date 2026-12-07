@@ -48,6 +48,11 @@ final readonly class WaitlistStore
         return ['servicio_id' => $this->service->id, 'fecha' => $this->day->format('Y-m-d')];
     }
 
+    public function personName(): string
+    {
+        return (string) UserModel::query()->whereKey($this->member->user_id)->value('name');
+    }
+
     public function openMorning(): void
     {
         $weekday = (int) $this->day->format('N');
@@ -89,6 +94,20 @@ final readonly class WaitlistStore
         ]));
 
         return $id;
+    }
+
+    /** Hold a slot for the customer until the deadline and return the entry that received the offer. */
+    public function offer(string $customerId, DateTimeImmutable $deadline): string
+    {
+        $start = $this->day->setTime(10, 0);
+        $held = $this->appointment($customerId, [
+            'starts_at' => $start, 'ends_at' => $start->modify('+45 minutes'), 'blocked_until' => $start->modify('+1 hour'),
+            'status' => 'held', 'hold_expires_at' => $deadline,
+        ]);
+
+        return $this->entry($customerId, [
+            'status' => 'offered', 'offered_appointment_id' => $held->id, 'offer_expires_at' => $deadline,
+        ]);
     }
 
     /** @param array<string, mixed> $overrides */
