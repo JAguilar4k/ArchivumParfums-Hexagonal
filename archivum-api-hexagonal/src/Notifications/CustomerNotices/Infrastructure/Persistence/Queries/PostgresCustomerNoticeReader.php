@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SrcNotificationsCustomerNoticesInfrastructurePersistenceQueries;
+namespace Src\Notifications\CustomerNotices\Infrastructure\Persistence\Queries;
 
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
