@@ -230,6 +230,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Avisos de la lista de espera, pedidos y pagos (#155, #163) | Codex | Los tres avisos nuevos, sus textos y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |
 | Elección de la pasarela al pagar (#92) | Codex y Claude Code | Codex programó el campo `pasarela` al pagar pedidos y paquetes, el cierre del intento anterior consultando a ONVO o PayPal (`PaymentGateway::abandon`), el bloqueo por intento en PostgreSQL, `pasarela_por_defecto` en el perfil público, las pruebas, el contrato y la documentación. Claude Code revisó el cambio y corrió las comprobaciones. | Pendiente la revisión del equipo y la prueba en el sandbox de ONVO y PayPal; las pruebas automáticas simulan las pasarelas. |
 | Auditoría recibida (Investigación 2, #115 y #116) | Codex | Redactó el registro de los hallazgos, las correcciones y las pruebas a partir de los datos descargados y del repositorio. | Revisión del equipo pendiente. |
 | Ruta de salud (#179) | Codex | El controlador de `/up`, las comprobaciones de PostgreSQL y caché, las pruebas y la documentación de operación. | Revisión del equipo pendiente. |

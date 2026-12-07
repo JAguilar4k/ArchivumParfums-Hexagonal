@@ -10,6 +10,8 @@ use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Scheduling\Waitlist\Infrastructure\Jobs\ExpireWaitlistOfferJob;
 use Src\Scheduling\Waitlist\Infrastructure\Jobs\OfferFreedSlotJob;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Scheduling\WaitlistStore;
 use Tests\Support\Shared\ScopesQueriesToBusiness;
@@ -25,6 +27,49 @@ function heldAppointmentOf(string $entryId): string
 {
     return (string) DB::table('waitlist_entries')->where('id', $entryId)->value('offered_appointment_id');
 }
+
+it('R22: asks for one notice to each customer as the freed slot is offered and passed on', function (): void {
+    $notifier = FakeCustomerNotifier::install();
+    $store = WaitlistStore::create();
+    $store->business->update(['location_text' => 'Local 2, San Carlos', 'timezone' => 'America/Panama']);
+    $day = new DateTimeImmutable($store->day->format('Y-m-d'), new DateTimeZone('America/Panama'));
+    $firstCustomer = $store->customer(UserModel::factory()->create())->id;
+    $secondCustomer = $store->customer(UserModel::factory()->create())->id;
+    $start = $day->setTime(10, 0);
+    $freed = $store->appointment($firstCustomer, [
+        'starts_at' => $start, 'ends_at' => $start->modify('+45 minutes'), 'blocked_until' => $start->modify('+1 hour'),
+        'status' => 'cancelled', 'cancelled_at' => now(),
+    ]);
+    $first = $store->entry($firstCustomer);
+    $second = $store->entry($secondCustomer, ['created_at' => now()->addMinute()]);
+
+    travelTo($day->setTime(5, 0));
+    OfferFreedSlotJob::dispatchSync($freed->id, $store->business->id);
+    OfferFreedSlotJob::dispatchSync($freed->id, $store->business->id);
+    $this->scopeQueriesTo($store->business->id);
+    $held = heldAppointmentOf($first);
+
+    expect($notifier->notices)->toHaveCount(1);
+    assertDatabaseHas('waitlist_entries', ['id' => $second, 'status' => 'waiting']);
+
+    travelTo($day->setTime(7, 0));
+    ExpireWaitlistOfferJob::dispatchSync($held, $store->business->id);
+    ExpireWaitlistOfferJob::dispatchSync($held, $store->business->id);
+    $this->scopeQueriesTo($store->business->id);
+
+    $details = [
+        'service' => $store->service->name,
+        'starts_at' => $day->format('d/m/Y').' 10:00',
+        'person' => $store->personName(),
+        'place' => 'Local 2, San Carlos',
+    ];
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::WaitlistOffer, $store->business->id, $firstCustomer, $first, $details + ['deadline' => $day->format('d/m/Y').' 07:00']],
+        [CustomerNotice::WaitlistOffer, $store->business->id, $secondCustomer, $second, $details + ['deadline' => $day->format('d/m/Y').' 09:00']],
+    ]);
+    assertDatabaseHas('waitlist_entries', ['id' => $first, 'status' => 'expired']);
+    assertDatabaseHas('waitlist_entries', ['id' => $second, 'status' => 'offered']);
+});
 
 it('R21: passes an expired offer to the next customer once and the first one can no longer accept it', function (): void {
     $store = WaitlistStore::create();

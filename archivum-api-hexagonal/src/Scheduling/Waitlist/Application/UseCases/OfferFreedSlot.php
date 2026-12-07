@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Src\Businesses\Members\Domain\Contracts\MemberRepository;
 use Src\Businesses\Profile\Domain\Contracts\BusinessRepository;
+use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
@@ -15,13 +16,17 @@ use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentStatus;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Availability\Application\Contracts\AvailabilityReader;
+use Src\Scheduling\Services\Domain\Contracts\ServiceRepository;
+use Src\Scheduling\Services\Domain\ValueObjects\ServiceId as CatalogServiceId;
 use Src\Scheduling\Shared\Domain\ValueObjects\Weekday;
 use Src\Scheduling\Waitlist\Application\Contracts\WaitlistOfferDeadlines;
 use Src\Scheduling\Waitlist\Application\Exceptions\WaitlistEntryNoLongerWaitingException;
 use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\AppointmentId as OfferedAppointmentId;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\ServiceId;
+use Src\Shared\Domain\Contracts\CustomerNotifier;
 use Src\Shared\Domain\Contracts\TransactionRunner;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 
 final readonly class OfferFreedSlot
 {
@@ -33,6 +38,9 @@ final readonly class OfferFreedSlot
         private AvailabilityReader $availability,
         private WaitlistOfferDeadlines $deadlines,
         private TransactionRunner $transaction,
+        private ServiceRepository $services,
+        private BookingCatalog $catalog,
+        private CustomerNotifier $notifier,
     ) {}
 
     /** Offer the exact range of a cancelled appointment or an expired hold in the current business. */
@@ -73,7 +81,7 @@ final readonly class OfferFreedSlot
             $held = Appointment::offer($id, $freed, new CustomerId($entry->customerId->value), $entry->id->value, $deadline);
 
             try {
-                $this->transaction->run(function () use ($held, $entry, $deadline): void {
+                $this->transaction->run(function () use ($held, $entry, $deadline, $store, $timezone, $localStart): void {
                     $this->appointments->save($held);
 
                     if (! $this->entries->offerIfWaiting($entry)) {
@@ -81,6 +89,13 @@ final readonly class OfferFreedSlot
                     }
 
                     $this->deadlines->checkAt($held->id, $held->businessId, $deadline);
+                    $this->notifier->schedule(CustomerNotice::WaitlistOffer, $held->businessId->value, $entry->customerId->value, $entry->id->value, [
+                        'service' => $this->services->findById(new CatalogServiceId($held->serviceId->value))->name ?? '',
+                        'starts_at' => $localStart->format('d/m/Y H:i'),
+                        'person' => $this->catalog->person($held->memberId)->name ?? '',
+                        'place' => $store->appointmentPlace->value ?? '',
+                        'deadline' => $deadline->setTimezone($timezone)->format('d/m/Y H:i'),
+                    ]);
                 });
             } catch (WaitlistEntryNoLongerWaitingException) {
                 continue;

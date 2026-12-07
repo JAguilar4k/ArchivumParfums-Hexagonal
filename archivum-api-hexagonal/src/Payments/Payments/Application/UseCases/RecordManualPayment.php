@@ -9,6 +9,7 @@ use Src\Payments\Payments\Application\Contracts\PayableReader;
 use Src\Payments\Payments\Application\Contracts\PaymentRecorders;
 use Src\Payments\Payments\Application\DTOs\ManualPaymentResult;
 use Src\Payments\Payments\Application\DTOs\RecordManualPaymentCommand;
+use Src\Payments\Payments\Application\Services\SchedulePaymentConfirmation;
 use Src\Payments\Payments\Domain\Contracts\PaymentRepository;
 use Src\Payments\Payments\Domain\Entities\Payment;
 use Src\Payments\Payments\Domain\Exceptions\InvalidPaymentTransitionException;
@@ -36,6 +37,7 @@ final readonly class RecordManualPayment
         private PaymentRecorders $recorders,
         private AuditTrail $audit,
         private TransactionRunner $transaction,
+        private SchedulePaymentConfirmation $confirmation,
     ) {}
 
     /**
@@ -86,6 +88,7 @@ final readonly class RecordManualPayment
             $this->audit->record($payment->businessId, AuditAction::ManualPaymentRecorded, 'payment', $payment->id->value, null, [
                 'order_id' => $order->id, 'method' => $command->method, 'amount' => $command->amount,
             ]);
+            $this->confirmation->schedule($payment, $order->customerId);
 
             return ManualPaymentResult::from($payment, $recorder);
         });

@@ -8,13 +8,17 @@ use Src\Sales\Orders\Application\Contracts\DecantStock;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
 use Src\Sales\Orders\Domain\Entities\Order;
 use Src\Sales\Orders\Domain\Entities\OrderLine;
+use Src\Sales\Orders\Domain\Exceptions\OrderConflictException;
 use Src\Sales\Orders\Domain\Exceptions\OrderNotFoundException;
 use Src\Sales\Orders\Domain\ValueObjects\OrderId;
+use Src\Sales\Orders\Domain\ValueObjects\OrderStatus;
+use Src\Shared\Domain\Contracts\CustomerNotifier;
 use Src\Shared\Domain\Contracts\TransactionRunner;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 
 final readonly class PrepareOrderDecants
 {
-    public function __construct(private OrderRepository $orders, private DecantStock $stock, private TransactionRunner $transaction) {}
+    public function __construct(private OrderRepository $orders, private DecantStock $stock, private TransactionRunner $transaction, private CustomerNotifier $notifier) {}
 
     /**
      * Prepare every reserved decant of a confirmed order, consuming the ml its reservation kept (R26). A decant paid
@@ -34,8 +38,17 @@ final readonly class PrepareOrderDecants
                 }
             }
 
+            $status = $order->status;
             $order->prepareDecants();
-            $this->orders->save($order);
+            if (! $this->orders->saveIfStatus($order, $status)) {
+                throw new OrderConflictException('orders.transition');
+            }
+
+            if ($order->status === OrderStatus::Ready) {
+                $this->notifier->schedule(CustomerNotice::OrderReady, $order->businessId->value, $order->customerId, $order->id->value, [
+                    'balance' => (string) $order->amounts->balance,
+                ]);
+            }
 
             return $order;
         });

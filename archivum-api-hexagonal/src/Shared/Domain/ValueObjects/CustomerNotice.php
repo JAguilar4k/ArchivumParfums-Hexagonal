@@ -8,4 +8,7 @@ enum CustomerNotice: string
 {
     case OrderPlaced = 'order_placed';
     case AppointmentBooked = 'appointment_booked';
+    case WaitlistOffer = 'waitlist_offer';
+    case OrderReady = 'order_ready';
+    case PaymentSucceeded = 'payment_succeeded';
 }

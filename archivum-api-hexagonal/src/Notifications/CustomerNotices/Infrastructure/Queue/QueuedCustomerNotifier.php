@@ -30,6 +30,10 @@ final readonly class QueuedCustomerNotifier implements CustomerNotifier
     public function schedule(CustomerNotice $notice, string $businessId, string $customerId, string $reference, array $details = []): void
     {
         foreach ($this->channels as $channel) {
+            if ($channel === 'whatsapp' && ! in_array($notice, [CustomerNotice::OrderPlaced, CustomerNotice::AppointmentBooked], true)) {
+                continue;
+            }
+
             self::JOBS[$channel]::dispatch($notice, $businessId, $customerId, $reference, $details)->afterCommit();
         }
     }

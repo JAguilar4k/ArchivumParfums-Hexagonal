@@ -76,6 +76,6 @@ final readonly class DecantsPayablePackReader implements PayablePackReader
         $gateway ??= $business->settings->defaultGateway;
         $rate = $startingPayment && $gateway === 'paypal' ? $this->exchangeRates->current() : null;
 
-        return new PayablePack($pack->id->value, $businessId->value, $pack->status->value, $plan->price->amount, $gateway, $rate?->value);
+        return new PayablePack($pack->id->value, $businessId->value, $pack->customerId, $pack->status->value, $plan->price->amount, $gateway, $rate?->value);
     }
 }

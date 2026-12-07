@@ -57,7 +57,7 @@ it('locks the pack the customer bought to start its payment, with the price of i
         $payable = $reader->findForPayment($stored['pack_id'], $business->customer->id);
     });
 
-    expect($payable)->toEqual(new PayablePack($stored['pack_id'], $business->business->id, 'pending_payment', 40000, 'onvo', null))
+    expect($payable)->toEqual(new PayablePack($stored['pack_id'], $business->business->id, $stored['customer_id'], 'pending_payment', 40000, 'onvo', null))
         ->and($queries)->toHaveCount(1)
         ->and($queries[0])->toEndWith('for update');
 });
@@ -70,7 +70,7 @@ it('reads the exchange rate of the store only to start a PayPal payment, not to 
     $reader = payablePacksOf($business->business->id);
 
     expect($reader->findForPayment($stored['pack_id'], $business->customer->id))
-        ->toEqual(new PayablePack($stored['pack_id'], $business->business->id, 'pending_payment', 40000, 'paypal', '500.000000'))
+        ->toEqual(new PayablePack($stored['pack_id'], $business->business->id, $stored['customer_id'], 'pending_payment', 40000, 'paypal', '500.000000'))
         ->and($reader->findForUpdate($stored['pack_id'])->exchangeRate)->toBeNull();
 });
 
