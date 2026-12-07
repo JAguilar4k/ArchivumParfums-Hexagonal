@@ -4257,7 +4257,7 @@
                     {
                         "name": "Idempotency-Key",
                         "in": "header",
-                        "description": "Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave responde 200 con el mismo paquete y su pago, sin un segundo cobro; la misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vac\u00eda o m\u00e1s larga responde 400.",
+                        "description": "Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave devuelve el mismo paquete y permite cambiar la pasarela o el medio de un pago pendiente. La misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vac\u00eda o m\u00e1s larga responde 400.",
                         "schema": {
                             "type": "string"
                         }
@@ -4310,7 +4310,7 @@
                         }
                     },
                     "200": {
-                        "description": "Se repiti\u00f3 la compra con la misma llave: se devuelve el mismo paquete y su pago.",
+                        "description": "Se devuelve el mismo paquete y el intento de pago vigente.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4861,7 +4861,7 @@
         "/cuenta/pedidos/{pedido}/pagos": {
             "post": {
                 "operationId": "payments.store",
-                "summary": "Create a charge using only the amounts saved by the server",
+                "summary": "Create a charge with the chosen gateway or the store default, using the amount saved by the server",
                 "tags": [
                     "Payment"
                 ],
@@ -10217,6 +10217,13 @@
                     },
                     "zona_horaria": {
                         "type": "string"
+                    },
+                    "pasarela_por_defecto": {
+                        "type": "string",
+                        "enum": [
+                            "onvo",
+                            "paypal"
+                        ]
                     }
                 },
                 "required": [
@@ -10224,7 +10231,8 @@
                     "slug",
                     "logo_url",
                     "lugar_cita",
-                    "zona_horaria"
+                    "zona_horaria",
+                    "pasarela_por_defecto"
                 ],
                 "title": "PublicBusiness"
             },
@@ -11213,6 +11221,13 @@
                             "tarjeta",
                             "sinpe_movil"
                         ]
+                    },
+                    "pasarela": {
+                        "type": "string",
+                        "enum": [
+                            "onvo",
+                            "paypal"
+                        ]
                     }
                 },
                 "title": "StorePackPurchase"
@@ -11276,6 +11291,13 @@
                         "enum": [
                             "tarjeta",
                             "sinpe_movil"
+                        ]
+                    },
+                    "pasarela": {
+                        "type": "string",
+                        "enum": [
+                            "onvo",
+                            "paypal"
                         ]
                     }
                 },
