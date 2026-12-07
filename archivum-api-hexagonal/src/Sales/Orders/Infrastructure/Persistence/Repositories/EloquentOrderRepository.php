@@ -75,6 +75,14 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         return new OrderPage($result['items'], $result['total'], $page, $perPage);
     }
 
+    public function ofAccount(string $userId): array
+    {
+        $models = $this->query()->where('customers.user_id', $userId)
+            ->orderByDesc('orders.created_at')->orderByDesc('orders.id')->get();
+
+        return array_values($models->map($this->toDomain(...))->all());
+    }
+
     public function page(?OrderStatus $status, int $page, int $perPage): OrderPage
     {
         $query = $this->query();

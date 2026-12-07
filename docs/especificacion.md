@@ -312,6 +312,8 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | POST | `/sesiones` | Iniciar sesión |
 | DELETE | `/sesiones/actual` | Cerrar sesión |
 | GET | `/cuenta` | Datos de la cuenta y su rol |
+| GET | `/cuenta/datos` | Descargar mis datos de cliente (#111) |
+| PATCH | `/cuenta` | Corregir mi nombre, correo y teléfonos por tienda (#111) |
 | DELETE | `/cuenta` | Eliminar mi cuenta de cliente (#112) |
 
 ### Plataforma (solo quien administra la plataforma)

@@ -169,6 +169,8 @@ function permissionMatrixRows(): array
         ],
         'cuenta propia (sección 8)' => [
             'ver la cuenta' => ['GET', 'api/v1/cuenta', [], anySignedIn(200)],
+            'exportar mis datos' => ['GET', 'api/v1/cuenta/datos', [], customerOnly(200)],
+            'corregir mis datos' => ['PATCH', 'api/v1/cuenta', ['nombre' => 'Nombre corregido'], customerOnly(204)],
             'eliminar la cuenta' => ['DELETE', 'api/v1/cuenta', [], customerOnly(422)],
             'cambiar la contraseña' => ['PUT', 'api/v1/cuenta/contrasena', [], anySignedIn(422)],
         ],

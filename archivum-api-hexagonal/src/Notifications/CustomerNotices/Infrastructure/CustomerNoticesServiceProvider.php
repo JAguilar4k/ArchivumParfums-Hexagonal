@@ -10,10 +10,12 @@ use Src\Notifications\CustomerNotices\Application\Contracts\NoticeRecipients;
 use Src\Notifications\CustomerNotices\Domain\Contracts\WhatsAppSender;
 use Src\Notifications\CustomerNotices\Infrastructure\Accounts\AccountsNoticeRecipients;
 use Src\Notifications\CustomerNotices\Infrastructure\Persistence\Queries\PostgresCustomerNotices;
+use Src\Notifications\CustomerNotices\Infrastructure\Persistence\PostgresCustomerNotices;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\NullCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\QueuedCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\WhatsApp\NullWhatsAppSender;
 use Src\Notifications\CustomerNotices\Infrastructure\WhatsApp\TwilioWhatsAppSender;
+use Src\Shared\Domain\Contracts\CustomerNoticeReader;
 use Src\Shared\Domain\Contracts\CustomerNotifier;
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 
@@ -22,6 +24,7 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
     /** @var array<class-string, class-string> */
     public array $bindings = [
         CustomerNotices::class => PostgresCustomerNotices::class,
+        CustomerNoticeReader::class => PostgresCustomerNoticeReader::class,
         NoticeRecipients::class => AccountsNoticeRecipients::class,
     ];
 

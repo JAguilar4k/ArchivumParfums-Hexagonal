@@ -20,6 +20,9 @@ interface CustomerAppointments
      */
     public function page(CustomerBusinessScope $scope, string $userId, AppointmentPeriod $period, int $page, int $perPage): AppointmentPage;
 
+    /** @return list<AppointmentView> All appointments of the account in the current business. */
+    public function of(string $userId): array;
+
     /** One appointment of that account in the store; one of another customer is null. */
     public function find(string $id, string $userId): ?AppointmentView;
 

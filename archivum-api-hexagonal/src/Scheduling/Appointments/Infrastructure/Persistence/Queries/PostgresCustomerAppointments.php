@@ -45,6 +45,14 @@ final readonly class PostgresCustomerAppointments implements CustomerAppointment
         return new AppointmentPage($result['items'], $result['total'], $page, $perPage);
     }
 
+    public function of(string $userId): array
+    {
+        $rows = $this->query()->where('customers.user_id', $userId)
+            ->orderBy('appointments.starts_at')->orderBy('appointments.id')->get();
+
+        return $this->views(array_values($rows->all()));
+    }
+
     public function find(string $id, string $userId): ?AppointmentView
     {
         $rows = array_values($this->query()->where('customers.user_id', $userId)->where('appointments.id', $id)->get()->all());
