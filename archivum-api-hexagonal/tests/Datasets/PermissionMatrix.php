@@ -30,6 +30,16 @@ function ownerOnly(int $ownerStatus): array
 }
 
 /**
+ * Statuses of an endpoint the owner and the staff reach, each one over its own rows.
+ *
+ * @return array<string, int>
+ */
+function ownerAndStaff(int $status): array
+{
+    return ['dueno' => $status, 'colaborador' => $status, 'cliente' => 403, 'administrador' => 403, 'visitante' => 401];
+}
+
+/**
  * Statuses of an endpoint only a customer reaches, on their own resources.
  *
  * @return array<string, int>
@@ -123,8 +133,9 @@ function permissionMatrixRows(): array
         ],
         'ver citas' => [
             'listar mis citas' => ['GET', 'api/v1/cuenta/citas', [], customerOnly(200)],
-            'autorizar un canal de la agenda' => ['POST', 'api/v1/panel/canales/autorizacion', [], ['dueno' => 422, 'colaborador' => 422, 'cliente' => 403, 'administrador' => 403, 'visitante' => 401]],
+            'autorizar un canal de la agenda' => ['POST', 'api/v1/panel/canales/autorizacion', [], ownerAndStaff(422)],
             'ver mi cita' => ['GET', 'api/v1/cuenta/citas/{cita}', [], customerOnly(200)],
+            'ver la agenda del personal' => ['GET', 'api/v1/panel/citas', [], ownerAndStaff(200)],
         ],
         'reservar, reprogramar o cancelar citas' => [
             'reservar una cita' => ['POST', 'api/v1/tiendas/{tienda}/citas', [], customerOnly(422)],
@@ -133,6 +144,7 @@ function permissionMatrixRows(): array
             'reprogramar una cita de la tienda' => ['PATCH', 'api/v1/panel/citas/{cita}', [], ownerOnly(422), fn (): array => ['inicia_en' => '2026-12-01T10:00:00-06:00']],
             'cancelar mi cita' => ['POST', 'api/v1/cuenta/citas/{cita}/cancelacion', [], customerOnly(200)],
             'cancelar una cita de la tienda' => ['POST', 'api/v1/panel/citas/{cita}/cancelacion', [], ownerOnly(200)],
+            'marcar la asistencia de una cita' => ['POST', 'api/v1/panel/citas/{cita}/asistencia', ['asistio' => true], ownerAndStaff(200)],
         ],
         'lista de espera' => [
             'anotarme en la lista' => ['POST', 'api/v1/tiendas/{tienda}/lista-de-espera', [], customerOnly(422)],
