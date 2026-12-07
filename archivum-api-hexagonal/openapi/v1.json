@@ -70,6 +70,125 @@
                 }
             }
         },
+        "/cuenta": {
+            "delete": {
+                "operationId": "accounts.users.destroy",
+                "summary": "Delete the account of the customer of the session, who proves the password. Their orders and payments stay without\npersonal data. A wrong password answers 422 in its field, and an order in progress or an appointment to come, 409",
+                "tags": [
+                    "Account"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "contrasena_actual": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "contrasena_actual"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "get": {
+                "operationId": "accounts.current.show",
+                "summary": "Answer the data and the role of the account that owns the token",
+                "tags": [
+                    "CurrentAccount"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CurrentAccountResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CurrentAccountResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/": {
             "get": {
                 "operationId": "index",
@@ -213,6 +332,127 @@
                         }
                     }
                 }
+            }
+        },
+        "/panel/reportes/mas-vendidos": {
+            "get": {
+                "operationId": "reporting.best-sellers.index",
+                "summary": "List the perfumes that the business of the session sold the most between two local days, both included, with the\nbottles, the decants and the ml of those decants. An order counts on the day it was placed, once it was paid",
+                "tags": [
+                    "BestSeller"
+                ],
+                "parameters": [
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "required": true,
+                        "description": "Primer d\u00eda del per\u00edodo en la hora de la tienda, como `2026-12-01`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "required": true,
+                        "description": "\u00daltimo d\u00eda del per\u00edodo, incluido.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "description": "Qu\u00e9 ventas ordenan la lista: `botellas` (por defecto) o `decants`.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "botellas",
+                                "decants"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "description": "Cu\u00e1ntos perfumes responde: 10 por defecto y hasta 50.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `PerfumeSalesResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PerfumeSalesResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/panel/horario": {
@@ -1339,60 +1579,6 @@
                             "application/problem+json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ProblemaDeValidacion"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Error interno",
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problema"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "sanctum": []
-                    }
-                ]
-            }
-        },
-        "/cuenta": {
-            "get": {
-                "operationId": "accounts.current.show",
-                "summary": "Answer the data and the role of the account that owns the token",
-                "tags": [
-                    "CurrentAccount"
-                ],
-                "responses": {
-                    "200": {
-                        "description": "`CurrentAccountResource`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/CurrentAccountResource"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado",
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problema"
                                 }
                             }
                         }
@@ -7159,6 +7345,102 @@
                 }
             }
         },
+        "/panel/reportes/ingresos": {
+            "get": {
+                "operationId": "reporting.revenue.show",
+                "summary": "Report what the business of the session collected and refunded between two local days, both included, in total\nand by gateway. Only confirmed payments and refunds count, each one on the day it was confirmed",
+                "tags": [
+                    "Revenue"
+                ],
+                "parameters": [
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "required": true,
+                        "description": "Primer d\u00eda del per\u00edodo en la hora de la tienda, como `2026-12-01`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "required": true,
+                        "description": "\u00daltimo d\u00eda del per\u00edodo, incluido.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`RevenueResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RevenueResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/panel/bloqueos": {
             "get": {
                 "operationId": "scheduling.schedule_blocks.index",
@@ -9396,6 +9678,30 @@
                 ],
                 "title": "CustomerWaitlistEntry"
             },
+            "GatewayRevenueResource": {
+                "type": "object",
+                "properties": {
+                    "pasarela": {
+                        "type": "string"
+                    },
+                    "cobrado": {
+                        "type": "integer"
+                    },
+                    "reembolsado": {
+                        "type": "integer"
+                    },
+                    "neto": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "pasarela",
+                    "cobrado",
+                    "reembolsado",
+                    "neto"
+                ],
+                "title": "GatewayRevenueResource"
+            },
             "ManualPaymentResource": {
                 "type": "object",
                 "properties": {
@@ -10593,6 +10899,46 @@
                 ],
                 "title": "PaymentResource"
             },
+            "PerfumeSalesResource": {
+                "type": "object",
+                "properties": {
+                    "perfume": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "marca": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "marca",
+                            "nombre"
+                        ]
+                    },
+                    "botellas": {
+                        "type": "integer"
+                    },
+                    "decants": {
+                        "type": "integer"
+                    },
+                    "ml_decants": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "perfume",
+                    "botellas",
+                    "decants",
+                    "ml_decants"
+                ],
+                "title": "PerfumeSalesResource"
+            },
             "PlatformBusinessResource": {
                 "type": "object",
                 "properties": {
@@ -11151,6 +11497,41 @@
                     "inicia_en"
                 ],
                 "title": "RescheduleAppointmentRequest"
+            },
+            "RevenueResource": {
+                "type": "object",
+                "properties": {
+                    "desde": {
+                        "type": "string"
+                    },
+                    "hasta": {
+                        "type": "string"
+                    },
+                    "cobrado": {
+                        "type": "integer"
+                    },
+                    "reembolsado": {
+                        "type": "integer"
+                    },
+                    "neto": {
+                        "type": "integer"
+                    },
+                    "pasarelas": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GatewayRevenueResource"
+                        }
+                    }
+                },
+                "required": [
+                    "desde",
+                    "hasta",
+                    "cobrado",
+                    "reembolsado",
+                    "neto",
+                    "pasarelas"
+                ],
+                "title": "RevenueResource"
             },
             "SessionTokenResource": {
                 "type": "object",

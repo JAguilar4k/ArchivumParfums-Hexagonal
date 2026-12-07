@@ -27,8 +27,8 @@ use Src\Scheduling\BusinessHours\Infrastructure\BusinessHoursServiceProvider;
 use Src\Scheduling\ScheduleBlocks\Infrastructure\ScheduleBlocksServiceProvider;
 use Src\Scheduling\Services\Infrastructure\ServicesServiceProvider;
 use Src\Scheduling\StaffSchedules\Infrastructure\StaffSchedulesServiceProvider;
-use Src\Shared\Infrastructure\MonitoringServiceProvider;
 use Src\Scheduling\Waitlist\Infrastructure\WaitlistServiceProvider;
+use Src\Shared\Infrastructure\MonitoringServiceProvider;
 use Src\Shared\Infrastructure\RateLimitsServiceProvider;
 use Src\Shared\Infrastructure\SharedServiceProvider;
 
