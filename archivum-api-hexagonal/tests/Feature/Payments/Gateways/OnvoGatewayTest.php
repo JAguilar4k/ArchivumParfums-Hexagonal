@@ -283,6 +283,42 @@ it('expires only a session with no intention and an authoritative expired state'
     Http::assertSentCount(1);
 })->with([['expired', PaymentStatus::Expired], ['complete', PaymentStatus::Pending]]);
 
+it('R39: expires a checkout that has not created an intent', function (): void {
+    Http::fake([
+        'api.onvopay.com/v1/checkout/sessions/session-1/expire' => Http::response(),
+        'api.onvopay.com/v1/checkout/sessions/session-1' => Http::response(['id' => 'session-1', 'status' => 'expired']),
+    ]);
+
+    $gateway = new OnvoGateway('onvo_test_fake', 'https://example.test/r', 'https://example.test/c');
+    $result = $gateway->abandon(new ChargeReference('payment-1', 'session-1', 'CRC', 5_000));
+
+    expect($result->status)->toBe(PaymentStatus::Expired)->and($result->captureReference)->toBeNull();
+    Http::assertSentCount(2);
+});
+
+it('R39: looks up and attempts to cancel an intent learned after creating checkout', function (string $providerStatus, PaymentStatus $status): void {
+    Http::fake([
+        'api.onvopay.com/v1/checkout/sessions/session-1/expire' => Http::response(),
+        'api.onvopay.com/v1/checkout/sessions/session-1' => Http::response(['id' => 'session-1', 'status' => 'expired', 'paymentIntentId' => 'intent-1']),
+        'api.onvopay.com/v1/payment-intents/intent-1/cancel' => Http::response(status: $providerStatus === 'canceled' ? 200 : 409),
+        'api.onvopay.com/v1/payment-intents/intent-1' => Http::response([
+            'id' => 'intent-1', 'mode' => 'test', 'amount' => 500_000, 'currency' => 'CRC', 'status' => $providerStatus,
+        ]),
+    ]);
+
+    $gateway = new OnvoGateway('onvo_test_fake', 'https://example.test/r', 'https://example.test/c');
+    $result = $gateway->abandon(new ChargeReference('payment-1', 'session-1', 'CRC', 5_000));
+
+    expect($result->status)->toBe($status)->and($result->captureReference)->toBe('intent-1');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/intent-1/cancel'));
+    Http::assertSentCount(5);
+})->with([
+    ['canceled', PaymentStatus::Expired],
+    ['processing', PaymentStatus::Pending],
+    ['succeeded', PaymentStatus::Succeeded],
+    ['failed', PaymentStatus::Failed],
+]);
+
 it('refuses a checkout URL outside the provider domain', function (): void {
     Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['id' => 'session-1', 'mode' => 'test', 'url' => 'https://onvopay.com.evil.test/pay'], 201)]);
 

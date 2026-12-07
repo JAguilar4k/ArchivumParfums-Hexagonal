@@ -20,9 +20,9 @@ final class PublicBusiness extends JsonResource
     }
 
     /**
-     * Expose only these fields: no settings, no staff and no internal identifier ever leave through here.
+     * Expose the public profile and the gateway preselected at checkout.
      *
-     * @return array{nombre: string, slug: string, logo_url: string|null, lugar_cita: string|null, zona_horaria: string}
+     * @return array{nombre: string, slug: string, logo_url: string|null, lugar_cita: string|null, zona_horaria: string, pasarela_por_defecto: 'onvo'|'paypal'}
      */
     public function toArray(Request $request): array
     {
@@ -32,6 +32,7 @@ final class PublicBusiness extends JsonResource
             'logo_url' => $this->business->logoUrl,
             'lugar_cita' => $this->business->appointmentPlace,
             'zona_horaria' => $this->business->timezone,
+            'pasarela_por_defecto' => $this->business->defaultGateway,
         ];
     }
 }

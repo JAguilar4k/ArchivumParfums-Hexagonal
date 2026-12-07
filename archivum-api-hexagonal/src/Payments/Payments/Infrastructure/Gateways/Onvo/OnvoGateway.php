@@ -94,53 +94,52 @@ final readonly class OnvoGateway implements PaymentGateway
 
     public function status(ChargeReference $reference): ChargeResult
     {
-        if ($reference->currency !== 'CRC' || $reference->chargedAmount <= 0) {
-            throw new InvalidValueException('payments.invalid_amount');
+        $sessionId = $this->sessionId($reference);
+        $session = $this->checkout($reference, $sessionId);
+        $intentId = $this->checkoutIntentId($session);
+        $expired = $session->json('status') === 'expired';
+
+        if ($intentId === null) {
+            return $this->chargeResult($reference, $sessionId, null, $expired ? PaymentStatus::Expired : PaymentStatus::Pending);
         }
 
-        $sessionId = $reference->checkoutReference ?? $reference->providerReference;
-        $session = $this->send(fn (PendingRequest $http): Response => $http->get('/checkout/sessions/'.rawurlencode($sessionId)));
-        $this->requireTestMode($session, required: false);
-
-        if ($session->json('id') !== $sessionId) {
-            throw new GatewayUnavailableException('payments.unavailable');
-        }
-
-        $this->validateOptionalAmount($session, GatewayMoney::colonesToMinor($reference->chargedAmount), 'amountTotal');
-        $intentId = $session->json('paymentIntentId');
-
-        if (! is_string($intentId) || $intentId === '') {
-            $status = $session->json('status') === 'expired' ? PaymentStatus::Expired : PaymentStatus::Pending;
-
-            return new ChargeResult($reference->providerReference, $status, 'CRC', $reference->chargedAmount, checkoutReference: $sessionId);
-        }
-
-        $intent = $this->send(fn (PendingRequest $http): Response => $http->get('/payment-intents/'.rawurlencode($intentId)));
-        $this->requireTestMode($intent);
-
-        if ($intent->json('id') !== $intentId || $intent->json('currency') !== 'CRC' || ! $this->sameAmount($intent->json('amount'), GatewayMoney::colonesToMinor($reference->chargedAmount))) {
-            throw new InvalidValueException('payments.invalid_amount');
-        }
-
+        $intent = $this->intent($reference, $intentId);
         $status = match ($intent->json('status')) {
             'succeeded' => PaymentStatus::Succeeded,
-            'failed' => $session->json('status') === 'expired' ? PaymentStatus::Failed : $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Failed),
-            'canceled' => $session->json('status') === 'expired' ? PaymentStatus::Expired : $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Expired),
-            'requires_payment_method' => ($intent->json('confirmationAttempts', 0) > 0 || $intent->json('lastPaymentError') !== null) ? $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Failed) : PaymentStatus::Pending,
+            'failed' => $expired ? PaymentStatus::Failed : $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Failed)->status,
+            'canceled' => $expired ? PaymentStatus::Expired : $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Expired)->status,
+            'requires_payment_method' => ($intent->json('confirmationAttempts', 0) > 0 || $intent->json('lastPaymentError') !== null) ? $this->closeCheckout($reference, $sessionId, $intentId, PaymentStatus::Failed)->status : PaymentStatus::Pending,
             'requires_action', 'processing' => PaymentStatus::Pending,
             default => $this->unknownStatus($reference->paymentId),
         };
 
-        return new ChargeResult($reference->providerReference, $status, 'CRC', $reference->chargedAmount, checkoutReference: $sessionId, captureReference: $intentId);
+        return $this->chargeResult($reference, $sessionId, $intentId, $status);
     }
 
-    /** Close the checkout and verify a terminal intent before enabling another payment attempt. */
-    private function closeCheckout(ChargeReference $reference, string $sessionId, string $intentId, PaymentStatus $closedStatus): PaymentStatus
+    public function abandon(ChargeReference $reference): ChargeResult
+    {
+        return $this->closeCheckout($reference, $this->sessionId($reference), $reference->captureReference, PaymentStatus::Expired, allowPending: true);
+    }
+
+    /** Close the checkout and verify it and its intent before enabling another payment attempt. */
+    private function closeCheckout(ChargeReference $reference, string $sessionId, ?string $intentId, PaymentStatus $closedStatus, bool $allowPending = false): ChargeResult
     {
         try {
             $this->send(fn (PendingRequest $http): Response => $http->withBody('{}', 'application/json')->post('/checkout/sessions/'.rawurlencode($sessionId).'/expire'));
         } catch (GatewayUnavailableException) {
             // A lost response may still have expired the session; verify the remote state below.
+        }
+
+        if ($intentId === null) {
+            $session = $this->checkout($reference, $sessionId);
+            $intentId = $this->checkoutIntentId($session);
+            if ($intentId === null) {
+                $status = $session->json('status') === 'expired' && $session->json('paymentStatus') !== 'paid'
+                    ? $closedStatus
+                    : PaymentStatus::Pending;
+
+                return $this->chargeResult($reference, $sessionId, null, $status);
+            }
         }
 
         try {
@@ -149,14 +148,59 @@ final readonly class OnvoGateway implements PaymentGateway
             // Cancellation can lose a race with a successful payment; the authoritative query decides.
         }
 
+        $session = $this->checkout($reference, $sessionId);
+        if ($this->checkoutIntentId($session) !== $intentId) {
+            throw new GatewayUnavailableException('payments.unavailable');
+        }
+
+        $status = $this->intent($reference, $intentId)->json('status');
+        if ($status === 'succeeded') {
+            return $this->chargeResult($reference, $sessionId, $intentId, PaymentStatus::Succeeded);
+        }
+
+        if ($session->json('status') === 'expired' && in_array($status, ['canceled', 'failed'], true)) {
+            return $this->chargeResult($reference, $sessionId, $intentId, $status === 'failed' ? PaymentStatus::Failed : $closedStatus);
+        }
+
+        if ($allowPending) {
+            return $this->chargeResult($reference, $sessionId, $intentId, PaymentStatus::Pending);
+        }
+
+        throw new GatewayUnavailableException('payments.unavailable');
+    }
+
+    private function sessionId(ChargeReference $reference): string
+    {
+        if ($reference->currency !== 'CRC' || $reference->chargedAmount <= 0) {
+            throw new InvalidValueException('payments.invalid_amount');
+        }
+
+        return $reference->checkoutReference ?? $reference->providerReference;
+    }
+
+    private function checkout(ChargeReference $reference, string $sessionId): Response
+    {
         $session = $this->send(fn (PendingRequest $http): Response => $http->get('/checkout/sessions/'.rawurlencode($sessionId)));
         $this->requireTestMode($session, required: false);
 
-        if ($session->json('id') !== $sessionId || $session->json('paymentIntentId') !== $intentId) {
+        if ($session->json('id') !== $sessionId) {
             throw new GatewayUnavailableException('payments.unavailable');
         }
 
         $this->validateOptionalAmount($session, GatewayMoney::colonesToMinor($reference->chargedAmount), 'amountTotal');
+
+        return $session;
+    }
+
+    private function checkoutIntentId(Response $session): ?string
+    {
+        $id = $session->json('paymentIntentId');
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    private function intent(ChargeReference $reference, string $intentId): Response
+    {
         $intent = $this->send(fn (PendingRequest $http): Response => $http->get('/payment-intents/'.rawurlencode($intentId)));
         $this->requireTestMode($intent);
 
@@ -164,15 +208,12 @@ final readonly class OnvoGateway implements PaymentGateway
             throw new InvalidValueException('payments.invalid_amount');
         }
 
-        if ($intent->json('status') === 'succeeded') {
-            return PaymentStatus::Succeeded;
-        }
+        return $intent;
+    }
 
-        if ($session->json('status') !== 'expired' || ! in_array($intent->json('status'), ['canceled', 'failed'], true)) {
-            throw new GatewayUnavailableException('payments.unavailable');
-        }
-
-        return $intent->json('status') === 'failed' ? PaymentStatus::Failed : $closedStatus;
+    private function chargeResult(ChargeReference $reference, string $sessionId, ?string $intentId, PaymentStatus $status): ChargeResult
+    {
+        return new ChargeResult($reference->providerReference, $status, 'CRC', $reference->chargedAmount, checkoutReference: $sessionId, captureReference: $intentId);
     }
 
     /** ONVO charged whole colones, so a refund returns its own colones: the earlier refunds do not change it. */

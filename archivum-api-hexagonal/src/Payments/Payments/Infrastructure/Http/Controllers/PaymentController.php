@@ -23,14 +23,14 @@ use Src\Payments\Payments\Infrastructure\Http\Resources\RefundResource;
 
 final readonly class PaymentController
 {
-    /** Create a charge using only the amounts saved by the server. */
+    /** Create a charge with the chosen gateway or the store default, using the amount saved by the server. */
     #[Response(200, 'Se devuelve el intento de pago existente.', type: PaymentResource::class)]
     #[Response(201, 'Se crea un intento de pago.', type: PaymentResource::class)]
     #[Response(202, 'El resultado sigue pendiente de consulta al proveedor.', type: PaymentResource::class)]
     public function store(StorePayment $request, string $pedido, StartPayment $start): JsonResponse
     {
         $method = $request->validated('medio') === 'sinpe_movil' ? PaymentMethod::SinpeMobile : PaymentMethod::Card;
-        $result = $start->execute(new Payable('order', $pedido), (string) $request->user()?->getAuthIdentifier(), $method);
+        $result = $start->execute(new Payable('order', $pedido), (string) $request->user()?->getAuthIdentifier(), $method, $request->validated('pasarela'));
 
         return $this->respond($result, $request, $result->created ? 201 : 200);
     }

@@ -6,14 +6,18 @@ namespace Src\Payments\Payments\Application\UseCases;
 
 use Src\Payments\Payments\Application\Contracts\PayablePackReader;
 use Src\Payments\Payments\Application\Contracts\PayableReader;
+use Src\Payments\Payments\Application\Contracts\PaymentAttemptLock;
 use Src\Payments\Payments\Application\DTOs\PayableCharge;
 use Src\Payments\Payments\Application\DTOs\PaymentResult;
+use Src\Payments\Payments\Application\Services\PaymentSettlement;
 use Src\Payments\Payments\Domain\Contracts\PaymentGateways;
 use Src\Payments\Payments\Domain\Contracts\PaymentRepository;
 use Src\Payments\Payments\Domain\Entities\Payment;
 use Src\Payments\Payments\Domain\Exceptions\GatewayUnavailableException;
 use Src\Payments\Payments\Domain\Exceptions\InvalidPaymentTransitionException;
+use Src\Payments\Payments\Domain\ValueObjects\ChargeReference;
 use Src\Payments\Payments\Domain\ValueObjects\ChargeRequest;
+use Src\Payments\Payments\Domain\ValueObjects\ChargeResult;
 use Src\Payments\Payments\Domain\ValueObjects\Payable;
 use Src\Payments\Payments\Domain\ValueObjects\PaymentMethod;
 use Src\Payments\Payments\Domain\ValueObjects\PaymentPurpose;
@@ -25,40 +29,43 @@ use Src\Shared\Domain\ValueObjects\Colones;
 
 final readonly class StartPayment
 {
-    public function __construct(private PayableReader $orders, private PayablePackReader $packs, private PaymentRepository $payments, private PaymentGateways $gateways, private TransactionRunner $transaction) {}
+    public function __construct(
+        private PayableReader $orders,
+        private PayablePackReader $packs,
+        private PaymentRepository $payments,
+        private PaymentGateways $gateways,
+        private TransactionRunner $transaction,
+        private PaymentSettlement $settlement,
+        private PaymentAttemptLock $attemptLock,
+    ) {}
 
     /**
-     * Start the payment of an order (#92) or of a decant pack (#145) for the customer who owns it, with the amount the
-     * server keeps and never one the browser sends, or answer the attempt of the same purpose that is still pending.
+     * Start the payment of an order or decant pack using the server's amount. A change of gateway or
+     * method can replace a pending attempt only after the old gateway confirms its outcome.
      */
-    public function execute(Payable $payable, string $userId, PaymentMethod $method = PaymentMethod::Card): PaymentResult
+    public function execute(Payable $payable, string $userId, PaymentMethod $method = PaymentMethod::Card, ?string $gateway = null): PaymentResult
     {
-        $attempt = $this->transaction->run(function () use ($payable, $userId, $method): Payment|PaymentResult {
-            $charge = $payable->type === 'decant_pack' ? $this->packCharge($payable->id, $userId) : $this->orderCharge($payable->id, $userId);
+        $attempt = $this->transaction->run(function () use ($payable, $userId, $method, $gateway): Payment|PaymentResult {
+            $charge = $this->charge($payable, $userId, $gateway);
             $pending = $this->payments->pending($payable, $charge->purpose);
 
-            if ($pending !== null) {
+            if ($pending !== null && ($pending->providerReference === null || ($pending->gateway === $charge->gateway && $pending->method === $method))) {
                 return PaymentResult::from($pending, communicationError: $pending->providerReference === null);
             }
 
-            if ($charge->amount === 0) {
-                throw new InvalidPaymentTransitionException('payments.not_payable');
-            }
-            if ($charge->gateway === 'paypal' && ($charge->exchangeRate === null || (float) $charge->exchangeRate <= 0)) {
-                throw new InvalidValueException('payments.invalid_exchange_rate');
+            $payment = $this->prepareAttempt($payable, $charge, $method);
+            if ($pending !== null) {
+                return $pending;
             }
 
-            $gateway = $this->gateways->for($charge->gateway);
-            if (! in_array($method, $gateway->supportedMethods(), true)) {
-                throw new InvalidValueException('payments.unsupported_method');
-            }
-
-            $payment = Payment::create($this->payments->nextId(), new BusinessId($charge->businessId), $payable, $charge->purpose, new Colones($charge->amount), $charge->gateway, $method, $charge->exchangeRate);
-            $gateway->validateCharge(new ChargeRequest($payment->id->value, $charge->businessId, $charge->amount, $method, $charge->exchangeRate));
             $this->payments->save($payment);
 
             return $payment;
         });
+
+        if ($attempt instanceof Payment && $attempt->providerReference !== null) {
+            $attempt = $this->replace($attempt, $userId, $method, $gateway);
+        }
 
         if ($attempt instanceof PaymentResult) {
             return $attempt;
@@ -84,10 +91,90 @@ final readonly class StartPayment
         });
     }
 
-    /** What a locked order owes now: its deposit or its total while it waits for its payment, its balance once ready. */
-    private function orderCharge(string $orderId, string $userId): PayableCharge
+    /** Close the remote checkout outside the row-locking transactions. */
+    private function replace(Payment $pending, string $userId, PaymentMethod $method, ?string $gateway): Payment|PaymentResult
     {
-        $order = $this->orders->findForPayment($orderId, $userId);
+        try {
+            return $this->attemptLock->run($pending->id, function () use ($pending, $userId, $method, $gateway): Payment|PaymentResult {
+                $reference = new ChargeReference(
+                    $pending->id->value,
+                    $pending->providerReference ?? throw new InvalidPaymentTransitionException('payments.unknown_outcome'),
+                    $pending->chargedCurrency,
+                    $pending->chargedAmount,
+                    $pending->checkoutReference,
+                    captureAllowed: false,
+                    captureReference: $pending->captureReference,
+                );
+                $result = $this->gateways->for($pending->gateway)->abandon($reference);
+
+                return $this->transaction->run(fn (): Payment|PaymentResult => $this->finishReplacement($pending, $result, $userId, $method, $gateway));
+            });
+        } catch (GatewayUnavailableException) {
+            return PaymentResult::from($pending, communicationError: true);
+        }
+    }
+
+    private function finishReplacement(Payment $previous, ChargeResult $result, string $userId, PaymentMethod $method, ?string $gateway): Payment|PaymentResult
+    {
+        $payable = $previous->payable;
+        $locked = $this->settlement->lockPayable($payable);
+        $payment = $this->payments->find($previous->id, true) ?? throw new InvalidPaymentTransitionException('payments.unknown_outcome');
+
+        if ($payment->status === PaymentStatus::Pending) {
+            $this->settlement->settle($payment, $locked, $result);
+        } elseif ($result->status === PaymentStatus::Succeeded) {
+            $this->settlement->settleLate($payment, $locked, $result);
+
+            return PaymentResult::from($payment);
+        }
+
+        if (! in_array($payment->status, [PaymentStatus::Failed, PaymentStatus::Expired], true)) {
+            return PaymentResult::from($payment);
+        }
+
+        $charge = $this->charge($payable, $userId, $gateway);
+        $pending = $this->payments->pending($payable, $charge->purpose);
+        if ($pending !== null) {
+            return PaymentResult::from($pending, communicationError: $pending->providerReference === null);
+        }
+
+        $attempt = $this->prepareAttempt($payable, $charge, $method);
+        $this->payments->save($attempt);
+
+        return $attempt;
+    }
+
+    private function prepareAttempt(Payable $payable, PayableCharge $charge, PaymentMethod $method): Payment
+    {
+        if ($charge->amount === 0) {
+            throw new InvalidPaymentTransitionException('payments.not_payable');
+        }
+        if ($charge->gateway === 'paypal' && ($charge->exchangeRate === null || (float) $charge->exchangeRate <= 0)) {
+            throw new InvalidValueException('payments.invalid_exchange_rate');
+        }
+
+        $gateway = $this->gateways->for($charge->gateway);
+        if (! in_array($method, $gateway->supportedMethods(), true)) {
+            throw new InvalidValueException('payments.unsupported_method');
+        }
+
+        $payment = Payment::create($this->payments->nextId(), new BusinessId($charge->businessId), $payable, $charge->purpose, new Colones($charge->amount), $charge->gateway, $method, $charge->exchangeRate);
+        $gateway->validateCharge(new ChargeRequest($payment->id->value, $charge->businessId, $charge->amount, $method, $charge->exchangeRate));
+
+        return $payment;
+    }
+
+    private function charge(Payable $payable, string $userId, ?string $gateway): PayableCharge
+    {
+        return $payable->type === 'decant_pack'
+            ? $this->packCharge($payable->id, $userId, $gateway)
+            : $this->orderCharge($payable->id, $userId, $gateway);
+    }
+
+    /** What a locked order owes now: its deposit or its total while it waits for its payment, its balance once ready. */
+    private function orderCharge(string $orderId, string $userId, ?string $gateway): PayableCharge
+    {
+        $order = $this->orders->findForPayment($orderId, $userId, $gateway);
         if (! in_array($order->status, ['pending_payment', 'ready'], true)) {
             throw new InvalidPaymentTransitionException('payments.not_payable');
         }
@@ -104,9 +191,9 @@ final readonly class StartPayment
     }
 
     /** What a locked decant pack owes: the full price of its offer, only while it waits for its payment (R33). */
-    private function packCharge(string $packId, string $userId): PayableCharge
+    private function packCharge(string $packId, string $userId, ?string $gateway): PayableCharge
     {
-        $pack = $this->packs->findForPayment($packId, $userId);
+        $pack = $this->packs->findForPayment($packId, $userId, $gateway);
         if ($pack->status !== 'pending_payment') {
             throw new InvalidPaymentTransitionException('payments.not_payable');
         }

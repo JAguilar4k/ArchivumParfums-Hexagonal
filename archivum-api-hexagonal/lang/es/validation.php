@@ -178,6 +178,7 @@ return [
         'ajustes.horizonte_reserva_dias' => 'horizonte de reserva',
         'ajustes.margen_botella' => 'margen por botella',
         'ajustes.pasarela_por_defecto' => 'pasarela por defecto',
+        'pasarela' => 'pasarela de pago',
         'ajustes.plazo_cambio_cita_horas' => 'plazo para cambiar la cita',
         'ajustes.recordatorios_horas' => 'recordatorios',
         'ajustes.recordatorios_horas.*' => 'recordatorio',

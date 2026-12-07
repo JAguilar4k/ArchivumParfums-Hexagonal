@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $logo_path
  * @property string|null $location_text
  * @property string $timezone
+ * @property 'onvo'|'paypal' $default_gateway
  */
 final class PublicBusinessModel extends Model
 {
