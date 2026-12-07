@@ -29,6 +29,7 @@ La estructura, la arquitectura y la forma de trabajo siguen el proyecto guía de
 | [`docs/ubiquitous-language.md`](docs/ubiquitous-language.md) | Glosario del negocio, estados y convenciones de nombres. |
 | [`docs/patterns.md`](docs/patterns.md) | Patrones de diseño usados, previstos y descartados. |
 | [`docs/investigacion-1.md`](docs/investigacion-1.md) | Informe comparativo de ONVO, PayPal, Tilopay y GreenPay, con fuentes y costos. |
+| [`docs/audits/`](docs/audits/) | [Registro de la auditoría recibida](docs/audits/auditoria-recibida.md), con los hallazgos, sus correcciones y las pruebas de Pest. |
 | [`docs/payment-gateways.md`](docs/payment-gateways.md) | Investigación técnica, cálculos y evidencia del módulo de pagos. |
 | [`docs/demostracion-onvo.md`](docs/demostracion-onvo.md) | Demostración paso a paso de ONVO: tarjeta, SINPE Móvil, consulta y reembolso. |
 | [`docs/demostracion-paypal.md`](docs/demostracion-paypal.md) | Demostración paso a paso de PayPal: cuentas sandbox, conversión y captura. |
@@ -229,6 +230,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Auditoría recibida (Investigación 2, #115 y #116) | Codex | Redactó el registro de los hallazgos, las correcciones y las pruebas a partir de los datos descargados y del repositorio. | Revisión del equipo pendiente. |
 | Auditoría cruzada del proyecto Taller Mecánico (Investigación 2, #114) | Claude Code | El informe `docs/auditoria-equipo-taller-mecanico.md`, los scripts y las salidas de `docs/evidencia-investigacion-2/`, los ocho issues de hallazgos y el pull request de corrección con su prueba enviados al repositorio auditado. | Cada hallazgo se comprobó antes de anotarlo, en una copia local del proyecto auditado o, en el caso de H-07, en la configuración del repositorio. Julián revisó y aprobó la publicación de cada hallazgo y su severidad, y sanlealc-code revisó el informe en #357. |
 | Catálogo acotado del recomendador (autoauditoría de diciembre de 2026, #118) | Claude Code | `RuleBasedRecommender::shortlist`, que manda a la IA a lo sumo 50 perfumes (`RecommendPerfumes::MAX_AI_CATALOG`), primero los que comparten notas y etiquetas con el texto; la validación contra esa lista; la lectura del catálogo como registros planos en `ShowcaseRecommendableCatalog`, y sus pruebas. | Con el catálogo piloto (2468 perfumes) las instrucciones bajaron de unos 280 000 tokens a unos 6 000 y la lectura del catálogo de 777 ms a 104 ms, con el mismo resultado byte a byte en las dos tiendas de demostración. Pasan Pint, Larastan y las pruebas de Recommendations, Catalog, Security, Tenancy y Architecture. Revisión humana pendiente. |
 | Registro diario en producción (autoauditoría de diciembre de 2026, #21) | Claude Code | `LOG_STACK=daily` en el `.env` que escribe `deploy/provision.sh` y el paso para un servidor ya preparado en `docs/deployment.md`. | Con `LOG_STACK=daily` la API escribe `laravel-AAAA-MM-DD.log` y conserva la redacción de datos personales (#110). `bash -n deploy/provision.sh` sin errores. Revisión humana pendiente. |
