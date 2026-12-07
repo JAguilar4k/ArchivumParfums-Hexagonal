@@ -110,6 +110,16 @@ final readonly class PayPalGateway implements PaymentGateway
 
     public function status(ChargeReference $reference): ChargeResult
     {
+        return $this->readStatus($reference);
+    }
+
+    public function abandon(ChargeReference $reference): ChargeResult
+    {
+        return $this->readStatus($reference, abandon: true);
+    }
+
+    private function readStatus(ChargeReference $reference, bool $abandon = false): ChargeResult
+    {
         if ($reference->currency !== 'USD' || $reference->chargedAmount <= 0) {
             throw new InvalidValueException('payments.invalid_amount');
         }
@@ -125,12 +135,17 @@ final readonly class PayPalGateway implements PaymentGateway
         $captures = $response->json('purchase_units.0.payments.captures');
 
         if (is_array($captures) && $captures !== []) {
-            return $this->captureResult($response, $reference);
+            return $this->captureResult($response, $reference, $abandon);
+        }
+
+        if ($abandon && $reference->captureReference !== null) {
+            // A capture was already seen. A response that omits it cannot confirm the order is uncharged.
+            return new ChargeResult($reference->providerReference, PaymentStatus::Pending, 'USD', $reference->chargedAmount, checkoutReference: $reference->providerReference);
         }
 
         if ($response->json('status') === 'APPROVED') {
-            if (! $reference->captureAllowed) {
-                return new ChargeResult($reference->providerReference, PaymentStatus::Pending, 'USD', $reference->chargedAmount, checkoutReference: $reference->providerReference);
+            if ($abandon || ! $reference->captureAllowed) {
+                return new ChargeResult($reference->providerReference, $abandon ? PaymentStatus::Expired : PaymentStatus::Pending, 'USD', $reference->chargedAmount, checkoutReference: $reference->providerReference);
             }
             $capture = $this->send(fn (PendingRequest $http): Response => $http->withHeaders(['PayPal-Request-Id' => $this->idempotencyKey($reference->paymentId, 'capture')])->withBody('{}', 'application/json')->post('/v2/checkout/orders/'.rawurlencode($reference->providerReference).'/capture'));
 
@@ -142,7 +157,7 @@ final readonly class PayPalGateway implements PaymentGateway
         }
 
         $status = match ($response->json('status')) {
-            'CREATED', 'SAVED', 'PAYER_ACTION_REQUIRED' => PaymentStatus::Pending,
+            'CREATED', 'SAVED', 'PAYER_ACTION_REQUIRED' => $abandon ? PaymentStatus::Expired : PaymentStatus::Pending,
             'VOIDED' => PaymentStatus::Expired,
             default => $this->unknownStatus($reference->paymentId),
         };
@@ -415,7 +430,7 @@ final readonly class PayPalGateway implements PaymentGateway
         return in_array($response->status(), [402, 422], true) && in_array($response->json('details.0.issue'), ['INSTRUMENT_DECLINED', 'TRANSACTION_REFUSED', 'PAYER_CANNOT_PAY', 'PAYMENT_DENIED'], true);
     }
 
-    private function captureResult(Response $response, ChargeReference $reference): ChargeResult
+    private function captureResult(Response $response, ChargeReference $reference, bool $abandon = false): ChargeResult
     {
         if ($response->json('id') !== $reference->providerReference) {
             throw new GatewayUnavailableException('payments.unavailable');
@@ -433,7 +448,7 @@ final readonly class PayPalGateway implements PaymentGateway
         $captureId = $this->string($capture['id'] ?? null);
         $status = match ($capture['status'] ?? null) {
             'COMPLETED' => PaymentStatus::Succeeded,
-            'DECLINED', 'FAILED' => PaymentStatus::Failed,
+            'DECLINED', 'FAILED' => $abandon ? PaymentStatus::Expired : PaymentStatus::Failed,
             'PENDING' => PaymentStatus::Pending,
             default => $this->unknownStatus($reference->paymentId),
         };

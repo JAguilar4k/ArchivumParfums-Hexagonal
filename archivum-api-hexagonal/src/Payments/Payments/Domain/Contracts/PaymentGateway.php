@@ -24,6 +24,9 @@ interface PaymentGateway
 
     public function status(ChargeReference $reference): ChargeResult;
 
+    /** Close an attempt where possible and report whether it can still charge or already did. */
+    public function abandon(ChargeReference $reference): ChargeResult;
+
     /**
      * The amount of a refund in the unit the provider charged the payment, without an HTTP request: whole colones with
      * ONVO, cents of a dollar with PayPal at the exchange rate of the original payment. The refunds of a payment convert
