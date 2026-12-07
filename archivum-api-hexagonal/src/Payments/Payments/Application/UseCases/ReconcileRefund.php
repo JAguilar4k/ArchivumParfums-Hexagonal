@@ -31,8 +31,13 @@ final readonly class ReconcileRefund
     public function execute(ReconcileRefundCommand $command): bool
     {
         return $this->scope->run(new BusinessId($command->businessId), fn (): bool => $this->transaction->run(function () use ($command): bool {
-            [$refund, $payment] = $this->settlement->lock(new RefundId($command->refundId)) ?? [null, null];
-            if ($refund === null || $payment === null || $refund->status !== 'pending' || $refund->providerReference === null) {
+            $locked = $this->settlement->lock(new RefundId($command->refundId));
+            if ($locked === null) {
+                return false;
+            }
+
+            [$refund, $payment] = $locked;
+            if ($refund->status !== 'pending' || $refund->providerReference === null) {
                 return false;
             }
 
