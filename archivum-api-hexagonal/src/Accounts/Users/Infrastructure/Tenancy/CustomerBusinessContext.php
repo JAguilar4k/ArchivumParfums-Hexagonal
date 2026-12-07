@@ -30,6 +30,7 @@ final class CustomerBusinessContext implements BusinessContext, CustomerBusiness
         'pago' => CustomerResourceType::Payment,
         'cita' => CustomerResourceType::Appointment,
         'entrada' => CustomerResourceType::WaitlistEntry,
+        'aviso' => CustomerResourceType::Notice,
     ];
 
     private ?BusinessId $business = null;

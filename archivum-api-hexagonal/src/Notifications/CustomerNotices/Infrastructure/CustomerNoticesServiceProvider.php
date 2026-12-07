@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Src\Notifications\CustomerNotices\Infrastructure;
 
 use Illuminate\Support\ServiceProvider;
+use Src\Notifications\CustomerNotices\Application\Contracts\CustomerNotices;
 use Src\Notifications\CustomerNotices\Application\Contracts\NoticeRecipients;
 use Src\Notifications\CustomerNotices\Domain\Contracts\WhatsAppSender;
 use Src\Notifications\CustomerNotices\Infrastructure\Accounts\AccountsNoticeRecipients;
+use Src\Notifications\CustomerNotices\Infrastructure\Persistence\Queries\PostgresCustomerNotices;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\NullCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\QueuedCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\WhatsApp\NullWhatsAppSender;
@@ -19,6 +21,7 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        CustomerNotices::class => PostgresCustomerNotices::class,
         NoticeRecipients::class => AccountsNoticeRecipients::class,
     ];
 

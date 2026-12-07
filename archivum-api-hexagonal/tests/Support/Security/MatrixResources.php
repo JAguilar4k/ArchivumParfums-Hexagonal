@@ -80,6 +80,17 @@ final class MatrixResources
                 'provider_reference' => 'session-matrix', 'checkout_reference' => 'session-matrix', 'capture_reference' => 'intent-matrix',
             ]);
 
+            $notice = (string) Str::uuid7();
+            DB::table('customer_notifications')->insert([
+                'id' => $notice,
+                'business_id' => self::BUSINESS,
+                'customer_id' => $customer,
+                'notice_type' => 'order_placed',
+                'reference_id' => $order->id,
+                'title' => 'Recibimos tu pedido',
+                'body' => 'Tu pedido fue recibido.',
+            ]);
+
             return [
                 'tienda' => 'archivumparfums',
                 'perfume' => (string) $variant->perfume_id,
@@ -94,6 +105,7 @@ final class MatrixResources
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
                 'entrada' => $entry,
+                'aviso' => $notice,
             ];
         });
     }

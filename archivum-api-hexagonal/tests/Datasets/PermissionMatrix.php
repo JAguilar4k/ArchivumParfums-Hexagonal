@@ -158,6 +158,11 @@ function permissionMatrixRows(): array
             'listar las tiendas' => ['GET', 'api/v1/plataforma/tiendas', [], platformAdminOnly(200)],
             'registrar una tienda con su dueño' => ['POST', 'api/v1/plataforma/tiendas', [], platformAdminOnly(422)],
         ],
+        'avisos de la cuenta' => [
+            'listar mis avisos' => ['GET', 'api/v1/cuenta/avisos', [], customerOnly(200)],
+            'marcar mi aviso como leído' => ['POST', 'api/v1/cuenta/avisos/{aviso}/lectura', [], customerOnly(200)],
+            'marcar todos mis avisos como leídos' => ['POST', 'api/v1/cuenta/avisos/lectura', [], customerOnly(204)],
+        ],
         'cuenta propia (sección 8)' => [
             'ver la cuenta' => ['GET', 'api/v1/cuenta', [], anySignedIn(200)],
             'eliminar la cuenta' => ['DELETE', 'api/v1/cuenta', [], customerOnly(422)],
