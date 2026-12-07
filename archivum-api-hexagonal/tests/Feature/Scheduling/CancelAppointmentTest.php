@@ -381,7 +381,7 @@ test('R20: offers the exact slot to the first compatible entry and keeps it out 
 test('R21: caps a two-hour hold at one hour before the start and skips a start inside that limit', function (int $minutes, bool $offer): void {
     $scenario = cancelScenario();
     $staffed = $scenario['staffed'];
-    $now = new DateTimeImmutable('now', $scenario['day']->getTimezone());
+    $now = now($scenario['day']->getTimezone())->startOfSecond()->toDateTimeImmutable();
     travelTo($now);
     $start = $now->modify("+{$minutes} minutes");
     $appointment = cancelAppointmentOf($staffed, $scenario['service']->id, $scenario['member'], $start);
