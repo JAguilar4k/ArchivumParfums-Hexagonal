@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
@@ -12,6 +13,7 @@ use Src\Scheduling\Appointments\Infrastructure\Persistence\Models\AppointmentMod
 use Src\Scheduling\BusinessHours\Infrastructure\Persistence\Models\BusinessHoursModel;
 use Src\Scheduling\Services\Infrastructure\Persistence\Models\ServiceModel;
 use Src\Scheduling\StaffSchedules\Infrastructure\Persistence\Models\StaffScheduleModel;
+use Src\Scheduling\Waitlist\Infrastructure\Jobs\OfferFreedSlotJob;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
 use Tests\Support\RefreshDatabaseAsOwner;
@@ -156,6 +158,7 @@ function storedAppointment(string $businessId, string $appointmentId): array
 }
 
 test('moves the appointment of the customer and recalculates its end and its blocked range', function (): void {
+    Queue::fake();
     $scenario = rescheduleScenario();
     actingAsCustomer($scenario['staffed']);
 
@@ -172,6 +175,8 @@ test('moves the appointment of the customer and recalculates its end and its blo
         ->and(CarbonImmutable::parse((string) $row['ends_at'])->format('H:i'))->toBe('11:15')
         // The margin of the service stays blocked after the new end.
         ->and(CarbonImmutable::parse((string) $row['blocked_until'])->format('H:i'))->toBe('11:30');
+
+    Queue::assertNotPushed(OfferFreedSlotJob::class);
 });
 
 test('answers a conflict when another active appointment already blocks the new slot', function (): void {

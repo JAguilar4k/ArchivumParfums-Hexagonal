@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $blocked_until
  * @property string $status
  * @property Carbon|null $hold_expires_at
+ * @property string|null $waitlist_entry_id
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
  */
@@ -42,6 +43,7 @@ use Illuminate\Support\Carbon;
     'blocked_until',
     'status',
     'hold_expires_at',
+    'waitlist_entry_id',
     'cancelled_at',
     'cancel_reason',
 ])]
@@ -50,6 +52,8 @@ final class AppointmentModel extends Model
 {
     /** @use HasFactory<AppointmentModelFactory> */
     use HasFactory, HasUuids;
+
+    protected $dateFormat = 'Y-m-d H:i:s.uP';
 
     /** Read the instants of the appointment as dates and keep the state as the string of the enum. */
     protected function casts(): array

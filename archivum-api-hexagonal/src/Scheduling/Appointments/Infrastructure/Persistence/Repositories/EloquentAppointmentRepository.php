@@ -116,6 +116,7 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
                 'blocked_until' => $this->stored($appointment->blockedUntil()),
                 'status' => $appointment->status()->value,
                 'hold_expires_at' => $this->stored($appointment->holdExpiresAt()),
+                'waitlist_entry_id' => $appointment->waitlistEntryId,
                 'cancelled_at' => $this->stored($appointment->cancelledAt()),
                 'cancel_reason' => $appointment->cancelReason(),
             ],
@@ -182,6 +183,7 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
             $model->hold_expires_at === null ? null : DateTimeImmutable::createFromInterface($model->hold_expires_at),
             $model->cancelled_at === null ? null : DateTimeImmutable::createFromInterface($model->cancelled_at),
             $model->cancel_reason,
+            $model->waitlist_entry_id,
         );
     }
 

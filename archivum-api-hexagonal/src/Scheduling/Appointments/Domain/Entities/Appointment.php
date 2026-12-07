@@ -46,6 +46,7 @@ final class Appointment
         private ?DateTimeImmutable $holdExpiresAt,
         private ?DateTimeImmutable $cancelledAt,
         private ?string $cancelReason,
+        public readonly ?string $waitlistEntryId = null,
     ) {}
 
     /**
@@ -68,18 +69,23 @@ final class Appointment
         array $perfumes,
         int $maxPerfumes,
     ): self {
-        return self::start(
+        self::assertPerfumes($perfumes, $maxPerfumes);
+
+        $endsAt = $startsAt->modify("+{$durationMinutes} minutes");
+
+        return new self(
             $id,
             $businessId,
             $serviceId,
             $customerId,
             $memberId,
             $startsAt,
-            $durationMinutes,
-            $bufferMinutes,
+            $endsAt,
+            $endsAt->modify("+{$bufferMinutes} minutes"),
             $perfumes,
-            $maxPerfumes,
             AppointmentStatus::Confirmed,
+            null,
+            null,
             null,
         );
     }
@@ -88,38 +94,29 @@ final class Appointment
      * Offer a freed slot to the first customer of the waiting list (R20): the appointment is born held, blocks the slot
      * like a confirmed one and waits for the customer until the deadline of the offer. Section 6 only lets an appointment
      * be held from its start, so a confirmed appointment never goes back to held.
-     *
-     * @param  list<PerfumeId>  $perfumes
-     *
-     * @throws TooManyPerfumesException
-     * @throws RepeatedPerfumeException
      */
     public static function offer(
         AppointmentId $id,
-        BusinessId $businessId,
-        ServiceId $serviceId,
+        self $freed,
         CustomerId $customerId,
-        MemberId $memberId,
-        DateTimeImmutable $startsAt,
-        int $durationMinutes,
-        int $bufferMinutes,
-        array $perfumes,
-        int $maxPerfumes,
+        string $waitlistEntryId,
         DateTimeImmutable $holdExpiresAt,
     ): self {
-        return self::start(
+        return new self(
             $id,
-            $businessId,
-            $serviceId,
+            $freed->businessId,
+            $freed->serviceId,
             $customerId,
-            $memberId,
-            $startsAt,
-            $durationMinutes,
-            $bufferMinutes,
-            $perfumes,
-            $maxPerfumes,
+            $freed->memberId,
+            $freed->startsAt,
+            $freed->endsAt,
+            $freed->blockedUntil,
+            [],
             AppointmentStatus::Held,
             $holdExpiresAt,
+            null,
+            null,
+            $waitlistEntryId,
         );
     }
 
@@ -142,6 +139,7 @@ final class Appointment
         ?DateTimeImmutable $holdExpiresAt = null,
         ?DateTimeImmutable $cancelledAt = null,
         ?string $cancelReason = null,
+        ?string $waitlistEntryId = null,
     ): self {
         if ($endsAt <= $startsAt) {
             throw new InvalidValueException('scheduling.appointment.invalid_order');
@@ -165,6 +163,7 @@ final class Appointment
             $holdExpiresAt,
             $cancelledAt,
             $cancelReason,
+            $waitlistEntryId,
         );
     }
 
@@ -284,51 +283,6 @@ final class Appointment
         $this->startsAt = $newStart;
         $this->endsAt = $newStart->modify("+{$duration} minutes");
         $this->blockedUntil = $this->endsAt->modify("+{$buffer} minutes");
-    }
-
-    /**
-     * A new appointment in the state it starts with: it lasts the duration of the service and keeps the margin blocked
-     * after it.
-     *
-     * @param  list<PerfumeId>  $perfumes
-     *
-     * @throws TooManyPerfumesException
-     * @throws RepeatedPerfumeException
-     */
-    private static function start(
-        AppointmentId $id,
-        BusinessId $businessId,
-        ServiceId $serviceId,
-        CustomerId $customerId,
-        MemberId $memberId,
-        DateTimeImmutable $startsAt,
-        int $durationMinutes,
-        int $bufferMinutes,
-        array $perfumes,
-        int $maxPerfumes,
-        AppointmentStatus $status,
-        ?DateTimeImmutable $holdExpiresAt,
-    ): self {
-        self::assertPerfumes($perfumes, $maxPerfumes);
-
-        $endsAt = $startsAt->modify("+{$durationMinutes} minutes");
-        $blockedUntil = $endsAt->modify("+{$bufferMinutes} minutes");
-
-        return new self(
-            $id,
-            $businessId,
-            $serviceId,
-            $customerId,
-            $memberId,
-            $startsAt,
-            $endsAt,
-            $blockedUntil,
-            $perfumes,
-            $status,
-            $holdExpiresAt,
-            null,
-            null,
-        );
     }
 
     /** Accept the transition only when the appointment is in one of the states that allow it. */

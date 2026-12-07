@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Src\Scheduling\Waitlist\Infrastructure;
 
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentCancelled;
 use Src\Scheduling\Waitlist\Application\Contracts\CustomerWaitlistEntries;
 use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
 use Src\Scheduling\Waitlist\Infrastructure\Persistence\Queries\PostgresCustomerWaitlistEntries;
 use Src\Scheduling\Waitlist\Infrastructure\Persistence\Repositories\EloquentWaitlistEntryRepository;
+use Src\Scheduling\Waitlist\Infrastructure\Queue\QueueFreedSlotOffer;
 
 final class WaitlistServiceProvider extends ServiceProvider
 {
@@ -17,4 +20,9 @@ final class WaitlistServiceProvider extends ServiceProvider
         WaitlistEntryRepository::class => EloquentWaitlistEntryRepository::class,
         CustomerWaitlistEntries::class => PostgresCustomerWaitlistEntries::class,
     ];
+
+    public function boot(): void
+    {
+        Event::listen(AppointmentCancelled::class, QueueFreedSlotOffer::class);
+    }
 }

@@ -51,6 +51,35 @@ final readonly class EloquentWaitlistEntryRepository implements WaitlistEntryRep
         return $row === null ? null : $this->toDomain($row);
     }
 
+    public function waitingFor(ServiceId $serviceId, string $date, MemberId $memberId): array
+    {
+        return array_values($this->query()
+            ->where('status', WaitlistEntryStatus::Waiting->value)
+            ->where('service_id', $serviceId->value)
+            ->where('date', $date)
+            ->where(fn (Builder $query) => $query->whereNull('member_id')->orWhere('member_id', $memberId->value))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->map($this->toDomain(...))
+            ->all());
+    }
+
+    public function offerIfWaiting(WaitlistEntry $entry): bool
+    {
+        if (! $entry->businessId->equals($this->business->current())) {
+            throw new InvalidValueException('scheduling.waitlist.business_mismatch');
+        }
+
+        return $this->query()->whereKey($entry->id->value)
+            ->where('status', WaitlistEntryStatus::Waiting->value)
+            ->update([
+                'status' => WaitlistEntryStatus::Offered->value,
+                'offered_appointment_id' => $entry->offeredAppointmentId()?->value,
+                'offer_expires_at' => $entry->offerExpiresAt()?->format('Y-m-d H:i:s.uP'),
+            ]) === 1;
+    }
+
     public function save(WaitlistEntry $entry): void
     {
         $businessId = $this->business->current();
