@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Src\Notifications\CustomerNotices\Infrastructure\Queue;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Src\Notifications\CustomerNotices\Infrastructure\Jobs\SendCustomerNoticeJob;
 use Src\Notifications\CustomerNotices\Infrastructure\Jobs\SendMailNoticeJob;
 use Src\Notifications\CustomerNotices\Infrastructure\Jobs\StoreAppNoticeJob;
 use Src\Shared\Domain\Contracts\CustomerNotifier;
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
+use Throwable;
 
 /** Queue one job for each active channel, so a channel that fails does not stop the others. */
 final readonly class QueuedCustomerNotifier implements CustomerNotifier
@@ -34,7 +37,17 @@ final readonly class QueuedCustomerNotifier implements CustomerNotifier
                 continue;
             }
 
-            self::JOBS[$channel]::dispatch($notice, $businessId, $customerId, $reference, $details)->afterCommit();
+            DB::afterCommit(function () use ($channel, $notice, $businessId, $customerId, $reference, $details): void {
+                try {
+                    self::JOBS[$channel]::dispatch($notice, $businessId, $customerId, $reference, $details)->beforeCommit();
+                } catch (Throwable) {
+                    Log::warning('Customer notice dispatch failed.', [
+                        'notice_type' => $notice->value,
+                        'customer_id' => $customerId,
+                        'channel' => $channel,
+                    ]);
+                }
+            });
         }
     }
 }

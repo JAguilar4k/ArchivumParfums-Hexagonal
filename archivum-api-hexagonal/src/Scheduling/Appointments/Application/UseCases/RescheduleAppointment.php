@@ -17,6 +17,7 @@ use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\BookingWindow;
 use Src\Scheduling\Availability\Application\UseCases\GetAvailability;
+use Src\Shared\Domain\Contracts\TransactionRunner;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 
 /**
@@ -32,6 +33,8 @@ final readonly class RescheduleAppointment
         private BookingCatalog $catalog,
         private GetAvailability $availability,
         private CustomerAppointments $views,
+        private ScheduleAppointmentReminders $reminders,
+        private TransactionRunner $transaction,
     ) {}
 
     /**
@@ -59,7 +62,10 @@ final readonly class RescheduleAppointment
 
         $this->assertSlotIsFree($appointment, $day, $startsAt);
 
-        $this->appointments->save($appointment);
+        $this->transaction->run(function () use ($appointment, $now): void {
+            $this->appointments->save($appointment);
+            $this->reminders->execute($appointment, $now);
+        });
 
         return $this->views->viewOf($appointment->id->value) ?? throw AppointmentNotFoundException::create();
     }

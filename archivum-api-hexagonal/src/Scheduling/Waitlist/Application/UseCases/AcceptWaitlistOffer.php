@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Scheduling\Waitlist\Application\UseCases;
 
 use DateTimeImmutable;
+use Src\Scheduling\Appointments\Application\UseCases\ScheduleAppointmentReminders;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Scheduling\Waitlist\Application\Contracts\CustomerWaitlistEntries;
@@ -22,6 +23,7 @@ final readonly class AcceptWaitlistOffer
         private AppointmentRepository $appointments,
         private CustomerWaitlistEntries $views,
         private TransactionRunner $transaction,
+        private ScheduleAppointmentReminders $reminders,
     ) {}
 
     /** Confirm the held appointment without checking availability again, because the hold already blocks the slot (R21). */
@@ -40,6 +42,9 @@ final readonly class AcceptWaitlistOffer
                 throw new WaitlistOfferException('scheduling.waitlist.offer_expired');
             }
 
+            $appointment = $this->appointments->find($appointmentId)
+                ?? throw new WaitlistOfferException('scheduling.waitlist.offer_expired');
+            $this->reminders->execute($appointment, $now);
             $this->entries->save($entry);
         });
 

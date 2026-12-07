@@ -34,7 +34,7 @@ it('gives every job a key and the attempts and waits of config/archivum.php thro
 
 it('runs every job through ScopeJobToBusiness, except the job of the webhook, whose business comes from its payment', function (ReflectionClass $class): void {
     $scoped = $class->hasMethod('middleware')
-        && str_contains((string) file_get_contents((string) $class->getFileName()), 'new ScopeJobToBusiness(');
+        && str_contains((string) file_get_contents((string) $class->getMethod('middleware')->getFileName()), 'new ScopeJobToBusiness(');
 
     expect($scoped)->toBe($class->getName() !== ProcessPaymentEventJob::class);
 })->with(queuedJobClasses());

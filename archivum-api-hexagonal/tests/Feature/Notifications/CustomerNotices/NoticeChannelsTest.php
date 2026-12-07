@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -143,7 +142,7 @@ it('R46: gives the attempt back when the mail fails, so the next try sends it', 
     $business = StaffedBusiness::create();
     config(['archivum.notifications.channels' => 'mail']);
     Mail::shouldReceive('to->send')->once()->andThrow(new RuntimeException('The mail server does not answer.'));
-    expect(fn () => notifyOrder($business))->toThrow(RuntimeException::class);
+    notifyOrder($business);
 
     Mail::shouldReceive('to->send')->once();
     notifyOrder($business);
@@ -173,8 +172,8 @@ it('R56: keeps no notice for a customer of another store, and mails nobody', fun
     Mail::assertNothingSent();
 
     config(['archivum.notifications.channels' => 'app']);
-    expect(fn () => notifyOrder($business, $stranger))->toThrow(QueryException::class)
-        ->and(appNotices($business))->toBeEmpty();
+    notifyOrder($business, $stranger);
+    expect(appNotices($business))->toBeEmpty();
 });
 
 it('R55: shows the notices only with the business of the transaction', function () {

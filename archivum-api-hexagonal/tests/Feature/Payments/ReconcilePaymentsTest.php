@@ -313,9 +313,12 @@ it('R39: runs every five minutes and never twice at the same time', function ():
     // While a run holds the lock, the scheduler starts no other one.
     travelTo('2026-11-02 12:10:00');
     $events[0]->mutex->create($events[0]);
+    $sweep = collect(app(Schedule::class)->events())->sole(fn (Event $event): bool => str_contains((string) $event->command, 'archivum:sweep-expirations'));
+    $sweep->mutex->create($sweep);
     $scheduler = artisan('schedule:run');
     assert($scheduler instanceof PendingCommand);
     // run() runs it now, while the lock is still held.
     $scheduler->expectsOutputToContain('No scheduled commands are ready to run.')->assertSuccessful()->run();
     $events[0]->mutex->forget($events[0]);
+    $sweep->mutex->forget($sweep);
 });

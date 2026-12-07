@@ -38,14 +38,14 @@ fi
 pg_restore --list "$BACKUP" >/dev/null
 
 # roles.sql también crea las bases de producción y pruebas. Ejecute solo el CREATE ROLE que falte.
-for role in archivum_owner archivum_app; do
+for role in archivum_owner archivum_app archivum_maintenance; do
     EXISTS="$(psql_admin --dbname=postgres -At -c "SELECT 1 FROM pg_roles WHERE rolname = '$role';")"
     if [[ -z "$EXISTS" ]]; then
         ROLE_SQL="$(sed -n "/^CREATE ROLE $role /p" "$API_DIR/database/migrations/roles.sql")"
         [[ -n "$ROLE_SQL" ]] || { echo "Falta la definición de $role en roles.sql." >&2; exit 1; }
         echo "Indique la contraseña de $role que usa la configuración de Laravel."
         printf '%s\n' "SET password_encryption = 'scram-sha-256';" "$ROLE_SQL" |
-            psql_admin --dbname=postgres --single-transaction -v owner_password= -v app_password= \
+            psql_admin --dbname=postgres --single-transaction -v owner_password= -v app_password= -v maintenance_password= \
                 -f - -c "\\password $role"
     fi
 done
@@ -54,7 +54,7 @@ echo "==> Restaurando en $TARGET_DB"
 postgres createdb --template=template0 --owner=archivum_owner "$TARGET_DB"
 psql_admin --dbname=postgres -v target_db="$TARGET_DB" <<'SQL'
 REVOKE ALL ON DATABASE :"target_db" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"target_db" TO archivum_app;
+GRANT CONNECT ON DATABASE :"target_db" TO archivum_app, archivum_maintenance;
 SQL
 
 postgres pg_restore --dbname="$TARGET_DB" --no-owner --role=archivum_owner --single-transaction < "$BACKUP"
