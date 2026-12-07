@@ -311,6 +311,9 @@
                                                     "id": {
                                                         "type": "string"
                                                     },
+                                                    "nombre": {
+                                                        "type": "string"
+                                                    },
                                                     "telefono": {
                                                         "type": [
                                                             "string",
@@ -464,6 +467,7 @@
                                                 },
                                                 "required": [
                                                     "id",
+                                                    "nombre",
                                                     "telefono",
                                                     "citas",
                                                     "lista_de_espera",
