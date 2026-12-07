@@ -78,7 +78,7 @@ final class ProblemResponses implements DocumentTransformer
             $types[] = ProblemType::Forbidden;
         }
 
-        if ($this->isCustomerPacksRoute($path)) {
+        if ($this->isCustomerPacksRoute($path) || str_starts_with(ltrim($path, '/'), 'cuenta/avisos')) {
             $types[] = ProblemType::Forbidden;
         }
 

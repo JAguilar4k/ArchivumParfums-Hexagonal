@@ -11,6 +11,7 @@ Este documento lista cada dato personal que guarda ArchivumParfums, para qué se
 | Contraseña | Verificar el ingreso | `users.password`, solo el hash bcrypt | Nadie: ninguna respuesta la incluye |
 | Teléfono, por tienda | Coordinar la entrega por WhatsApp | `customers.phone`, cifrado con `APP_KEY` | Hoy nadie: ningún endpoint lo devuelve. Ver "Pendiente" |
 | Fecha y versión del aviso aceptado | Demostrar el consentimiento | `users.privacy_accepted_at` y `users.privacy_notice_version` | El equipo que opera la base; ningún endpoint lo devuelve |
+| Avisos en la app y fecha de lectura | Mostrar al cliente el historial de sus avisos y distinguir los que tiene pendientes | `customer_notifications` | El cliente titular, desde su cuenta |
 | Tokens de sesión y dispositivo | Mantener la sesión | `personal_access_tokens`, solo el hash del token | La propia persona recibe el token una vez, al ingresar |
 
 ## Datos que no se guardan
@@ -37,4 +38,5 @@ Este documento lista cada dato personal que guarda ArchivumParfums, para qué se
 ## Pendiente de definir
 
 - **Texto del aviso.** Falta redactar el responsable, los fines y los destinatarios que pide la Ley 8968.
+- **Retención de avisos en la app (#164).** Falta definir cuánto tiempo se conservan conforme a la Ley 8968. Por ahora se guardan sin purga programada.
 - **Quién ve el teléfono.** Se propone que solo el dueño de la tienda, para coordinar la entrega por WhatsApp. Mientras no se confirme, ningún endpoint lo devuelve.
