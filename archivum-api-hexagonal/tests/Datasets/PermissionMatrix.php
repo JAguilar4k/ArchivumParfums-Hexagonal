@@ -150,6 +150,9 @@ function permissionMatrixRows(): array
             'registrar un pago en la entrega' => ['POST', 'api/v1/panel/pedidos/{pedido}/pagos-manuales', [], ownerOnly(422), fn (): array => ['metodo' => 'sinpe', 'monto' => 7500, 'referencia' => 'SINPE de otra tienda']],
             'procesar los reembolsos de un pedido' => ['POST', 'api/v1/panel/pedidos/{pedido}/reembolsos', [], ownerOnly(200)],
         ],
+        'reportes e ingresos' => [
+            'consultar los ingresos' => ['GET', 'api/v1/panel/reportes/ingresos', [], ownerOnly(422)],
+        ],
         'administrar las tiendas de la plataforma' => [
             'listar las tiendas' => ['GET', 'api/v1/plataforma/tiendas', [], platformAdminOnly(200)],
             'registrar una tienda con su dueño' => ['POST', 'api/v1/plataforma/tiendas', [], platformAdminOnly(422)],
