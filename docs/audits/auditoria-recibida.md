@@ -21,14 +21,19 @@ Los pasos reproducen las condiciones descritas por la auditoría en una copia lo
 
 ## Verificación de las pruebas
 
-Se revisaron los archivos de Pest y los cambios de los PR. Las pruebas no se ejecutaron durante la preparación de este registro.
+El 6 de diciembre de 2026 se ejecutaron las cinco pruebas con PostgreSQL 18. Las cinco pasan en `main` (`65782a6e`). Para comprobar que detectan cada hallazgo, se ejecutaron también en el commit que fusionó cada PR, con la prueba nueva y el código anterior.
 
-- **#361.** La prueba crea 12 pedidos, solicita la segunda página de cinco y comprueba el orden, los metadatos y que solo se carguen cinco modelos. El PR #364 reporta que antes se cargaban 12 y la prueba fallaba al compararlos con cinco. También reporta que pasó con la corrección.
-- **#362.** El código anterior al PR #358 enviaba todo el catálogo. Con los 83 perfumes del caso de prueba habría enviado los 83 a la IA simulada y fallado la comparación con 50. Para aplicar la misma prueba al código anterior hay que expresar el límite como 50, ya que la constante se agregó en ese PR. El PR #358 reporta el fallo previo y el paso con la corrección. Para el PR #367, la prueba exige una llamada de registro con los tokens y la duración cuando el proveedor simulado responde. El adaptador anterior carecía de esa llamada, por lo que la expectativa quedaría incumplida. El PR #367 reporta 161 pruebas de recomendaciones aprobadas. El límite de 50 y el registro de consumo tienen pruebas propias. Las pruebas citadas no miden un máximo de tokens ni un costo por consulta.
-- **#363.** La primera prueba exige que existan ambos índices compuestos no únicos. Sin la migración, la consulta de metadatos devuelve un valor nulo para los índices ausentes y falla la aserción. La segunda carga 1.500 pedidos y 1.500 líneas, actualiza las estadísticas y exige que los planes usen los índices por nombre y carezcan de `Seq Scan`. Un plan sin los índices no puede incluir sus nombres. El resultado del plan con los índices depende de PostgreSQL y de sus estadísticas. Los datos del PR #368 no muestran una ejecución antes y después de esas dos pruebas.
+| Hallazgo | Corrección | Con el código anterior | Con la corrección |
+| --- | --- | --- | --- |
+| #361 | PR #364 | Falla: se cargan 12 pedidos en lugar de 5. | Pasa. |
+| #362 | PR #358 | Falla: la IA recibe 83 perfumes en lugar de 50. La constante del límite no existía, así que en la prueba se escribió 50. | Pasa. |
+| #362 | PR #367 | Falla: no se registran los tokens ni la duración. | Pasa. |
+| #363 | PR #368 | Fallan las dos pruebas: no existen los índices. | Pasan. |
 
-## Alcance pendiente y criterios de cierre
+La segunda prueba de índices depende del plan que elige PostgreSQL. En una ejecución de la suite completa falló y pasó las tres veces que se repitió sola.
 
-- **#361, rutas de la cuenta.** El issue también documentó la paginación en PHP de `/api/v1/cuenta/pedidos` y `/api/v1/cuenta/citas`. El PR #364 se limitó al panel para mantener acotado el cambio y ambos controladores de la cuenta aún usan `array_slice`. Si el equipo acepta aplazar ese alcance, el riesgo residual es que crezcan el tiempo de respuesta y el trabajo de PHP con el historial del cliente. Como mitigación se propone medir ambas rutas con historiales grandes y aplicar una consulta ordenada con límite o paginación por cursor, según la recomendación del informe. Quedan pendientes la aprobación del riesgo por el equipo y una prueba de regresión para esas rutas.
-- **#115.** Cada hallazgo registrado tiene un issue con severidad, evidencia y pasos. El registro relaciona los tres issues con la fuente externa. Los datos disponibles muestran los tres issues sin etiquetas y con un formato distinto a la plantilla de historia de usuario. Quedan pendientes las etiquetas `auditoria` y `entrega-final`, los enlaces de vuelta a este registro y la confirmación de los milestones, del tablero y de los identificadores originales del informe. El informe completo sigue referenciado en el repositorio auditor. No consta un desacuerdo del equipo sobre los tres hallazgos registrados.
-- **#116.** Los PR #364, #367 y #368 declaran `Closes #361`, `Closes #362` y `Closes #363`, respectivamente. El registro identifica sus pruebas y la cobertura previa del PR #358. Los nombres de las pruebas describen la conducta o los índices y no incluyen los números de los hallazgos. Los PR #358, #364, #367 y #368 tienen los checks `Quality` y `Web` en verde y la aprobación de otra persona. Queda pendiente la ejecución antes y después que no consta para los índices. Los tres hallazgos registrados son de severidad media o baja, por lo que el criterio de prioridad para hallazgos críticos o altos no aplica.
+## Alcance pendiente
+
+- **#361, rutas de la cuenta.** El PR #364 corrigió el panel. `/api/v1/cuenta/pedidos` y `/api/v1/cuenta/citas` se corrigen en el [PR #374](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/pull/374), pendiente de fusión, con pruebas en `OrderEndpointsTest.php` y `CustomerAppointmentsTest.php`.
+
+Los PR #358, #364, #367 y #368 se fusionaron con los checks `Quality` y `Web` en verde y la aprobación de otra persona. Los tres hallazgos son de severidad media o baja.
