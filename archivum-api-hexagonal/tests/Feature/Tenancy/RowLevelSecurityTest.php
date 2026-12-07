@@ -135,7 +135,11 @@ it('R55: runs every view with the policies of who asks and not with the ones of 
     $views = array_column(DB::select("select relname, reloptions::text as options from pg_class
           where relkind in ('v', 'm') and relnamespace = 'public'::regnamespace order by relname"), 'options', 'relname');
 
-    expect($views)->toBe(['v_daily_revenue' => '{security_invoker=true}', 'v_perfume_sales' => '{security_invoker=true}']);
+    expect($views)->toBe([
+        'v_daily_revenue' => '{security_invoker=true}',
+        'v_perfume_sales' => '{security_invoker=true}',
+        'v_supplier_purchase_balances' => '{security_invoker=true}',
+    ]);
 });
 
 it('adds no policy but the isolation one and the read of the definer functions', function () {

@@ -118,7 +118,7 @@ function permissionMatrixRows(): array
             'editar una orden de compra' => ['PATCH', 'api/v1/panel/ordenes-de-compra/{orden}', ['notas' => 'Pedir factura'], ownerOnly(200)],
             'enviar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/envio', [], ownerOnly(200)],
             'pagar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/pago', ['monto' => 1000], ownerOnly(409)],
-            'recibir una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/recepcion', [], ownerOnly(422)],
+            'recibir una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/recepcion', ['lineas' => [['id' => '019d0000-0000-7000-8000-000000000000', 'cantidad' => 1]]], ownerOnly(409)],
             'cancelar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/cancelacion', [], ownerOnly(200)],
         ],
         'ver citas' => [
