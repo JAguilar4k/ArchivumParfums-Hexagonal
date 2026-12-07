@@ -52,23 +52,31 @@ Cada tienda ve solo sus datos gracias a dos barreras: el puerto `BusinessContext
 
 ## Estado
 
-Avance 1 está en curso. `main` integra la base de Laravel y PostgreSQL, las pruebas y CI, las cuentas y sesiones del personal, el aislamiento por tienda, el perfil y logo de la tienda, el catálogo de perfumes y presentaciones, las fotos, la vitrina pública y el contrato OpenAPI. Los servicios y horarios de M08, la disponibilidad y las citas de M09 y el despliegue público ([#21](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/21)) siguen pendientes de integración. El alcance completo del corte aún no está terminado. Los 29 módulos y sus milestones por repositorio se siguen en el [tablero compartido](https://github.com/users/JAguilar4k/projects/4).
+Están integrados el núcleo y los issues `entrega-final`, salvo lo que señala la tabla: catálogo y vitrina, citas, pedidos, decants y paquetes, pagos con ONVO y PayPal en sandbox, lista de espera, avisos, agenda del personal en vivo, proveedores y órdenes de compra, reportes y observabilidad. Los 29 módulos y sus milestones por repositorio se siguen en el [tablero compartido](https://github.com/users/JAguilar4k/projects/4).
 
 | Corte | Fecha | Qué se entrega | Estado |
 | --- | --- | --- | --- |
-| Avance 1 | 21/10/2026 | Issues `avance-1`: proyecto base, arquitectura, calidad, despliegue, multi-inquilino, catálogo, vitrina, horarios y citas (M01 a M09). | En curso |
-| Investigación 1 | 28/10/2026 | Issues `investigacion-1`: botellas, pedidos y cobro con ONVO y PayPal, más el informe de pasarelas (M10 a M12). | Sandbox ONVO y PayPal verificados; seguimiento en `feature/pagos` pendiente de revisión y #76 a cargo del equipo de citas. |
-| Avance 2 | 18/11/2026 | Issues `avance-2`: pagos por webhook, cuentas y roles, seguridad, IA, cliente web y agenda del personal (M12 a M17). | Pendiente |
-| Investigación 2 | 25/11/2026 | Issues `investigacion-2`: auditoría cruzada (M14). | Pendiente |
-| Entrega final | 07/12/2026 | Issues `entrega-final`: paquetes, lista de espera, colas, avisos, agenda en vivo, proveedores y observabilidad, y los hallazgos de la auditoría corregidos. | Pendiente |
+| Avance 1 | 21/10/2026 | Issues `avance-1`: proyecto base, arquitectura, calidad, despliegue, multi-inquilino, catálogo, vitrina, horarios y citas (M01 a M09). | Integrado |
+| Investigación 1 | 28/10/2026 | Issues `investigacion-1`: botellas, pedidos y cobro con ONVO y PayPal, más el informe de pasarelas (M10 a M12). | Integrado |
+| Avance 2 | 18/11/2026 | Issues `avance-2`: pagos por webhook, cuentas y roles, seguridad, IA, cliente web y agenda del personal (M12 a M17). | Integrado; falta la evidencia en producción de los pagos (#95, #96 y #97) |
+| Investigación 2 | 25/11/2026 | Issues `investigacion-2`: auditoría cruzada (M14). | Auditoría recibida |
+| Entrega final | 07/12/2026 | Issues `entrega-final`: paquetes, lista de espera, colas, avisos, agenda en vivo, proveedores y observabilidad, y los hallazgos de la auditoría corregidos. | Integrado; falta activar en producción el despliegue automático (#22) y Reverb (#23) |
 
-Módulos cerrados:
+Módulos:
 
-| Módulo | Entrega |
+| Módulos | Qué quedó listo |
 | --- | --- |
-| [M05 · Multi-inquilino y acceso del personal](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/milestone/5) | Tiendas y su personal, alta de tiendas y dueños por consola, perfil y ajustes de la tienda, ingreso y cierre de sesión con Sanctum, tienda de la sesión del personal o del slug de la URL, grupos de rutas por rol y aislamiento entre tiendas con dos barreras, la segunda con seguridad a nivel de fila. |
+| M01 a M03 | Proyecto base, arquitectura hexagonal con pruebas que la vigilan, API versionada e integración continua. |
+| M05 | Tiendas y su personal, ingreso con Sanctum y aislamiento entre tiendas con dos barreras, la segunda con seguridad a nivel de fila. |
+| M06 y M07 | Catálogo de perfumes con fotos, vitrina pública y contrato OpenAPI. |
+| M08 y M09 | Servicios, horarios y bloqueos; disponibilidad y citas sin traslapes. |
+| M10, M11 y M18 | Botellas para decants, pedidos y paquetes de decants. |
+| M12 a M14 | Pagos por webhook verificado, cuentas y roles, seguridad y privacidad. |
+| M15 y M17 | Recomendador con IA, agenda y asistencia del personal, y reportes. |
+| M19 a M22 | Lista de espera, colas, avisos al cliente y agenda en vivo. |
+| M23 y M24 | Proveedores, importación del catálogo, órdenes de compra, ruta de salud y panel de monitoreo. |
 
-Al cerrar un módulo se agrega su fila a esta tabla con lo que quedó listo.
+Los módulos M25 a M29 son extras y no se hicieron: Google Calendar, reseñas, servidor MCP, caché con precios dinámicos y factura electrónica.
 
 ## Puesta en marcha
 

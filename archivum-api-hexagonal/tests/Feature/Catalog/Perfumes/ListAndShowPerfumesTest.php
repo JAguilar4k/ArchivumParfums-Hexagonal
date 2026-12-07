@@ -138,7 +138,7 @@ it('answers 422 to a page or a size out of range', function (string $query, stri
     'size zero' => ['por_pagina=0', 'por_pagina'],
 ]);
 
-it('shows the detail with the notes by layer, the tags by kind and every presentation', function () {
+it('R5: shows the detail with the notes by layer, the tags by kind and every presentation', function () {
     $oud = listScenario()['oud'];
 
     $response = getJson(PANEL_PERFUMES.'/'.$oud->id->value)

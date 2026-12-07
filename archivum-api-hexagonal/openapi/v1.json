@@ -558,19 +558,11 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`AgendaChannelResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "auth": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "auth"
-                                    ]
+                                    "$ref": "#/components/schemas/AgendaChannelResource"
                                 }
                             }
                         }
@@ -12070,6 +12062,18 @@
                     "motivo"
                 ],
                 "title": "AdjustBottle"
+            },
+            "AgendaChannelResource": {
+                "type": "object",
+                "properties": {
+                    "auth": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "auth"
+                ],
+                "title": "AgendaChannelResource"
             },
             "AuthorizeAgendaChannel": {
                 "type": "object",

@@ -113,7 +113,7 @@ function attendanceUrl(string $appointmentId): string
     return '/api/v1/panel/citas/'.$appointmentId.'/asistencia';
 }
 
-it('marks a confirmed appointment as attended', function () {
+it('R17: marks a confirmed appointment as attended', function () {
     $store = attendanceStore();
     $id = attendanceAppointment($store, $store['advisor_member']);
 
@@ -126,7 +126,7 @@ it('marks a confirmed appointment as attended', function () {
         ->and(attendanceStatus($store, $id))->toBe('completed');
 });
 
-it('marks a confirmed appointment as not attended', function () {
+it('R17: marks a confirmed appointment as not attended', function () {
     $store = attendanceStore();
     $id = attendanceAppointment($store, $store['advisor_member']);
 

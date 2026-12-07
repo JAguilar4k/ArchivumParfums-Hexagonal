@@ -219,7 +219,7 @@ test('answers a conflict when the slot was already taken by another booking', fu
     expect(DB::table('appointments')->count())->toBe(2);
 });
 
-test('assigns the person of the slot with the fewest appointments that day', function (): void {
+test('R15: assigns the person of the slot with the fewest appointments that day', function (): void {
     $scenario = bookingScenario();
     bookingCompetitor($scenario, $scenario['first'], '09:00', '10:00', '10:15');
 

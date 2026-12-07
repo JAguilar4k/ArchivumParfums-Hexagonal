@@ -57,7 +57,7 @@ function priceScenario(): array
     return [$first, $second];
 }
 
-it('recalculates the sale price of the presentations without a manual price when the margin changes', function () {
+it('R1: recalculates the sale price of the presentations without a manual price when the margin changes', function () {
     [$first, $second] = priceScenario();
     patchJson(PROFILE_URL, ['ajustes' => ['margen_botella' => 7000]])->assertOk();
 
