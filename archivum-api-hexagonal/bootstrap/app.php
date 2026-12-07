@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
+use Src\Shared\Infrastructure\Http\Controllers\HealthController;
 use Src\Shared\Infrastructure\Http\Middleware\AssignRequestId;
 use Src\Shared\Infrastructure\Http\Middleware\RedirectToHttps;
 use Src\Shared\Infrastructure\Http\Middleware\SetSecurityHeaders;
@@ -18,10 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        health: '/up',
         apiPrefix: 'api/v1',
         then: function (): void {
             Route::redirect('/', '/api/v1', 302);
+            Route::get('/up', HealthController::class)->name('health');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // After the trusted proxies and CORS of the global stack, so the request already knows it came through HTTPS.
         $middleware->append([SetSecurityHeaders::class, RedirectToHttps::class]);
         $middleware->redirectGuestsTo(null);
+        $middleware->preventRequestsDuringMaintenance(except: ['/up']);
         $middleware->trimStrings(except: ['contrasena']);
 
         $middleware->alias([
