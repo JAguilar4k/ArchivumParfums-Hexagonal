@@ -5492,7 +5492,7 @@
         "/panel/perfumes": {
             "get": {
                 "operationId": "catalog.perfumes.index",
-                "summary": "List the perfumes of the business of the session, active and inactive, one page at a time",
+                "summary": "List the perfumes of the business of the session, active and inactive, with their presentations, one page at a time",
                 "tags": [
                     "Perfume"
                 ],

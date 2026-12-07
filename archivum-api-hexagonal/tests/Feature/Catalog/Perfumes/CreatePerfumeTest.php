@@ -74,6 +74,7 @@ it('creates the perfume and answers 201 with its Location and only the fields of
 
     expect(array_keys($response->json('data')))->toBe([
         'id', 'marca', 'nombre', 'concentracion', 'genero', 'familia', 'descripcion', 'notas', 'etiquetas', 'activo',
+        'presentaciones',
     ]);
 
     $this->scopeQueriesTo(TwoBusinesses::idOf(TwoBusinesses::FIRST));

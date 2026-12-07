@@ -18,8 +18,11 @@ use Src\Catalog\Perfumes\Infrastructure\Http\PerfumeVocabulary;
  */
 final class PanelPerfume extends JsonResource
 {
-    /** Wrap a perfume aggregate; the detail also lists its presentations, the other answers do not. */
-    public function __construct(private readonly Perfume $perfume, private readonly bool $withVariants = false)
+    /**
+     * Wrap a perfume aggregate. Every answer lists its presentations, as the contract says: the list of the panel shows
+     * how many each perfume has, and the repository already loads them with the perfume.
+     */
+    public function __construct(private readonly Perfume $perfume)
     {
         parent::__construct($perfume);
     }
@@ -31,7 +34,7 @@ final class PanelPerfume extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $perfume = [
+        return [
             'id' => $this->perfume->id->value,
             'marca' => $this->perfume->brand->value,
             'nombre' => $this->perfume->name->value,
@@ -50,13 +53,8 @@ final class PanelPerfume extends JsonResource
                 'ocasion' => $this->tagsOf(TagKind::Occasion),
             ],
             'activo' => $this->perfume->isActive,
+            'presentaciones' => array_map(PanelPerfumeVariant::fields(...), $this->perfume->variants),
         ];
-
-        if ($this->withVariants) {
-            $perfume['presentaciones'] = array_map(PanelPerfumeVariant::fields(...), $this->perfume->variants);
-        }
-
-        return $perfume;
     }
 
     /**
