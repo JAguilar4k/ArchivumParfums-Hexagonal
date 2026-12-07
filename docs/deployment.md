@@ -92,6 +92,10 @@ Si se cambia el `.env` a mano, correr `php artisan config:cache` y reiniciar el 
 
 Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `laravel.log` que crece sin límite. Para pasarlo al registro diario, poner `LOG_STACK=daily` en su `.env` y seguir el paso anterior; el `laravel.log` viejo se puede guardar o borrar a mano.
 
+## Respaldos
+
+El VPS guarda un respaldo diario de PostgreSQL a las 03:30 de Costa Rica y lo conserva localmente durante 14 días. Julián coordina la instalación del cron en el VPS y la elección del destino externo privado. [Procedimiento de respaldo y restauración en Base de datos](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/respaldos.md).
+
 ## Dónde mirar cuando algo falla
 
 | Qué | Dónde |
