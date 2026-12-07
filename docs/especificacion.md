@@ -381,6 +381,7 @@ Los errores de validación usan el tipo `datos-invalidos` (422) y agregan el mie
 | Ver citas | Todas las de la tienda | Solo las suyas | Solo las suyas |
 | Marcar atendida o no asistió | Sí | Solo las suyas | No |
 | Reservar, reprogramar o cancelar citas | En nombre de un cliente | No | Las propias |
+| Lista de espera | No | No | Anotarse, ver y cancelar las entradas propias |
 | Pedidos | Todos los de la tienda | No | Los propios |
 | Registrar pagos en la entrega y reembolsos | Sí | No | No |
 | Paquetes de decants | Definir ofertas y ver todos | No | Comprar, ver y canjear los propios |

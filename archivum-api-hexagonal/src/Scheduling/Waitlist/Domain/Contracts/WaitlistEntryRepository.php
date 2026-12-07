@@ -15,5 +15,8 @@ interface WaitlistEntryRepository
     /** Find an entry of the business of the context. */
     public function find(WaitlistEntryId $id): ?WaitlistEntry;
 
+    /** Lock an entry owned by the account in the business of the context. */
+    public function findForCustomerForUpdate(WaitlistEntryId $id, string $userId): ?WaitlistEntry;
+
     public function save(WaitlistEntry $entry): void;
 }

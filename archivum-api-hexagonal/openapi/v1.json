@@ -2614,6 +2614,266 @@
                 ]
             }
         },
+        "/tiendas/{tienda}/lista-de-espera": {
+            "post": {
+                "operationId": "scheduling.customer.waitlist.store",
+                "summary": "Join the waiting list for a date with no matching free slots",
+                "tags": [
+                    "CustomerWaitlist"
+                ],
+                "parameters": [
+                    {
+                        "name": "tienda",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreWaitlistEntry"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`CustomerWaitlistEntry`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CustomerWaitlistEntry"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicto",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/cuenta/lista-de-espera": {
+            "get": {
+                "operationId": "scheduling.customer.waitlist.index",
+                "summary": "List the customer's waiting list entries, one business at a time",
+                "tags": [
+                    "CustomerWaitlist"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `CustomerWaitlistEntry`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CustomerWaitlistEntry"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/cuenta/lista-de-espera/{entrada}": {
+            "delete": {
+                "operationId": "scheduling.customer.waitlist.destroy",
+                "summary": "Cancel a waiting entry owned by the customer of the session",
+                "tags": [
+                    "CustomerWaitlist"
+                ],
+                "parameters": [
+                    {
+                        "name": "entrada",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicto",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/panel/botellas": {
             "get": {
                 "operationId": "decants.bottles.index",
@@ -8894,6 +9154,95 @@
                 ],
                 "title": "CustomerPack"
             },
+            "CustomerWaitlistEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "tienda_id": {
+                        "type": "string"
+                    },
+                    "servicio_id": {
+                        "type": "string"
+                    },
+                    "fecha": {
+                        "type": "string"
+                    },
+                    "franja": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "manana",
+                            "tarde",
+                            "noche",
+                            null
+                        ]
+                    },
+                    "persona_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "en_espera",
+                            "ofrecida",
+                            "aceptada",
+                            "vencida",
+                            "cancelada"
+                        ]
+                    },
+                    "oferta_vence_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cita_apartada": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "inicia_en": {
+                                "type": "string"
+                            },
+                            "termina_en": {
+                                "type": "string"
+                            },
+                            "persona_id": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "inicia_en",
+                            "termina_en",
+                            "persona_id"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "tienda_id",
+                    "servicio_id",
+                    "fecha",
+                    "franja",
+                    "persona_id",
+                    "estado",
+                    "oferta_vence_en",
+                    "cita_apartada"
+                ],
+                "title": "CustomerWaitlistEntry"
+            },
             "ManualPaymentResource": {
                 "type": "object",
                 "properties": {
@@ -11631,6 +11980,43 @@
                     "dispositivo"
                 ],
                 "title": "StoreSessionRequest"
+            },
+            "StoreWaitlistEntry": {
+                "type": "object",
+                "properties": {
+                    "servicio_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "fecha": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "franja": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "manana",
+                            "tarde",
+                            "noche",
+                            null
+                        ]
+                    },
+                    "persona_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "servicio_id",
+                    "fecha"
+                ],
+                "title": "StoreWaitlistEntry"
             },
             "UpdateBusinessProfileRequest": {
                 "type": "object",

@@ -38,21 +38,29 @@ final readonly class GetAvailability
      *
      * @throws InvalidValueException when the date, the service or the person cannot be booked in this store
      */
-    public function execute(string $serviceId, string $date, ?string $memberId = null, ?string $exceptAppointment = null): array
-    {
+    public function execute(
+        string $serviceId,
+        string $date,
+        ?string $memberId = null,
+        ?string $exceptAppointment = null,
+        bool $rejectOutsideHorizon = false,
+    ): array {
         $store = $this->reader->store();
         $timezone = new DateTimeZone($store->timezone);
         $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date, $timezone);
 
-        if ($day === false) {
+        if ($day === false || $day->format('Y-m-d') !== $date) {
             throw new InvalidValueException('scheduling.availability.invalid_date');
         }
 
         $now = new DateTimeImmutable('now', $timezone);
         $today = $now->setTime(0, 0);
 
-        // A day before today or beyond the horizon is a valid date: the store simply offers nothing on it.
         if ($day < $today || $day > $today->modify("+{$store->bookingHorizonDays} days")) {
+            if ($rejectOutsideHorizon) {
+                throw new InvalidValueException('scheduling.availability.outside_horizon');
+            }
+
             return [];
         }
 

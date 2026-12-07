@@ -14,4 +14,5 @@ enum CustomerResourceType: string
     case Order = 'order';
     case Payment = 'payment';
     case Appointment = 'appointment';
+    case WaitlistEntry = 'waitlist_entry';
 }
