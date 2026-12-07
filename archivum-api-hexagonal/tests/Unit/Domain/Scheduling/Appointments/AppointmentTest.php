@@ -46,7 +46,16 @@ function bookedAppointment(): Appointment
 /** An offer of the waiting list for the same slot, held until the day before. */
 function offeredAppointment(): Appointment
 {
-    return Appointment::offer(...appointmentArgs(), holdExpiresAt: new DateTimeImmutable('2026-11-19T10:00:00-06:00'));
+    $freed = bookedAppointment();
+    $freed->cancel(new DateTimeImmutable('2026-11-19T09:00:00-06:00'), 2);
+
+    return Appointment::offer(
+        new AppointmentId('019a1f2e-7c3b-7d4e-9a16-2b3c4d5e6f76'),
+        $freed,
+        $freed->customerId,
+        '019a1f2e-7c3b-7d4e-9a17-2b3c4d5e6f77',
+        new DateTimeImmutable('2026-11-19T10:00:00-06:00'),
+    );
 }
 
 test('books a confirmed appointment and calculates its end and its blocked range', function (): void {
@@ -89,6 +98,8 @@ test('offers a slot of the waiting list held until its deadline, blocking it lik
         ->and($appointment->holdExpiresAt()?->format(DATE_ATOM))->toBe('2026-11-19T10:00:00-06:00')
         ->and($appointment->endsAt()->format(DATE_ATOM))->toBe('2026-11-20T17:45:00-06:00')
         ->and($appointment->blockedUntil()->format(DATE_ATOM))->toBe('2026-11-20T18:00:00-06:00')
+        ->and($appointment->perfumes())->toBe([])
+        ->and($appointment->waitlistEntryId)->toBe('019a1f2e-7c3b-7d4e-9a17-2b3c4d5e6f77')
         ->and($appointment->status()->occupiesSlot())->toBeTrue();
 });
 

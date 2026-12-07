@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
+use Src\Scheduling\Waitlist\Application\UseCases\OfferFreedSlot;
+use Src\Scheduling\Waitlist\Infrastructure\Jobs\OfferFreedSlotJob;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ParallelProcesses;
@@ -144,4 +146,64 @@ it('answers a conflict when the booking starts inside the margin of another acti
     app(BusinessTransaction::class)->scope($scenario['business']);
 
     expect(DB::table('appointments')->count())->toBe(1);
+});
+
+it('discards the duplicate offer when two processes try to hold the same freed slot', function (): void {
+    $scenario = committedBookingScenario();
+    $businessId = $scenario['business'];
+    $appointment = (string) Str::uuid7();
+    $owner = DB::connection('pgsql_admin');
+
+    $owner->transaction(function () use ($owner, $scenario, $businessId, $appointment): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+        $start = $scenario['day']->setTime(9, 0);
+        $owner->table('appointments')->insert([
+            'id' => $appointment,
+            'business_id' => $businessId,
+            'service_id' => $scenario['service'],
+            'customer_id' => $scenario['customer'],
+            'member_id' => $scenario['member'],
+            'starts_at' => $start->format(DATE_ATOM),
+            'ends_at' => $start->modify('+60 minutes')->format(DATE_ATOM),
+            'blocked_until' => $start->modify('+75 minutes')->format(DATE_ATOM),
+            'status' => 'cancelled',
+            'cancelled_at' => now(),
+        ]);
+
+        // Even if one worker reads after the other commits, a second candidate makes it try the insert.
+        foreach ([1, 2] as $number) {
+            $user = (string) Str::uuid7();
+            $customer = (string) Str::uuid7();
+            $owner->table('users')->insert(['id' => $user, 'name' => 'Cliente ficticio', 'email' => $user.'@archivum.test', 'password' => 'unused-fictitious-hash']);
+            $owner->table('customers')->insert(['id' => $customer, 'business_id' => $businessId, 'user_id' => $user]);
+            $owner->table('waitlist_entries')->insert([
+                'business_id' => $businessId,
+                'customer_id' => $customer,
+                'service_id' => $scenario['service'],
+                'date' => $start->format('Y-m-d'),
+                'created_at' => now()->addSeconds($number),
+            ]);
+        }
+    });
+
+    $offer = static function () use ($appointment, $businessId): bool {
+        $job = new OfferFreedSlotJob($appointment, $businessId);
+        $job->middleware()[0]->handle($job, fn () => $job->handle(app(OfferFreedSlot::class)));
+
+        return true;
+    };
+
+    expect(inParallel([...$scenario['tables'], 'waitlist_entries'], $offer, $offer))->toBe([true, true]);
+
+    $owner->transaction(function () use ($owner, $businessId, $appointment): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+        $held = $owner->table('appointments')->where('status', 'held')->sole();
+        $entry = $owner->table('waitlist_entries')->orderBy('created_at')->firstOrFail();
+
+        expect($owner->table('appointments')->where('id', $appointment)->value('status'))->toBe('cancelled')
+            ->and($owner->table('waitlist_entries')->where('status', 'waiting')->count())->toBe(1)
+            ->and($entry->status)->toBe('offered')
+            ->and($entry->offered_appointment_id)->toBe($held->id)
+            ->and($held->waitlist_entry_id)->toBe($entry->id);
+    });
 });

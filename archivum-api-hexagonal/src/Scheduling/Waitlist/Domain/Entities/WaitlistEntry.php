@@ -108,13 +108,14 @@ final class WaitlistEntry
         MemberId $memberId,
         DateTimeImmutable $startsAt,
         DateTimeZone $businessTimezone,
-        TimeOfDay $closingTime,
+        ?TimeOfDay $closingTime,
     ): bool {
         $localStart = $startsAt->setTimezone($businessTimezone);
 
         return $this->serviceId->equals($serviceId)
             && $this->date === $localStart->format('Y-m-d')
             && ($this->memberId === null || $this->memberId->equals($memberId))
+            && ($this->timeWindow !== TimeWindow::Night || $closingTime !== null)
             && ($this->timeWindow === null || $this->timeWindow->contains(TimeOfDay::fromString($localStart->format('H:i')), $closingTime));
     }
 
