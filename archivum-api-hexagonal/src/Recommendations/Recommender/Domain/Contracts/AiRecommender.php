@@ -11,8 +11,7 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 interface AiRecommender
 {
     /**
-     * Ask the AI provider which notes evoke what the customer describes, when the text names none: a memory, a place or
-     * a feeling. They only choose which perfumes of a large showcase the AI reads next, and both requests share the
+     * Ask the AI provider which notes evoke what the customer describes: notes, a memory, a place or a feeling. They only choose which perfumes of a large showcase the AI reads next, and both requests share the
      * same limit of time (R50).
      *
      * @return list<string>

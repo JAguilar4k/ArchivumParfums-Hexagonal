@@ -238,3 +238,11 @@ it('suggests only perfumes within the range of prices', function (): void {
 
     expect(array_map(fn (SuggestedPerfume $perfume): string => $perfume->perfumeId, $recommendation->perfumes))->toBe([$catalog[1]->id]);
 });
+
+it('decides between perfumes with the same score by the notes the text evokes', function (): void {
+    $catalog = [notesPerfume(1, ['Limón']), notesPerfume(2, ['Limón', 'Menta'])];
+    $rules = new RuleBasedRecommender(new FakeRuleReasons);
+
+    expect($rules->shortlist('Algo con limón, como un mojito', $catalog, 1, ['menta', 'lima']))->toBe([$catalog[1]])
+        ->and($rules->shortlist('Algo con limón, como un mojito', $catalog, 1))->toBe([$catalog[0]]);
+});

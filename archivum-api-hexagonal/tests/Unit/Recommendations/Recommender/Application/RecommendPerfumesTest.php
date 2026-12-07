@@ -257,7 +257,7 @@ it('R49: keeps only the suggestions of the AI within the range of prices of the 
         ->and(array_map(fn (RecommendedPerfume $perfume): string => $perfume->id, $result->perfumes))->toBe([AMBER_PERFUME]);
 });
 
-it('R48: completes a description that names no note with the notes the AI finds in it', function (string $text, bool $asked) {
+it('R48: chooses the perfumes of a large showcase with the notes the AI finds in the description', function (string $text, string $note) {
     $catalog = array_map(
         fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a10-%012d', $index), 'Casa Ficticia', "Agua {$index}", null, null,
             [$index > RecommendPerfumes::MAX_AI_CATALOG ? 'Café' : 'Bergamota'], ['time_of_day' => [], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
@@ -269,11 +269,11 @@ it('R48: completes a description that names no note with the notes the AI finds 
     $result = recommendPerfumes($ai, $catalog)->execute($text);
 
     // The AI fails to recommend afterwards, so the rules answer with the same notes.
-    expect($ai->described)->toBe($asked ? [$text] : [])
+    expect($ai->described)->toBe([$text])
         ->and($ai->received[0]['text'])->toBe($text)
         ->and($result->origin)->toBe('rules')
-        ->and($result->notes)->toBe([$asked ? 'Café' : 'Bergamota']);
+        ->and($result->notes)->toBe([$note]);
 })->with([
-    'a memory' => ['Las mañanas en casa de mi abuela', true],
-    'a note of the showcase' => ['Algo con bergamota', false],
+    'a memory' => ['Las mañanas en casa de mi abuela', 'Café'],
+    'a note of the showcase, which goes before the ones of the AI' => ['Algo con bergamota', 'Bergamota'],
 ]);

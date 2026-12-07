@@ -111,8 +111,8 @@ final readonly class RecommendPerfumes
             return $this->rules->recommend($text, $catalog);
         }
 
-        $description = $this->description($text, $catalog);
-        $shortlist = $this->rules->shortlist($description, $catalog, self::MAX_AI_CATALOG);
+        $evoked = $this->evokedNotes($text, $catalog);
+        $shortlist = $this->rules->shortlist($text, $catalog, self::MAX_AI_CATALOG, $evoked);
 
         try {
             $suggestion = $this->ai->recommend($text, $shortlist);
@@ -136,26 +136,27 @@ final readonly class RecommendPerfumes
             // The adapter already left the cause and the duration in the log, without the text (#120).
         }
 
-        return $this->rules->recommend($description, $catalog);
+        return $this->rules->recommend($text, $catalog, $evoked);
     }
 
     /**
-     * The text the rules read to choose the perfumes. A text that names no note of a large showcase, such as "como una
-     * tarde en casa de mi abuela", is completed with the notes the AI finds in it; without them the AI would read only
-     * the first perfumes of the showcase in alphabetical order.
+     * The notes the AI finds in what the customer describes, which help to choose the perfumes of a large showcase that
+     * it reads next. Without them, a memory such as "las mañanas en casa de mi abuela" would leave only the first
+     * perfumes of the showcase. A showcase that fits whole needs none.
      *
      * @param  list<CatalogPerfume>  $catalog
+     * @return list<string>
      */
-    private function description(string $text, array $catalog): string
+    private function evokedNotes(string $text, array $catalog): array
     {
-        if (count($catalog) <= self::MAX_AI_CATALOG || $this->rules->namesNotes($text, $catalog)) {
-            return $text;
+        if (count($catalog) <= self::MAX_AI_CATALOG) {
+            return [];
         }
 
         try {
-            return $text.'. '.implode(', ', $this->ai->notesFor($text));
+            return $this->ai->notesFor($text);
         } catch (AiUnavailableException) {
-            return $text;
+            return [];
         }
     }
 }

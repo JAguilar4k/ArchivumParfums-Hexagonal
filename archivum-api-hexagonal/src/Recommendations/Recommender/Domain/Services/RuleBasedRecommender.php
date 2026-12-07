@@ -39,14 +39,15 @@ final readonly class RuleBasedRecommender
 
     /**
      * @param  list<CatalogPerfume>  $catalog  The perfumes of the store's showcase, the only ones it may recommend.
+     * @param  list<string>  $evoked  The notes the AI finds in the text: the notes asked for when the text names none, and what decides between perfumes with the same score.
      */
-    public function recommend(string $text, array $catalog): Recommendation
+    public function recommend(string $text, array $catalog, array $evoked = []): Recommendation
     {
-        $preferences = $this->preferences($this->plain($text), $catalog);
+        $preferences = $this->preferences($this->plain($text), $catalog, $evoked);
 
         // A perfume that shares nothing with the text has nothing to build its reason from: it is not recommended.
         $matches = array_values(array_filter(
-            array_column($this->ranked($preferences, $catalog), 'match'),
+            array_column($this->ranked($preferences, $catalog, $evoked), 'match'),
             fn (RuleMatch $match): bool => $match->score() > 0,
         ));
 
@@ -68,49 +69,80 @@ final readonly class RuleBasedRecommender
      * text, the rest of the showcase fills the list in its order, so the AI can still read what the rules do not.
      *
      * @param  list<CatalogPerfume>  $catalog  The perfumes of the store's showcase.
+     * @param  list<string>  $evoked  The notes the AI finds in the text, as in recommend().
      * @return list<CatalogPerfume>
      */
-    public function shortlist(string $text, array $catalog, int $limit): array
+    public function shortlist(string $text, array $catalog, int $limit, array $evoked = []): array
     {
         if (count($catalog) <= $limit) {
             return $catalog;
         }
 
-        $preferences = $this->preferences($this->plain($text), $catalog);
+        $preferences = $this->preferences($this->plain($text), $catalog, $evoked);
 
-        return array_slice(array_column($this->ranked($preferences, $catalog), 'perfume'), 0, $limit);
+        return array_slice(array_column($this->ranked($preferences, $catalog, $evoked), 'perfume'), 0, $limit);
     }
 
     /**
      * The perfumes of the showcase within the budget, each with what it shares with the preferences, the best first.
-     * usort keeps the order of the showcase among perfumes with the same score.
+     * Among perfumes with the same score go first the ones with the most notes evoked by the text, and then usort keeps
+     * the order of the showcase.
      *
      * @param  list<CatalogPerfume>  $catalog
-     * @return list<array{perfume: CatalogPerfume, match: RuleMatch}>
+     * @param  list<string>  $evoked
+     * @return list<array{perfume: CatalogPerfume, match: RuleMatch, evoked: int}>
      */
-    private function ranked(CustomerPreferences $preferences, array $catalog): array
+    private function ranked(CustomerPreferences $preferences, array $catalog, array $evoked): array
     {
+        $evokedNotes = $this->evokedNotes($evoked, $catalog);
         $ranked = [];
         foreach ($catalog as $perfume) {
             if (($preferences->budget !== null || $preferences->minBudget !== null) && ! $perfume->fitsPrices($preferences->minBudget, $preferences->budget)) {
                 continue;
             }
 
-            $ranked[] = ['perfume' => $perfume, 'match' => $this->match($perfume, $preferences)];
+            $ranked[] = [
+                'perfume' => $perfume,
+                'match' => $this->match($perfume, $preferences),
+                'evoked' => count($this->sharedNotes($perfume, $evokedNotes)),
+            ];
         }
 
-        usort($ranked, fn (array $first, array $second): int => $second['match']->score() <=> $first['match']->score());
+        usort($ranked, fn (array $first, array $second): int => [$second['match']->score(), $second['evoked']] <=> [$first['match']->score(), $first['evoked']]);
 
         return $ranked;
     }
 
     /**
      * What the text asks for, among what the showcase has: the notes it names, the time of day and the climate it
-     * mentions first, the occasion it mentions first and the budget it gives.
+     * mentions first, the occasion it mentions first and the budget it gives. A text that names no note asks for the
+     * ones it evokes.
      *
      * @param  list<CatalogPerfume>  $catalog
+     * @param  list<string>  $evoked
      */
-    private function preferences(string $text, array $catalog): CustomerPreferences
+    private function preferences(string $text, array $catalog, array $evoked): CustomerPreferences
+    {
+        $prices = $this->pricesIn($text);
+        $notes = $this->wantedNotes($text, $this->notes($catalog));
+
+        return new CustomerPreferences(
+            $notes === [] ? $this->evokedNotes($evoked, $catalog) : $notes,
+            $this->mentionedValue($text, TimeOfDay::cases(), $this->tags($catalog, 'time_of_day')),
+            $this->mentionedValue($text, Climate::cases(), $this->tags($catalog, 'climate')),
+            $this->mentioned($text, $this->tags($catalog, 'occasion'))[0] ?? null,
+            $prices->max,
+            $prices->min,
+        );
+    }
+
+    /**
+     * The notes of the showcase, each once: thousands of perfumes share a couple of thousand notes.
+     *
+     * @param  list<CatalogPerfume>  $catalog
+     * @return list<string>
+     */
+    private function notes(array $catalog): array
     {
         $notes = [];
         foreach ($catalog as $perfume) {
@@ -119,18 +151,19 @@ final readonly class RuleBasedRecommender
             }
         }
 
-        // Each note once: thousands of perfumes share a couple of thousand notes.
-        $notes = array_values(array_unique($notes));
-        $prices = $this->pricesIn($text);
+        return array_values(array_unique($notes));
+    }
 
-        return new CustomerPreferences(
-            $this->wantedNotes($text, $notes),
-            $this->mentionedValue($text, TimeOfDay::cases(), $this->tags($catalog, 'time_of_day')),
-            $this->mentionedValue($text, Climate::cases(), $this->tags($catalog, 'climate')),
-            $this->mentioned($text, $this->tags($catalog, 'occasion'))[0] ?? null,
-            $prices->max,
-            $prices->min,
-        );
+    /**
+     * The evoked notes, as the showcase writes them.
+     *
+     * @param  list<string>  $evoked
+     * @param  list<CatalogPerfume>  $catalog
+     * @return list<string>
+     */
+    private function evokedNotes(array $evoked, array $catalog): array
+    {
+        return $evoked === [] ? [] : $this->wantedNotes($this->plain(implode(', ', $evoked)), $this->notes($catalog));
     }
 
     /** What the perfume shares with the preferences. */
@@ -263,16 +296,6 @@ final readonly class RuleBasedRecommender
         }
 
         return $first;
-    }
-
-    /**
-     * Whether the text names a note, or a family of notes, of the showcase.
-     *
-     * @param  list<CatalogPerfume>  $catalog
-     */
-    public function namesNotes(string $text, array $catalog): bool
-    {
-        return $this->preferences($this->plain($text), $catalog)->notes !== [];
     }
 
     /** The prices the customer's text gives. */
