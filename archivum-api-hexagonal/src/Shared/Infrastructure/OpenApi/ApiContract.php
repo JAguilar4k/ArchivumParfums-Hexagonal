@@ -31,6 +31,7 @@ final class ApiContract
         Scramble::configure()
             ->withOperationTransformers(self::documentSecurity(...))
             ->withOperationTransformers(OptionalFields::document(...))
+            ->withOperationTransformers(DeleteBody::document(...))
             ->withDocumentTransformers(self::documentContract(...))
             ->withDocumentTransformers(ProblemResponses::class);
     }

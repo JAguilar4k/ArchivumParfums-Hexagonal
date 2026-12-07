@@ -7,6 +7,7 @@ return [
     'account_not_found' => 'La cuenta no existe.',
     'create_platform_admin_description' => 'Abre la cuenta de una persona que administra la plataforma: crea y lista tiendas, sin pertenecer a ninguna.',
     'current_password_invalid' => 'La contraseña actual no es correcta.',
+    'deletion_in_use' => 'Tiene pedidos en curso o citas pendientes. Cancélelos o espere a que terminen para eliminar su cuenta.',
     'email_already_registered' => 'Ya existe una cuenta con ese correo.',
     'email_invalid' => 'El correo debe ser una dirección válida de :max caracteres como máximo.',
     'invalid_credentials' => 'El correo o la contraseña no son correctos.',

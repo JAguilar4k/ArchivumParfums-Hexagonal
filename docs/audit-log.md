@@ -13,6 +13,7 @@
 | Precio manual de una presentación | `variant.manual_price_changed` | `AddPerfumeVariant`, `EditPerfumeVariant` |
 | Reembolso solicitado | `refund.requested`, una entrada por cada reembolso | `RefundPayment` |
 | Pago del saldo registrado en la entrega | `payment.manual_recorded` | `RecordManualPayment` |
+| Un cliente elimina su cuenta | `account.deleted`, una entrada por cada tienda donde era cliente, sin valores | `DeleteAccount` |
 
 Un `PATCH` que desactiva y además cambia el rol deja una sola entrada, `member.deactivated`, con los dos valores antes y después. Cambiar solo el nombre o si atiende citas no deja entrada.
 
