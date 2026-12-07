@@ -22,6 +22,7 @@ final readonly class CatalogPerfume
         public array $notes,
         public array $tags,
         public array $variants,
+        public ?string $photoPath = null,
     ) {}
 
     /**

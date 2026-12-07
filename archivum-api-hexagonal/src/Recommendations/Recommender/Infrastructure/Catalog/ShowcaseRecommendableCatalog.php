@@ -51,7 +51,7 @@ final readonly class ShowcaseRecommendableCatalog implements RecommendableCatalo
             return array_values($visible()
                 ->orderByRaw('lower(brand), lower(name), id')
                 ->toBase()
-                ->get(['id', 'brand', 'name', 'concentration', 'family'])
+                ->get(['id', 'brand', 'name', 'concentration', 'family', 'image_path'])
                 ->map(fn (stdClass $perfume): CatalogPerfume => $this->toPerfume(
                     $perfume,
                     $variants->get($perfume->id, new Collection),
@@ -117,6 +117,7 @@ final readonly class ShowcaseRecommendableCatalog implements RecommendableCatalo
             array_values($variants->map(
                 fn (stdClass $variant): CatalogVariant => new CatalogVariant((int) $variant->size_ml, (int) $variant->sale_price),
             )->all()),
+            $model->image_path === null ? null : (string) $model->image_path,
         );
     }
 }

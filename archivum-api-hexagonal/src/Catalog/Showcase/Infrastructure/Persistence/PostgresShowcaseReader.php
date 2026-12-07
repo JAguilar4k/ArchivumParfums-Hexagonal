@@ -103,6 +103,23 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
         );
     }
 
+    public function notes(): array
+    {
+        $businessId = $this->context->current()->value;
+        $visible = ShowcasePerfumeModel::query()->visible()->where('business_id', $businessId);
+
+        // Keep one stable spelling from the catalog for each case-insensitive note.
+        $notes = ShowcaseNoteModel::query()
+            ->where('business_id', $businessId)
+            ->whereIn('perfume_id', $visible->select('id'))
+            ->selectRaw('min(note COLLATE "C") as note')
+            ->groupByRaw('lower(note COLLATE "es-x-icu")')
+            ->orderByRaw('min(note COLLATE "C") COLLATE "es-x-icu"')
+            ->get();
+
+        return array_values($notes->map(fn (ShowcaseNoteModel $note): string => $note->note)->all());
+    }
+
     /**
      * Fetch every eligible bottle and the business settings together, never one query per bottle.
      *

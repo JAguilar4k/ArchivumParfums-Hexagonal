@@ -19,6 +19,7 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogVariant;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
+use Src\Shared\Domain\Contracts\FileStorage;
 
 final readonly class RecommendPerfumes
 {
@@ -40,6 +41,7 @@ final readonly class RecommendPerfumes
         private DiscardedSuggestions $discarded,
         private RuleBasedRecommender $rules,
         private TestablePerfumes $testablePerfumes,
+        private FileStorage $storage,
     ) {}
 
     /**
@@ -77,6 +79,9 @@ final readonly class RecommendPerfumes
                 $suggested->reason,
                 array_map(fn (CatalogVariant $variant): RecommendedVariant => new RecommendedVariant($variant->ml, $variant->price), $perfume->variants),
                 in_array($perfume->id, $testable, true),
+                $perfume->family,
+                $perfume->photoPath === null ? null : $this->storage->url($perfume->photoPath),
+                $perfume->photoPath === null ? [] : $this->storage->imageVariants($perfume->photoPath),
             );
         }
 

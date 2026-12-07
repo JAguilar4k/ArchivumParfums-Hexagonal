@@ -11132,6 +11132,57 @@
                 }
             }
         },
+        "/tiendas/{tienda}/notas": {
+            "get": {
+                "operationId": "catalog.showcase.notes",
+                "summary": "List the notes available for filtering the store's showcase",
+                "tags": [
+                    "Showcase"
+                ],
+                "parameters": [
+                    {
+                        "name": "tienda",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ShowcaseNotes`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShowcaseNotes"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/panel/paquetes-vendidos": {
             "get": {
                 "operationId": "decants.packs.sold.index",
@@ -14998,6 +15049,36 @@
                     "nombre": {
                         "type": "string"
                     },
+                    "familia": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "foto_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "foto_variantes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "ancho": {
+                                    "type": "integer"
+                                },
+                                "url": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "ancho",
+                                "url"
+                            ]
+                        }
+                    },
                     "razon": {
                         "type": "string"
                     },
@@ -15015,6 +15096,8 @@
                     "id",
                     "marca",
                     "nombre",
+                    "familia",
+                    "foto_url",
                     "razon",
                     "disponible_para_prueba",
                     "presentaciones"
@@ -15247,6 +15330,21 @@
                     "precio"
                 ],
                 "title": "ShowcaseDecantResource"
+            },
+            "ShowcaseNotes": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "data"
+                ],
+                "title": "ShowcaseNotes"
             },
             "ShowcasePerfume": {
                 "type": "object",

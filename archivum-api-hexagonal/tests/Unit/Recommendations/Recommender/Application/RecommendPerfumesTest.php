@@ -21,6 +21,7 @@ use Tests\Support\Recommendations\FakeAiRecommender;
 use Tests\Support\Recommendations\FakeRuleReasons;
 use Tests\Support\Recommendations\FakeTestablePerfumes;
 use Tests\Support\Recommendations\RecordingDiscardedSuggestions;
+use Tests\Support\Shared\InMemoryFileStorage;
 
 const AMBER_PERFUME = '019a1f2e-7c3b-7d4e-9a10-2b3c4d5e6f71';
 
@@ -35,7 +36,8 @@ function useCaseCatalog(): array
 {
     return [
         new CatalogPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'EDP', 'Oriental', ['Vainilla'],
-            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['Cena']], [new CatalogVariant(50, 98_000), new CatalogVariant(100, 150_000)]),
+            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['Cena']], [new CatalogVariant(50, 98_000), new CatalogVariant(100, 150_000)],
+            photoPath: 'perfumes/amber.webp'),
         new CatalogPerfume(CITRUS_PERFUME, 'Atelier Ficticio', 'Limón de Mediodía', 'EDT', 'Cítrica', ['Limón'],
             ['time_of_day' => ['day'], 'climate' => ['warm'], 'occasion' => ['Playa']], [new CatalogVariant(100, 75_000)]),
     ];
@@ -68,6 +70,7 @@ function recommendPerfumes(FakeAiRecommender $ai, ?array $catalog = null, ?Recor
         $discarded ?? new RecordingDiscardedSuggestions,
         new RuleBasedRecommender(new FakeRuleReasons),
         new FakeTestablePerfumes([AMBER_PERFUME]),
+        new InMemoryFileStorage,
     );
 }
 
@@ -83,7 +86,7 @@ it('R48: answers what the AI suggests, with the brand, the name and the presenta
         [new RecommendedPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'Su vainilla abriga una noche fría.', [
             new RecommendedVariant(50, 98_000),
             new RecommendedVariant(100, 150_000),
-        ], true)],
+        ], true, 'Oriental', 'https://archivos.test/perfumes/amber.webp', [])],
     ));
 });
 
@@ -117,7 +120,7 @@ it('R50: answers with the rules when the AI fails, runs out of time or suggests 
         ->and($result->perfumes)->toEqual([new RecommendedPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'notes: Vainilla; time of day: night', [
             new RecommendedVariant(50, 98_000),
             new RecommendedVariant(100, 150_000),
-        ], true)]);
+        ], true, 'Oriental', 'https://archivos.test/perfumes/amber.webp', [])]);
 })->with([
     'provider error' => [fn () => FakeAiRecommender::failing()],
     'time limit' => [fn () => FakeAiRecommender::timingOut()],

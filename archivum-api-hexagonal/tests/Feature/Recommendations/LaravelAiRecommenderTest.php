@@ -35,7 +35,8 @@ function recommenderCatalog(): array
 {
     return [
         new CatalogPerfume(RECOMMENDER_AMBER_ID, 'Casa Ficticia', 'Ámbar de Medianoche', 'EDP', 'oriental', ['vainilla', 'ámbar', 'haba tonka'],
-            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['cita']], [new CatalogVariant(50, 62_000), new CatalogVariant(100, 98_000)]),
+            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['cita']], [new CatalogVariant(50, 62_000), new CatalogVariant(100, 98_000)],
+            photoPath: 'r2:https://fotos.test/perfumes/amber.webp'),
         new CatalogPerfume(RECOMMENDER_CITRUS_ID, 'Casa Ficticia', 'Cítrico de Mañana', null, null, ['bergamota', 'limón'],
             ['time_of_day' => ['day'], 'climate' => ['warm'], 'occasion' => []], [new CatalogVariant(100, 45_000)]),
     ];
@@ -115,6 +116,7 @@ it('asks the configured model for the declared schema, with the catalog apart fr
             ->and($body['system_instruction'])->toContain('"id":"'.RECOMMENDER_AMBER_ID.'","brand":"Casa Ficticia","name":"Ámbar de Medianoche"')
             ->and($body['system_instruction'])->toContain('"presentations":[{"ml":50,"price":62000},{"ml":100,"price":98000}]')
             ->and($body['system_instruction'])->not->toContain(RECOMMENDER_TEXT)
+            ->and($request->body())->not->toContain('amber.webp', 'fotos.test', 'photo_path', 'foto_url', 'foto_variantes')
             ->and($body['response_format']['mime_type'])->toBe('application/json')
             ->and($schema['required'])->toBe(['preferences', 'perfumes'])
             ->and($schema['properties']['preferences']['required'])->toBe(['notes'])

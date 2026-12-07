@@ -299,9 +299,10 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | GET | `/tiendas/{tienda}/servicios` | Servicios agendables |
 | GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants |
 | GET | `/tiendas/{tienda}/perfumes/{perfume}` | Detalle con presentaciones y decants disponibles |
+| GET | `/tiendas/{tienda}/notas` | Notas de salida, corazón y fondo de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `nota` |
 | GET | `/tiendas/{tienda}/disponibilidad` | Franjas libres por servicio, fecha y, opcional, persona |
 | GET | `/tiendas/{tienda}/paquetes` | Paquetes de decants a la venta |
-| POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones |
+| POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones. Incluye familia y foto del catálogo, con sus variantes cuando están disponibles |
 | POST | `/webhooks/onvo`, `/webhooks/paypal` | Webhooks de pago |
 
 ### Cuenta y sesión

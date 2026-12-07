@@ -238,6 +238,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Notas de la vitrina y fotos del recomendador (#75, #122) | Codex y Claude Code | `GET /tiendas/{tienda}/notas`, la familia y la foto en cada perfume recomendado, y sus pruebas. | Pest, Pint y Larastan. Falta la revisión del equipo |
 | Agenda del personal y asistencia (#137, #138) | Claude Code | Sobre el trabajo de Basukazo, que conserva su autoría: la unión con los demás cambios, la matriz de permisos y el contrato. | Larastan y las pruebas de agenda, sesiones, arquitectura y permisos en local; CI del pull request. Pendiente de la revisión de otra persona del equipo. |
 | Agenda en vivo: canales privados y eventos de las citas (#167, #168) | Claude Code | La ruta que autoriza los canales privados de Reverb, los canales de la tienda y de cada persona, el evento `agenda.actualizada` de cada cambio de una cita y sus pruebas. | Pint, Larastan y las pruebas unitarias, de arquitectura y de agenda en local; CI del pull request. Pendiente de la revisión de otra persona del equipo. |
 | Órdenes de compra (#176–#178) | Claude Code | Armar, enviar, pagar, recibir y cancelar una orden, los totales por proveedor y sus pruebas | Pest, Pint y Larastan. Falta la revisión del equipo |

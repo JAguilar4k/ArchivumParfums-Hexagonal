@@ -83,7 +83,7 @@ final class RecommendationAgent implements Agent, HasStructuredOutput
     }
 
     /**
-     * A perfume of the catalog as the provider reads it: the same catalog data the showcase publishes (R51).
+     * The catalog fields used in the provider prompt (R51). Photo paths are only used in the API response.
      *
      * @return array<string, mixed>
      */
