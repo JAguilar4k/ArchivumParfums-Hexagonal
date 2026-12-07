@@ -106,7 +106,7 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
     /** Look for the text in the brand and the name, order by brand and name and page the result, all in PostgreSQL. */
     public function search(?string $text, int $page, int $perPage): PerfumePage
     {
-        $query = PerfumeModel::query()->where('business_id', $this->context->current()->value);
+        $query = $this->ofCurrentBusiness();
 
         if ($text !== null && $text !== '') {
             // The backslash escapes the wildcards of LIKE, so the text is searched as it was typed.
@@ -115,8 +115,7 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
         }
 
         $total = $query->count();
-        $models = $query->with(['notes', 'tags', 'variants'])
-            ->orderByRaw('lower(brand), lower(name), id')
+        $models = $query->orderByRaw('lower(brand), lower(name), id')
             ->offset(($page - 1) * $perPage)
             ->limit($perPage)
             ->get();
@@ -132,9 +131,15 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
     /** @return Builder<PerfumeModel> */
     private function ofCurrentBusiness(): Builder
     {
+        $businessId = $this->context->current()->value;
+
         return PerfumeModel::query()
-            ->with(['notes', 'tags', 'variants'])
-            ->where('business_id', $this->context->current()->value);
+            ->with([
+                'notes' => fn ($query) => $query->where('business_id', $businessId),
+                'tags' => fn ($query) => $query->where('business_id', $businessId),
+                'variants' => fn ($query) => $query->where('business_id', $businessId),
+            ])
+            ->where('business_id', $businessId);
     }
 
     /** Insert the notes the perfume gained and delete the ones it lost. */

@@ -108,8 +108,10 @@ final readonly class EloquentAvailabilityReader implements AvailabilityReader
             ->get()
             ->groupBy('member_id');
 
-        $blocks = $this->blocks($dayStart, $dayEnd, $memberIds);
-        $appointments = $this->appointments($dayStart, $dayEnd, $memberIds, $exceptAppointment);
+        $blocks = $this->blocks($dayStart, $dayEnd, $memberIds)
+            ->groupBy(fn (ScheduleBlockModel $block): string => $block->member_id ?? 'store');
+        $storeBlocks = $this->busyRanges(array_values($blocks->get('store')?->all() ?? []));
+        $appointments = $this->appointments($dayStart, $dayEnd, $memberIds, $exceptAppointment)->groupBy('member_id');
 
         $people = [];
 
@@ -121,12 +123,8 @@ final readonly class EloquentAvailabilityReader implements AvailabilityReader
                 $memberId,
                 (string) $member->getAttribute('name'),
                 $this->minutesOfTheDay($workingHours instanceof Collection ? $workingHours : null, 'starts_at', 'ends_at'),
-                $this->busyRanges(array_values($blocks->filter(
-                    fn (ScheduleBlockModel $block): bool => $block->member_id === null || $block->member_id === $memberId,
-                )->all())),
-                $this->busyRanges(array_values($appointments->filter(
-                    fn (AppointmentModel $appointment): bool => $appointment->member_id === $memberId,
-                )->all())),
+                [...$storeBlocks, ...$this->busyRanges(array_values($blocks->get($memberId)?->all() ?? []))],
+                $this->busyRanges(array_values($appointments->get($memberId)?->all() ?? [])),
             );
         }
 
