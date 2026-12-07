@@ -64,7 +64,7 @@ Archivos propios de #38 y #39 que se modificaron: `EloquentPerfumeRepository.php
 | --- | --- | --- |
 | Un puerto de lectura aparte | `PerfumeSearch`, implementado por el mismo repositorio Eloquent | Decisión técnica |
 | Consulta de N+1 | Carga anticipada, sin prueba que cuente consultas | La prueba llega con #141, como pide el issue |
-| Presentaciones en la lista | Se incluyen, igual que en el detalle. Al principio solo el detalle las traía, pero el contrato las marcaba obligatorias y la lista del panel web dejaba de cargar; el repositorio ya las carga con el perfume, así que no agrega consultas | Corrección de la auditoría del 06/12/2026 |
+| Presentaciones en la lista | Se incluyen, igual que en el detalle. Al principio solo el detalle las traía, pero el contrato las marcaba obligatorias y la lista del panel web dejaba de cargar; el repositorio ya las carga con el perfume, así que no agrega consultas | Cambiada en el seguimiento de #41 |
 
 ## Qué verifican las pruebas
 
