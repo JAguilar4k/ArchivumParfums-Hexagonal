@@ -11,7 +11,7 @@ return [
     'unavailable' => 'No pudimos consultar la pasarela. El pago sigue pendiente; no vuelvas a crear el cobro.',
     'unsupported_method' => 'La pasarela no admite ese medio de pago.',
     'invalid_configuration' => 'La pasarela de pruebas no está configurada correctamente.',
-    'invalid_exchange_rate' => 'Configura un tipo de cambio positivo antes de cobrar en dólares.',
+    'invalid_exchange_rate' => 'Esta tienda todavía no puede cobrar con PayPal. Elige otro método de pago.',
     'invalid_amount' => 'El monto que devolvió la pasarela no coincide con el pago.',
     'not_found' => 'El pago no existe.',
     'not_payable' => 'El pedido no tiene un monto que se pueda pagar en su estado actual.',
