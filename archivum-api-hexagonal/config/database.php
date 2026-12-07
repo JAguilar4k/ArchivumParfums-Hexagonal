@@ -21,6 +21,7 @@ return [
             'search_path' => 'public',
             'timezone' => env('APP_TIMEZONE', 'America/Costa_Rica'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => [PDO::ATTR_TIMEOUT => 2],
         ],
         'pgsql_admin' => [
             'driver' => 'pgsql',
