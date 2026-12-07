@@ -20,9 +20,13 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 use Src\Recommendations\Recommender\Domain\ValueObjects\RecommendationOrigin;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Recommendations\Recommender\Infrastructure\Http\Requests\StoreRecommendation;
+use Src\Scheduling\Appointments\Infrastructure\Persistence\Queries\PostgresTestablePerfumes;
+use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\TwoBusinesses;
+use Tests\Support\Catalog\FixedBusinessContext;
 use Tests\Support\Catalog\StoredPerfumes;
+use Tests\Support\Decants\OpenBottle;
 use Tests\Support\Recommendations\FakeAiRecommender;
 use Tests\Support\RefreshDatabaseAsOwner;
 
@@ -183,6 +187,20 @@ it('R48: never recommends a perfume of another store or one that the showcase hi
     expect(array_column($first->json('data.perfumes'), 'nombre'))->toBe(['Oud Wood'])
         ->and(array_column($second->json('data.perfumes'), 'nombre'))->toBe(['Gypsy Water'])
         ->and(namesSentToAi($ai))->toBe([['Alba de Azahar', 'Oud Wood'], ['Gypsy Water']]);
+});
+
+it('says which perfumes have an open bottle to try', function () {
+    $scenario = recommenderScenario();
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    OpenBottle::of($first, $scenario['azahar']->id->value);
+    answerRecommendationsWith(FakeAiRecommender::failing());
+
+    askRecommender('Busco algo con azahar.')->assertOk()->assertJsonPath('data.perfumes.0.disponible_para_prueba', true);
+
+    // The route of the recommender leaves the query without the store of a transaction, so it sets its own.
+    app(BusinessTransaction::class)->scope(null);
+    $query = app()->makeWith(PostgresTestablePerfumes::class, ['business' => new FixedBusinessContext(new BusinessId($first))]);
+    expect($query->among([$scenario['azahar']->id->value, $scenario['oud']->id->value]))->toBe([$scenario['azahar']->id->value]);
 });
 
 it('R50: answers 200 with the rules, never 500, when the AI fails, runs out of time or suggests nothing valid', function (FakeAiRecommender $ai) {

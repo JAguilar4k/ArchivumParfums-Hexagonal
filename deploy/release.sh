@@ -20,7 +20,7 @@ main() {
     local root=/srv/archivum mode="${1:-}" requested=
     local repo="$root/ArchivumParfums-Hexagonal" web="$root/ArchivumParfums-Web" releases="$root/last-release"
     local api="$repo/archivum-api-hexagonal" branch backend_start backend_target web_start web_target
-    local app_url current previous temporary
+    local app_url current previous temporary published=
     [[ "$(id -un)" == archivum ]] || { echo "Ejecutar como archivum." >&2; return 1; }
     exec 9>"$root/.deploy.lock"
     flock -w 600 9 || { echo "No se obtuvo el candado de despliegue." >&2; return 1; }
@@ -49,10 +49,16 @@ main() {
             return 1
         fi
         if git -C "$repo" merge-base --is-ancestor "$requested" "$backend_start"; then
-            echo "Backend ya está en el SHA aprobado o en uno posterior."
-            return 0
+            # El clon puede estar en ese SHA porque una publicación falló a medias: solo cuenta la que respondió en /up.
+            [[ ! -f "$releases" ]] || published="$(head -n 1 "$releases" | cut -d' ' -f1)"
+            if [[ -n "$published" ]] && git -C "$repo" merge-base --is-ancestor "$requested" "$published"; then
+                echo "Ya se publicó el SHA aprobado o uno posterior."
+                return 0
+            fi
+            backend_target="$backend_start"
+        else
+            backend_target="$requested"
         fi
-        backend_target="$requested"
     fi
     git -C "$web" fetch origin main
     web_start="$(git -C "$web" rev-parse HEAD)"
