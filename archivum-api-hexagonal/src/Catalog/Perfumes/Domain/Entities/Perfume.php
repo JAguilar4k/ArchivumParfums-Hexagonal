@@ -203,6 +203,17 @@ final class Perfume
         throw PerfumeVariantNotFoundException::create();
     }
 
+    public function variantOfSize(SizeMl $size): ?PerfumeVariant
+    {
+        foreach ($this->variants as $variant) {
+            if ($variant->size->equals($size)) {
+                return $variant;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * @param  list<PerfumeNote>  $notes
      * @param  list<PerfumeTag>  $tags

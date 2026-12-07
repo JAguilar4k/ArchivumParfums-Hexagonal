@@ -230,6 +230,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Catálogo del proveedor (#173–#175) | Codex y Claude Code | La vista previa y la confirmación de la importación, el costo más barato en el panel y sus pruebas | Pest, Pint y Larastan. Falta la revisión del equipo |
 | Mis avisos en la app (#164) | Codex | La lista de avisos, marcarlos como leídos y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |
 | Avisos de la lista de espera, pedidos y pagos (#155, #163) | Codex | Los tres avisos nuevos, sus textos y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |
 | Proveedores (#170, #172) | Codex | El dominio de proveedores y órdenes de compra, el esquema, el CRUD de proveedores y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |

@@ -7,7 +7,9 @@ namespace Src\Catalog\Perfumes\Domain\Contracts;
 use Src\Catalog\Perfumes\Domain\Entities\Perfume;
 use Src\Catalog\Perfumes\Domain\Exceptions\DuplicateVariantSizeException;
 use Src\Catalog\Perfumes\Domain\Exceptions\PerfumeNotFoundException;
+use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeName;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
 
 interface PerfumeRepository
@@ -32,4 +34,7 @@ interface PerfumeRepository
 
     /** Find a perfume of the current business and lock its stored state until the transaction ends. */
     public function findForUpdate(PerfumeId $id): ?Perfume;
+
+    /** Find the oldest exact brand and name match in the current business. */
+    public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume;
 }

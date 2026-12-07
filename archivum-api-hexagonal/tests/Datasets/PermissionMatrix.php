@@ -108,6 +108,10 @@ function permissionMatrixRows(): array
             'registrar un proveedor' => ['POST', 'api/v1/panel/proveedores', ['nombre' => 'Proveedor de la matriz'], ownerOnly(201)],
             'ver un proveedor' => ['GET', 'api/v1/panel/proveedores/{proveedor}', [], ownerOnly(200)],
             'editar un proveedor' => ['PATCH', 'api/v1/panel/proveedores/{proveedor}', ['activo' => false], ownerOnly(200)],
+            'listar importaciones' => ['GET', 'api/v1/panel/importaciones', [], ownerOnly(200)],
+            'importar un catálogo' => ['POST', 'api/v1/panel/importaciones', [], ownerOnly(422)],
+            'ver una importación' => ['GET', 'api/v1/panel/importaciones/{importacion}', [], ownerOnly(200)],
+            'confirmar una importación' => ['POST', 'api/v1/panel/importaciones/{importacion}/confirmacion', [], ownerOnly(200)],
         ],
         'ver citas' => [
             'listar mis citas' => ['GET', 'api/v1/cuenta/citas', [], customerOnly(200)],

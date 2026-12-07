@@ -92,6 +92,10 @@ final class ProblemResponses implements DocumentTransformer
             }
         }
 
+        if (str_ends_with($path, '/importaciones/{importacion}/confirmacion')) {
+            $types[] = ProblemType::Conflict;
+        }
+
         if ($this->isOrderOrPaymentRoute($path)) {
             $types[] = ProblemType::Forbidden;
             $types[] = ProblemType::Conflict;

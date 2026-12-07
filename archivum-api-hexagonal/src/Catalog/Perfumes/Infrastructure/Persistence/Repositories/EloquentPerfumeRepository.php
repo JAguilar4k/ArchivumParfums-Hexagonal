@@ -103,6 +103,20 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
         return $model === null ? null : $this->toDomain($model);
     }
 
+    public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume
+    {
+        $query = $this->ofCurrentBusiness()
+            ->where('brand', $brand->value)
+            ->where('name', $name->value)
+            ->orderBy('id');
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $model = $query->first();
+
+        return $model === null ? null : $this->toDomain($model);
+    }
+
     /** Look for the text in the brand and the name, order by brand and name and page the result, all in PostgreSQL. */
     public function search(?string $text, int $page, int $perPage): PerfumePage
     {

@@ -11,6 +11,7 @@ use Src\Catalog\Perfumes\Application\Contracts\BottleMargin;
 use Src\Catalog\Perfumes\Application\Contracts\PerfumePhotos;
 use Src\Catalog\Perfumes\Application\Contracts\PerfumeSearch;
 use Src\Catalog\Perfumes\Application\Contracts\PerfumeVariantPrices;
+use Src\Catalog\Perfumes\Application\Contracts\SupplierCosts;
 use Src\Catalog\Perfumes\Domain\Contracts\PerfumeRepository;
 use Src\Catalog\Perfumes\Domain\Contracts\VariantCost;
 use Src\Catalog\Perfumes\Infrastructure\Listeners\RecalculateSalePricesOnMarginChange;
@@ -18,7 +19,7 @@ use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfume
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeRepository;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeVariantPrices;
 use Src\Catalog\Perfumes\Infrastructure\Pricing\BusinessSettingsBottleMargin;
-use Src\Catalog\Perfumes\Infrastructure\Pricing\NoSupplierCost;
+use Src\Catalog\Perfumes\Infrastructure\Pricing\PostgresSupplierCosts;
 use Src\Shared\Domain\Contracts\FileStorage;
 use Src\Shared\Infrastructure\Storage\LaravelFileStorage;
 
@@ -33,7 +34,8 @@ final class PerfumesServiceProvider extends ServiceProvider
         PerfumeRepository::class => EloquentPerfumeRepository::class,
         PerfumeSearch::class => EloquentPerfumeRepository::class,
         PerfumeVariantPrices::class => EloquentPerfumeVariantPrices::class,
-        VariantCost::class => NoSupplierCost::class,
+        VariantCost::class => PostgresSupplierCosts::class,
+        SupplierCosts::class => PostgresSupplierCosts::class,
         BottleMargin::class => BusinessSettingsBottleMargin::class,
         PerfumePhotos::class => EloquentPerfumePhotos::class,
         FileStorage::class => LaravelFileStorage::class,
