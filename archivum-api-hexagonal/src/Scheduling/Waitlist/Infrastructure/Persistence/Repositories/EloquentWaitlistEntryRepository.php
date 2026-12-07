@@ -40,6 +40,13 @@ final readonly class EloquentWaitlistEntryRepository implements WaitlistEntryRep
         return $row === null ? null : $this->toDomain($row);
     }
 
+    public function findForUpdate(WaitlistEntryId $id): ?WaitlistEntry
+    {
+        $row = $this->query()->lockForUpdate()->find($id->value);
+
+        return $row === null ? null : $this->toDomain($row);
+    }
+
     public function findForCustomerForUpdate(WaitlistEntryId $id, string $userId): ?WaitlistEntry
     {
         $customer = CustomerModel::query()->select('id')

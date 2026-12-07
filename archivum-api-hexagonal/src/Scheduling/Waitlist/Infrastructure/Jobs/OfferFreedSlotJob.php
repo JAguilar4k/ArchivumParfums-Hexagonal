@@ -29,6 +29,7 @@ final class OfferFreedSlotJob extends IdempotentJob
 
     public function handle(OfferFreedSlot $offer): void
     {
-        $offer->execute(new AppointmentId($this->appointmentId), now()->toDateTimeImmutable());
+        // PostgreSQL keeps the deadline of the offer in whole seconds, like the queue that checks it.
+        $offer->execute(new AppointmentId($this->appointmentId), now()->startOfSecond()->toDateTimeImmutable());
     }
 }

@@ -105,9 +105,13 @@ final readonly class WaitlistStore
             'status' => 'held', 'hold_expires_at' => $deadline,
         ]);
 
-        return $this->entry($customerId, [
+        $entry = $this->entry($customerId, [
             'status' => 'offered', 'offered_appointment_id' => $held->id, 'offer_expires_at' => $deadline,
         ]);
+
+        app(BusinessTransaction::class)->run($this->business->id, fn (): bool => $held->update(['waitlist_entry_id' => $entry]));
+
+        return $entry;
     }
 
     /** @param array<string, mixed> $overrides */
