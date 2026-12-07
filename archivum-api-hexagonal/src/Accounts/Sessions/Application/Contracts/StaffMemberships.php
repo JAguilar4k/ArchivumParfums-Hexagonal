@@ -11,4 +11,7 @@ interface StaffMemberships
 {
     /** Find the role and the business of an account on a staff; null means the account is a customer. */
     public function of(UserId $userId): ?StaffMembership;
+
+    /** Identify the person of the staff of a business behind an account. */
+    public function memberId(UserId $userId, string $businessId): ?string;
 }

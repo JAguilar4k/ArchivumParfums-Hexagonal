@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 return [
-    'default' => env('BROADCAST_CONNECTION', 'null'),
+    // Without the credentials of Reverb, the agenda does not update live but the appointments still work.
+    'default' => filled(env('REVERB_APP_KEY')) ? env('BROADCAST_CONNECTION', 'null') : 'null',
 
     'connections' => [
         'reverb' => [

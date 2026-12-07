@@ -61,6 +61,7 @@ it('answers 201 with the location of /cuenta and the public data of a new custom
         'correo' => 'mariana@clientes.test',
         'rol' => 'cliente',
         'tienda' => null,
+        'persona_id' => null,
     ])->and(Hash::check('clave-de-prueba', $user->password))->toBeTrue();
 });
 
@@ -80,7 +81,7 @@ it('lets the new customer sign in afterwards and is seen as a customer by GET /c
 it('does not sign in and never exposes the password, its hash or a token', function () {
     $response = postJson('/api/v1/cuentas', signUp())->assertCreated();
 
-    expect(array_keys($response->json('data')))->toBe(['id', 'nombre', 'correo', 'rol', 'tienda'])
+    expect(array_keys($response->json('data')))->toBe(['id', 'nombre', 'correo', 'rol', 'tienda', 'persona_id'])
         ->and($response->getContent())->not->toContain('clave-de-prueba')
         ->and($response->getContent())->not->toContain((string) UserModel::query()->sole()->password)
         ->and($response->getContent())->not->toContain('token');

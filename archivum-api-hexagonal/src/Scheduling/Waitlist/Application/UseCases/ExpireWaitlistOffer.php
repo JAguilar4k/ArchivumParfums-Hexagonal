@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Src\Scheduling\Waitlist\Application\UseCases;
 
 use DateTimeImmutable;
+use Src\Scheduling\Appointments\Application\Contracts\AppointmentEvents;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Scheduling\Waitlist\Domain\Contracts\WaitlistEntryRepository;
 use Src\Scheduling\Waitlist\Domain\ValueObjects\WaitlistEntryId;
@@ -19,18 +22,20 @@ final readonly class ExpireWaitlistOffer
         private WaitlistEntryRepository $entries,
         private OfferFreedSlot $offerFreedSlot,
         private TransactionRunner $transaction,
+        private AppointmentEvents $events,
     ) {}
 
     /** Expire an offer nobody accepted and offer its slot to the next customer. Running it again changes nothing. */
     public function execute(AppointmentId $heldAppointmentId, DateTimeImmutable $now): void
     {
         $this->transaction->run(function () use ($heldAppointmentId, $now): void {
-            $entryId = $this->appointments->find($heldAppointmentId)?->waitlistEntryId;
+            $held = $this->appointments->find($heldAppointmentId);
+            $entryId = $held?->waitlistEntryId;
 
             // The lock makes an acceptance (#153) of the same entry wait for this transaction, or this one wait for it.
             $entry = $entryId === null ? null : $this->entries->findForUpdate(new WaitlistEntryId($entryId));
 
-            if ($entry === null || $entry->status() !== WaitlistEntryStatus::Offered || $now < $entry->offerExpiresAt()) {
+            if ($held === null || $entry === null || $entry->status() !== WaitlistEntryStatus::Offered || $now < $entry->offerExpiresAt()) {
                 return;
             }
 
@@ -40,6 +45,7 @@ final readonly class ExpireWaitlistOffer
 
             $entry->expire($now);
             $this->entries->save($entry);
+            $this->events->publish(new AppointmentChanged($held->id->value, $held->businessId->value, AppointmentChange::Expired));
 
             $this->offerFreedSlot->execute($heldAppointmentId, $now);
         });

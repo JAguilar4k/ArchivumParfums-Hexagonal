@@ -8,10 +8,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Src\Businesses\Members\Domain\Contracts\MemberRepository;
 use Src\Businesses\Profile\Domain\Contracts\BusinessRepository;
+use Src\Scheduling\Appointments\Application\Contracts\AppointmentEvents;
 use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentStatus;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
@@ -41,6 +44,7 @@ final readonly class OfferFreedSlot
         private ServiceRepository $services,
         private BookingCatalog $catalog,
         private CustomerNotifier $notifier,
+        private AppointmentEvents $events,
     ) {}
 
     /** Offer the exact range of a cancelled appointment or an expired hold in the current business. */
@@ -89,6 +93,7 @@ final readonly class OfferFreedSlot
                     }
 
                     $this->deadlines->checkAt($held->id, $held->businessId, $deadline);
+                    $this->events->publish(new AppointmentChanged($held->id->value, $held->businessId->value, AppointmentChange::Offered));
                     $this->notifier->schedule(CustomerNotice::WaitlistOffer, $held->businessId->value, $entry->customerId->value, $entry->id->value, [
                         'service' => $this->services->findById(new CatalogServiceId($held->serviceId->value))->name ?? '',
                         'starts_at' => $localStart->format('d/m/Y H:i'),

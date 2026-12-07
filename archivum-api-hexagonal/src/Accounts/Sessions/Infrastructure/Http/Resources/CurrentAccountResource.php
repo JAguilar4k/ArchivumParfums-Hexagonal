@@ -44,6 +44,8 @@ final class CurrentAccountResource extends JsonResource
                 'nombre' => $membership->businessName,
                 'slug' => $membership->businessSlug,
             ],
+            // The channel of the live agenda of this person carries it in its name (#167).
+            'persona_id' => $this->account->memberId,
         ];
     }
 }

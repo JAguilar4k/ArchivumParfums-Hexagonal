@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\AgendaChannelController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\CustomerAppointmentController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\PanelAppointmentController;
 
@@ -23,6 +24,12 @@ Route::prefix('cuenta/citas')->middleware(['auth:sanctum', 'abilities:customer:o
         Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->middleware('business:account')->name('reschedule');
         Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware('business:account')->name('cancel');
     });
+
+// Echo asks here for the private channels of the live agenda (R47): an owner reads every appointment of the store and a
+// collaborator their own, and each class of routes/channels.php says which channel belongs to whom.
+Route::post('panel/canales/autorizacion', [AgendaChannelController::class, 'authorize'])
+    ->middleware(['auth:sanctum', 'ability:appointments:view-all,appointments:view-own', 'business:staff'])
+    ->name('scheduling.business.agenda-channels.authorize');
 
 // The panel books for a customer of its own store: the ability of the owner of the matrix of #102 keeps a collaborator
 // and a customer out, and business:staff pins the transaction to the store of the session.

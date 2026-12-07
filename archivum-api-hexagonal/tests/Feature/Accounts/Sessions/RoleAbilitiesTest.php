@@ -70,7 +70,7 @@ function abilitiesOfRoute(RouteDefinition $route): array
     $abilities = [];
 
     foreach ($route->gatherMiddleware() as $middleware) {
-        if (is_string($middleware) && preg_match('/^abilities?:(.+)$/', $middleware, $matches) === 1) {
+        if (is_string($middleware) && preg_match('/^(?:abilities|ability):(.+)$/', $middleware, $matches) === 1) {
             $abilities = [...$abilities, ...explode(',', $matches[1])];
         }
     }

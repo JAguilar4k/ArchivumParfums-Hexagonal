@@ -123,6 +123,7 @@ function permissionMatrixRows(): array
         ],
         'ver citas' => [
             'listar mis citas' => ['GET', 'api/v1/cuenta/citas', [], customerOnly(200)],
+            'autorizar un canal de la agenda' => ['POST', 'api/v1/panel/canales/autorizacion', [], ['dueno' => 422, 'colaborador' => 422, 'cliente' => 403, 'administrador' => 403, 'visitante' => 401]],
             'ver mi cita' => ['GET', 'api/v1/cuenta/citas/{cita}', [], customerOnly(200)],
         ],
         'reservar, reprogramar o cancelar citas' => [

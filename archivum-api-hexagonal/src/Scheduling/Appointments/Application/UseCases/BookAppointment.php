@@ -7,6 +7,7 @@ namespace Src\Scheduling\Appointments\Application\UseCases;
 use DateTimeImmutable;
 use DateTimeZone;
 use Src\Scheduling\Appointments\Application\Contracts\AppointmentCustomers;
+use Src\Scheduling\Appointments\Application\Contracts\AppointmentEvents;
 use Src\Scheduling\Appointments\Application\Contracts\BookingAgenda;
 use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Application\DTOs\BookAppointmentCommand;
@@ -15,8 +16,10 @@ use Src\Scheduling\Appointments\Application\DTOs\PersonOption;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
 use Src\Scheduling\Appointments\Domain\Exceptions\PerfumesNotTestableException;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\BookingWindow;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\PerfumeId;
@@ -50,6 +53,7 @@ final readonly class BookAppointment
         private TransactionRunner $transaction,
         private CustomerNotifier $notifier,
         private ScheduleAppointmentReminders $reminders,
+        private AppointmentEvents $events,
     ) {}
 
     /**
@@ -106,6 +110,7 @@ final readonly class BookAppointment
 
             $this->appointments->save($appointment);
             $this->reminders->execute($appointment, $now);
+            $this->events->publish(new AppointmentChanged($appointment->id->value, $appointment->businessId->value, AppointmentChange::Booked));
 
             $this->notifier->schedule(
                 CustomerNotice::AppointmentBooked,

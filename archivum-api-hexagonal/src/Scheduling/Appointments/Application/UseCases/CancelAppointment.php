@@ -14,9 +14,11 @@ use Src\Scheduling\Appointments\Application\DTOs\CancelAppointmentCommand;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
 use Src\Scheduling\Appointments\Domain\Events\AppointmentCancelled;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentChangeNotAllowedException;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentNotFoundException;
 use Src\Scheduling\Appointments\Domain\Exceptions\InvalidAppointmentTransitionException;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 
@@ -56,6 +58,7 @@ final readonly class CancelAppointment
         $this->appointments->save($appointment);
 
         $this->events->publish(new AppointmentCancelled($appointment->id->value, $appointment->businessId->value));
+        $this->events->publish(new AppointmentChanged($appointment->id->value, $appointment->businessId->value, AppointmentChange::Cancelled));
 
         return $this->views->viewOf($appointment->id->value) ?? throw AppointmentNotFoundException::create();
     }

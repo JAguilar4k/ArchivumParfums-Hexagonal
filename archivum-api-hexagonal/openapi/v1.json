@@ -539,6 +539,90 @@
                 ]
             }
         },
+        "/panel/canales/autorizacion": {
+            "post": {
+                "operationId": "scheduling.business.agenda-channels.authorize",
+                "summary": "Authorize one private channel of the agenda with the classes of routes/channels.php",
+                "tags": [
+                    "AgendaChannel"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizeAgendaChannel"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "auth": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "auth"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/": {
             "get": {
                 "operationId": "index",
@@ -11743,6 +11827,25 @@
                 ],
                 "title": "AdjustBottle"
             },
+            "AuthorizeAgendaChannel": {
+                "type": "object",
+                "description": "What Echo sends to ask for a private channel; Pusher fixes the names of the fields.",
+                "properties": {
+                    "socket_id": {
+                        "type": "string",
+                        "pattern": "^\\d+\\.\\d+$"
+                    },
+                    "channel_name": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "socket_id",
+                    "channel_name"
+                ],
+                "title": "AuthorizeAgendaChannel"
+            },
             "AvailableSlotResource": {
                 "type": "object",
                 "properties": {
@@ -12248,6 +12351,13 @@
                             "nombre",
                             "slug"
                         ]
+                    },
+                    "persona_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The channel of the live agenda of this person carries it in its name (#167)."
                     }
                 },
                 "required": [
@@ -12255,7 +12365,8 @@
                     "nombre",
                     "correo",
                     "rol",
-                    "tienda"
+                    "tienda",
+                    "persona_id"
                 ],
                 "title": "CurrentAccountResource"
             },
@@ -16237,6 +16348,25 @@
             },
             "AuthenticationException": {
                 "description": "Unauthenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Error overview."
+                                }
+                            },
+                            "required": [
+                                "message"
+                            ]
+                        }
+                    }
+                }
+            },
+            "NotFoundHttpException": {
+                "description": "Not found",
                 "content": {
                     "application/json": {
                         "schema": {
