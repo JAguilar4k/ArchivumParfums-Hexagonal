@@ -18,6 +18,7 @@ use Src\Decants\Packs\Infrastructure\PacksServiceProvider;
 use Src\Notifications\CustomerNotices\Infrastructure\CustomerNoticesServiceProvider;
 use Src\Payments\Payments\Infrastructure\PaymentsServiceProvider;
 use Src\Recommendations\Recommender\Infrastructure\RecommenderServiceProvider;
+use Src\Reporting\Revenue\Infrastructure\RevenueServiceProvider;
 use Src\Sales\Orders\Infrastructure\OrdersServiceProvider;
 use Src\Scheduling\Appointments\Infrastructure\AppointmentsServiceProvider;
 use Src\Scheduling\Availability\Infrastructure\AvailabilityServiceProvider;
@@ -48,6 +49,7 @@ return [
     PaymentsServiceProvider::class,
     CustomerNoticesServiceProvider::class,
     RecommenderServiceProvider::class,
+    RevenueServiceProvider::class,
     ServicesServiceProvider::class,
     BusinessHoursServiceProvider::class,
     StaffSchedulesServiceProvider::class,

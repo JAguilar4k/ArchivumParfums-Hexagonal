@@ -88,8 +88,8 @@ it('runs these tests with the application role, the one of every request', funct
 
 it('R55: forces row-level security with its isolation policy on every table with business_id', function () {
     $tables = array_column(DB::select(
-        "select table_name from information_schema.columns
-          where table_schema = 'public' and column_name = 'business_id'
+        "select table_name from information_schema.columns join information_schema.tables using (table_schema, table_name)
+          where table_schema = 'public' and column_name = 'business_id' and table_type = 'BASE TABLE'
           order by table_name",
     ), 'table_name');
     $protected = array_keys(protectedTables());
@@ -129,6 +129,13 @@ it('R55: forces row-level security with its isolation policy on every table with
             'with_check' => POLICY_EXPRESSION,
         ], "The isolation policy of {$table} is missing or different.");
     }
+});
+
+it('R55: runs every view with the policies of who asks and not with the ones of its owner', function () {
+    $views = array_column(DB::select("select relname, reloptions::text as options from pg_class
+          where relkind in ('v', 'm') and relnamespace = 'public'::regnamespace order by relname"), 'options', 'relname');
+
+    expect($views)->toBe(['v_daily_revenue' => '{security_invoker=true}', 'v_perfume_sales' => '{security_invoker=true}']);
 });
 
 it('adds no policy but the isolation one and the read of the definer functions', function () {
