@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Log\Logger as Channel;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Laravel\Pulse\Facades\Pulse;
+use Laravel\Pulse\Recorders\Exceptions;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Shared\Infrastructure\Logging\RedactSensitiveData;
@@ -263,5 +271,60 @@ it('stores the phones of the seeders encrypted', function () {
     }
 });
 
-// Pulse is not installed yet: the issue that installs it adds this proof.
-it('keeps these data out of Pulse')->todo('#180');
+it('reports a customer duplicate email without persisting query values in the log or Pulse', function () {
+    $business = actingAsCustomer();
+    $email = $business->customer->email;
+    $phone = '+50688880099';
+    $name = 'Fictitious binding value';
+
+    config([
+        'logging.default' => 'operations-test',
+        'logging.channels.operations-test' => [
+            'driver' => 'monolog',
+            'handler' => TestHandler::class,
+            'tap' => [RedactSensitiveData::class],
+        ],
+        'pulse.ingest.driver' => 'storage',
+    ]);
+    Pulse::startRecording();
+    Pulse::register([Exceptions::class => config('pulse.recorders.'.Exceptions::class)]);
+
+    Route::post('/api/v1/prueba/conflicto-usuario', function (Request $request) use ($phone, $name): void {
+        $user = $request->user();
+        assert($user instanceof UserModel);
+
+        try {
+            DB::transaction(fn () => DB::table('users')->insert([
+                'email' => $user->email,
+                'name' => "{$name} {$phone}",
+                'password' => 'unused-test-value',
+            ]));
+        } catch (UniqueConstraintViolationException $exception) {
+            expect($exception->getMessage())->toContain($user->email, $phone, $name)
+                ->and($exception->getPrevious()?->getMessage())->toContain($user->email);
+
+            throw $exception;
+        }
+    })->middleware('auth:sanctum');
+
+    postJson('/api/v1/prueba/conflicto-usuario')->assertInternalServerError();
+
+    $channel = Log::channel('operations-test');
+    assert($channel instanceof Channel);
+    $logger = $channel->getLogger();
+    assert($logger instanceof Logger);
+    $handler = $logger->getHandlers()[0];
+    assert($handler instanceof TestHandler);
+    $log = json_encode($handler->getRecords(), JSON_THROW_ON_ERROR);
+
+    expect($log)->toContain('SQLSTATE[23505]')
+        ->and($log)->not->toContain($email, $phone, $name, 'unused-test-value', 'users_email_unique');
+
+    expect(Pulse::ingest())->toBeGreaterThan(0);
+    $entries = DB::table('pulse_entries')->where('type', 'exception')->pluck('key')->all();
+    expect($entries)->toBe([json_encode([UniqueConstraintViolationException::class, null], JSON_THROW_ON_ERROR)]);
+    foreach (['pulse_entries', 'pulse_aggregates', 'pulse_values'] as $table) {
+        $stored = json_encode(DB::table($table)->get(), JSON_THROW_ON_ERROR);
+        expect($stored)->not->toContain($email, $phone, $name, 'unused-test-value');
+    }
+});

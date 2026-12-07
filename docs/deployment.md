@@ -7,6 +7,8 @@ ArchivumParfums corre en un VPS de OVHcloud con Ubuntu 24.04, Caddy, PHP 8.4, Po
 | `https://<dominio>/` | La tienda, compilada desde Web |
 | `https://<dominio>/api/v1` | La API |
 | `https://<dominio>/up` | El chequeo de salud |
+| `https://<dominio>/pulse` | El panel de monitoreo protegido |
+| `https://<dominio>/docs/api` | La documentación de la API protegida |
 | `https://<dominio>/api/v1/webhooks/onvo` | Los avisos de ONVO |
 | `https://<dominio>/api/v1/webhooks/paypal` | Los avisos de PayPal |
 
@@ -76,6 +78,14 @@ sudo systemctl status archivum-worker      # active (running)
 ```
 
 Un pago de prueba desde la tienda debe terminar confirmado por el aviso de la pasarela: `webhook_events` guarda el aviso como `processed`.
+
+## Panel de monitoreo
+
+Después de publicar la versión que incluye [#180](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/180), ejecute `deploy/secrets.sh` como `archivum` y defina el usuario y la contraseña de operación. El script guarda `OPS_USER` y `OPS_PASSWORD` en el `.env` de la API, actualiza la configuración en caché y recarga los servicios. Si falta cualquiera de las dos variables, Laravel responde 401 por HTTPS.
+
+Si el servidor ya estaba aprovisionado, instale el `deploy/Caddyfile` actualizado en `/etc/caddy/Caddyfile` y recargue Caddy con `sudo systemctl reload caddy`. El archivo dirige `/pulse` y las actualizaciones de Livewire a Laravel.
+
+Abra `https://<dominio>/pulse` o `https://<dominio>/docs/api` e ingrese las credenciales de operación en el diálogo HTTP Basic del navegador. `/docs/api.json` usa las mismas credenciales. Pulse muestra solicitudes y consultas lentas, excepciones por clase, actividad de colas y uso por cuenta. La tarjeta de uso muestra el identificador y el rol. Livewire usa sesiones en archivos por defecto para proteger las actualizaciones del panel.
 
 ## Publicar una versión nueva
 

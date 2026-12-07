@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\OpenApiVersion;
+use Src\Shared\Infrastructure\Http\Middleware\RequireOperationsCredentials;
 
 return [
 
@@ -52,9 +53,10 @@ return [
 
     /*
      * The API has no browser sessions. Keep the documentation stateless and
-     * gated by `viewApiDocs`, defined in Src\Shared\Infrastructure\OpenApi\ApiContract.
+     * gated by `viewApiDocs`, defined in MonitoringServiceProvider.
      */
     'middleware' => [
+        RequireOperationsCredentials::class,
         RestrictedDocsAccess::class,
     ],
 

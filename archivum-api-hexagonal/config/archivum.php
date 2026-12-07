@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 return [
 
+    'operations' => [
+        'user' => env('OPS_USER'),
+        'password' => env('OPS_PASSWORD'),
+    ],
+
     'whatsapp' => [
         'sid' => env('TWILIO_SID'),
         'token' => env('TWILIO_TOKEN'),
