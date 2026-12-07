@@ -106,7 +106,7 @@ Cuando dos contextos necesitan colaborar lo hacen por un puerto o por un evento 
 - `Decants/Packs` cierra el pago pendiente de un paquete que vence sin pago por `PackPayments::expirePending` (#159). `PaymentPackPayments` pasa a `expired`, con el agregado `Payment` y el `UPDATE` condicionado a `status = 'pending'` de `saveIfPending`, el pago que todavía espera a la pasarela, en la misma transacción del vencimiento.
 - `Sales/Orders` solicita devoluciones por `RefundRequests`. `PaymentRefundRequests` reparte el monto entre los pagos confirmados del pedido, del más antiguo al más reciente, y registra cada parte con el caso de uso `RefundPayment` de `Payments/Payments` en la transacción del cambio del pedido; pedir la devolución a la pasarela es otra operación, en la cola (#97). Cancelar o marcar una línea como no disponible no declara que el dinero ya se devolvió.
 - `Sales/Orders` cierra el pago pendiente de un pedido que vence por `OrderPayments` (#158). `PaymentOrderPayments` pasa a `expired`, con el agregado `Payment` y el `UPDATE` condicionado a `status = 'pending'` de `saveIfPending`, el pago que todavía espera a la pasarela, en la misma transacción del vencimiento.
-- `Notifications/CustomerNotices` obtiene el teléfono del cliente de la tienda mediante `NoticeRecipients`, declarado en su `Application/Contracts`. El adaptador consulta a `Accounts` durante la ejecución del aviso en cola (#166).
+- `Notifications/CustomerNotices` obtiene el teléfono y el correo del cliente de la tienda mediante `NoticeRecipients`, declarado en su `Application/Contracts`. El adaptador consulta a `Accounts` durante la ejecución del aviso en cola (#166).
 
 Si mañana uno de los dos contextos cambiara, solo cambiaría el adaptador.
 
@@ -250,13 +250,25 @@ Un trabajo de una tienda lleva el id de su tienda, y su middleware `ScopeJobToBu
 
 En desarrollo, el worker corre con `php artisan queue:work` en otra terminal, como explica el [README de la API](../archivum-api-hexagonal/README.md).
 
+#### Avisos al cliente y sus canales
+
+Un caso de uso avisa con el puerto compartido `CustomerNotifier` y no conoce los canales (#161). `QueuedCustomerNotifier` encola, después de confirmar la operación, un trabajo por canal activo: así el fallo de uno no detiene a los demás. `ARCHIVUM_NOTIFICATION_CHANNELS` elige los canales (`mail` y `app`); WhatsApp se suma cuando Twilio está configurado. Sin ningún canal, `NullCustomerNotifier` solo registra la omisión.
+
+| Canal | Trabajo | Qué impide el aviso repetido (R46) |
+|---|---|---|
+| Correo (`mail`) | `SendMailNoticeJob`, al correo de la cuenta | Una fila de `customer_notice_attempts`, en la misma transacción del envío: si el correo falla, la fila se deshace y la cola reintenta |
+| App (`app`) | `StoreAppNoticeJob`, en `customer_notifications` | La llave única de la tabla |
+| WhatsApp (`whatsapp`) | `SendCustomerNoticeJob` | Una fila de `customer_notice_attempts`, confirmada antes de llamar a Twilio |
+
+El título y el texto salen de `lang/es/notices.php`.
+
 #### Confirmaciones por WhatsApp
 
-`PlaceOrder` y `BookAppointment` solicitan su aviso mediante el puerto compartido `CustomerNotifier` (#166). `QueuedCustomerNotifier` despacha `SendCustomerNoticeJob` con `afterCommit()`, una vez confirmada la operación. El trabajo lleva el tipo de aviso, los identificadores de la tienda, el cliente y el recurso, y los datos para el mensaje.
+`PlaceOrder` y `BookAppointment` solicitan su aviso mediante el puerto compartido `CustomerNotifier` (#166). Para WhatsApp, `QueuedCustomerNotifier` despacha `SendCustomerNoticeJob` con `afterCommit()`, una vez confirmada la operación. El trabajo lleva el tipo de aviso, los identificadores de la tienda, el cliente y el recurso, y los datos para el mensaje.
 
-El trabajo consulta si el puerto `WhatsAppSender` admite el tipo de aviso. Si el tipo está habilitado, usa `ScopeJobToBusiness::CONTEXT` y abre una transacción con `BusinessTransaction` para leer el teléfono del cliente en esa tienda mediante `NoticeRecipients` y reclamar el intento. La llave única de `customer_notice_attempts` por tienda, tipo de aviso y recurso permite que solo una ejecución continúe al adaptador de envío (R46). Una vez confirmado el intento, el trabajo llama al puerto `WhatsAppSender` fuera de la transacción, con el texto de `lang/es/notices.php`. El intento se conserva si la conexión con Twilio agota el tiempo de espera, porque el proveedor puede haber recibido la solicitud. Tampoco se reintenta cuando Twilio rechaza el aviso o el número no está en la lista de prueba: el registro anota la omisión y el aviso no vuelve a salir. Entre perder una confirmación y enviarla dos veces, el diseño elige perderla, como pide R46.
+El trabajo consulta si el puerto `WhatsAppSender` admite el tipo de aviso. Si el tipo está habilitado, usa `ScopeJobToBusiness::CONTEXT` y abre una transacción con `BusinessTransaction` para leer el teléfono del cliente en esa tienda mediante `NoticeRecipients` y reclamar el intento. La llave única de `customer_notice_attempts` por tienda, tipo de aviso, recurso y canal permite que solo una ejecución continúe al adaptador de envío (R46). Una vez confirmado el intento, el trabajo llama al puerto `WhatsAppSender` fuera de la transacción, con el texto de `lang/es/notices.php`. El intento se conserva si la conexión con Twilio agota el tiempo de espera, porque el proveedor puede haber recibido la solicitud. Tampoco se reintenta cuando Twilio rechaza el aviso o el número no está en la lista de prueba: el registro anota la omisión y el aviso no vuelve a salir. Entre perder una confirmación y enviarla dos veces, el diseño elige perderla, como pide R46.
 
-`CustomerNoticesServiceProvider` elige cada adaptador por separado con la configuración de Twilio. Con los parámetros válidos, `QueuedCustomerNotifier` encola la confirmación y `TwilioWhatsAppSender` la envía. Si la configuración está incompleta o es inválida, `NullCustomerNotifier` registra la omisión después de confirmar la operación y evita encolar. El trabajo registra la omisión si falta la plantilla aprobada de ese tipo o si `NullWhatsAppSender` indica que la configuración dejó de ser válida. En el Sandbox, el adaptador envía el texto del aviso solo a los números de prueba. Con el remitente propio de la cuenta de pago (`business`), envía el `ContentSid` aprobado del tipo y sus `ContentVariables` a cualquier cliente con teléfono en E.164, porque la confirmación abre la conversación. Los registros indican el motivo de la omisión o el fallo y, cuando corresponde, el código de estado de Twilio.
+`CustomerNoticesServiceProvider` elige cada adaptador por separado con la configuración de Twilio. Con los parámetros válidos, `QueuedCustomerNotifier` encola la confirmación y `TwilioWhatsAppSender` la envía. Si la configuración está incompleta o es inválida, el aviso sale solo por los demás canales. El trabajo registra la omisión si falta la plantilla aprobada de ese tipo o si `NullWhatsAppSender` indica que la configuración dejó de ser válida. En el Sandbox, el adaptador envía el texto del aviso solo a los números de prueba. Con el remitente propio de la cuenta de pago (`business`), envía el `ContentSid` aprobado del tipo y sus `ContentVariables` a cualquier cliente con teléfono en E.164, porque la confirmación abre la conversación. Los registros indican el motivo de la omisión o el fallo y, cuando corresponde, el código de estado de Twilio.
 
 ## Aislamiento entre tiendas
 

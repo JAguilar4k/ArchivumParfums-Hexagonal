@@ -35,6 +35,8 @@ pest()->use(RefreshDatabaseAsOwner::class, ScopesQueriesToBusiness::class);
 
 // The orders are placed on Saturday 7 November 2026 at noon; each test moves the clock from there.
 beforeEach(function (): void {
+    // Only the expiry job waits in the queue: the notices to the customer have their own tests.
+    config(['archivum.notifications.channels' => '']);
     travelTo('2026-11-07 12:00:00');
 });
 

@@ -97,7 +97,7 @@ it('R55: forces row-level security with its isolation policy on every table with
     $modelled = array_keys(protectedModels());
     sort($modelled);
     // Their module tests exercise catalog, stock, packs, orders, payments, scheduling and notices with the application role.
-    $catalog = ['perfume_notes', 'perfume_tags', 'perfume_variants', 'perfumes', 'decant_bottles', 'decant_movements', 'decant_pack_plans', 'decant_packs', 'decant_pack_redemptions', 'orders', 'order_lines', 'payments', 'refunds', 'audit_logs', 'business_hours', 'schedule_blocks', 'services', 'staff_schedules', 'appointments', 'appointment_perfumes', 'customer_notice_attempts'];
+    $catalog = ['perfume_notes', 'perfume_tags', 'perfume_variants', 'perfumes', 'decant_bottles', 'decant_movements', 'decant_pack_plans', 'decant_packs', 'decant_pack_redemptions', 'orders', 'order_lines', 'payments', 'refunds', 'audit_logs', 'business_hours', 'schedule_blocks', 'services', 'staff_schedules', 'appointments', 'appointment_perfumes', 'customer_notice_attempts', 'customer_notifications'];
     $withPolicy = [...$protected, ...$catalog];
     sort($withPolicy);
 

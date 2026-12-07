@@ -38,9 +38,9 @@ it('discards the queued notice when the transaction rolls back', function () {
     assertDatabaseCount('jobs', 0);
 });
 
-it('logs a skipped notice after commit without queueing it when the sandbox is disabled', function () {
-    config(['queue.default' => 'database', 'archivum.whatsapp.sid' => '']);
-    Log::shouldReceive('info')->once()->with('WhatsApp notice skipped: Twilio is not configured.');
+it('logs a skipped notice after commit without queueing it when no channel is active', function () {
+    config(['queue.default' => 'database', 'archivum.whatsapp.sid' => '', 'archivum.notifications.channels' => '']);
+    Log::shouldReceive('info')->once()->with('Customer notice skipped: no channel is active.');
 
     DB::transaction(fn () => app(CustomerNotifier::class)->schedule(
         CustomerNotice::OrderPlaced,
