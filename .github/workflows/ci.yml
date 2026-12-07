@@ -97,6 +97,9 @@ jobs:
       - name: Run the test suite
         run: composer test
 
+      - name: Test the photo worker
+        run: node --test deploy/cloudflare/*.test.mjs
+
       - name: Audit dependencies
         run: composer audit --locked --ignore-severity=low --ignore-severity=medium
 
