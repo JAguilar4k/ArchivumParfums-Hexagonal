@@ -138,6 +138,7 @@ it('R48: recommends, without authentication, what the AI suggests with the brand
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
             'razon' => 'Su oud abriga una cena en una noche fría.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]],
     ]);
@@ -198,6 +199,7 @@ it('R50: answers 200 with the rules, never 500, when the AI fails, runs out of t
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
             'razon' => 'Tiene las notas pedidas: Oud. Va bien de noche. Rinde bien en clima frío.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]],
     ]);
@@ -272,6 +274,7 @@ it('R49: answers only valid perfumes of the store to a text with malicious instr
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
             'razon' => 'Amaderado para la noche.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]])
         ->and(recommenderRows())->toEqual($before);

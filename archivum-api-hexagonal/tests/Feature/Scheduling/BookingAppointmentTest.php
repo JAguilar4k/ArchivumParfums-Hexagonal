@@ -13,6 +13,11 @@ use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
 use Src\Businesses\Profile\Infrastructure\Persistence\Models\BusinessModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Notifications\CustomerNotices\Domain\Contracts\WhatsAppSender;
+use Src\Recommendations\Recommender\Domain\Contracts\AiRecommender;
+use Src\Recommendations\Recommender\Domain\ValueObjects\CustomerPreferences;
+use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
+use Src\Recommendations\Recommender\Domain\ValueObjects\RecommendationOrigin;
+use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
@@ -23,8 +28,10 @@ use Src\Scheduling\StaffSchedules\Infrastructure\Persistence\Models\StaffSchedul
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Catalog\StoredPerfumes;
 use Tests\Support\Decants\OpenBottle;
 use Tests\Support\Notifications\TwilioSandbox;
+use Tests\Support\Recommendations\FakeAiRecommender;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\mock;
@@ -422,4 +429,33 @@ it('sends no confirmation for a booking that loses its slot', function () {
 
     postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first']))->assertCreated();
     postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first']))->assertConflict();
+});
+
+test('R52: books the perfumes of a recommendation that the store can give to smell, and the slot competes as always', function (): void {
+    $scenario = bookingScenario();
+    $business = $scenario['business'];
+    $oud = StoredPerfumes::create($business->id, 'Casa Ficticia', 'Oud de Prueba', variants: [[50, 90000, 90000]])->id->value;
+    $azahar = StoredPerfumes::create($business->id, 'Casa Ficticia', 'Azahar sin Botella', variants: [[50, 80000, 80000]])->id->value;
+    OpenBottle::of($business->id, $oud);
+    app()->instance(AiRecommender::class, FakeAiRecommender::answering(new Recommendation(
+        RecommendationOrigin::Ai,
+        new CustomerPreferences([], null, null, null, null),
+        [new SuggestedPerfume($oud, 'Amaderado para la noche.'), new SuggestedPerfume($azahar, 'Floral para el día.')],
+    )));
+
+    $recommended = postJson("/api/v1/tiendas/{$business->slug}/recomendaciones", ['texto' => 'Algo para la noche.'])->assertOk()->json('data.perfumes');
+    $testable = array_column(array_filter($recommended, fn (array $perfume): bool => $perfume['disponible_para_prueba']), 'id');
+
+    expect(array_column($recommended, 'disponible_para_prueba', 'id'))->toBe([$oud => true, $azahar => false])
+        ->and($testable)->toBe([$oud]);
+
+    postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first'], perfumes: $testable))
+        ->assertCreated()
+        ->assertJsonPath('data.lugar_cita', 'Escazú, frente al parque')
+        ->assertJsonPath('data.perfumes.0.id', $oud);
+
+    postJson(bookingUrl($scenario), bookingBody($scenario, person: $scenario['first'], perfumes: $testable))->assertConflict();
+    postJson(bookingUrl($scenario), bookingBody($scenario, '10:15', perfumes: [$azahar]))
+        ->assertUnprocessable()
+        ->assertJsonStructure(['errores' => ['perfumes.0']]);
 });
