@@ -115,14 +115,57 @@ Cuando estén disponibles #167 y #168, iniciar sesión en la tienda de demostrac
 
 ## Publicar una versión nueva
 
-Después de fusionar en `main`:
+Desde una sesión administrativa en el VPS, ejecutar:
 
 ```bash
-ssh ubuntu@<dominio>
 sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/release.sh
 ```
 
-Trae la rama de Backend con su submódulo y `main` de Web, instala las dependencias de producción, aplica las migraciones con `archivum_owner`, guarda la configuración, los eventos y las rutas en caché y compila la SPA. Después emite `php artisan queue:restart` y `php artisan reverb:restart`, recarga PHP-FPM y reinicia el worker y Reverb con systemd. Al final consulta `/up`.
+Se actualizan la rama clonada de Backend, su submódulo de Base de datos y `main` de Web con la tienda abierta. Si falla Composer o la migración, se restauran los commits de inicio y las dependencias de Backend antes de terminar con error, sin regenerar cachés ni reiniciar servicios.
+
+Al comprobar `/up` tras regenerar las cachés, compilar Web y reiniciar los servicios, se registra el cambio en `/srv/archivum/last-release`. La primera línea guarda la versión publicada y la segunda, la anterior. Cada línea contiene el SHA de Backend seguido del de Web.
+
+## Despliegue automático
+
+`Deploy` se ejecuta después de que `CI` aprueba un push a `main` de Backend. Por SSH envía el SHA aprobado a `release.sh --ci`. El script verifica que el SHA pertenece a `main` y lo publica junto con `main` de Web. Si Backend ya está en ese SHA o uno posterior, se omite la publicación. Los scripts esperan hasta diez minutos por el mismo candado. La salida de SSH queda en el registro de `Deploy`.
+
+En un VPS existente, publicar manualmente la versión que incorpora #22 antes de habilitar la llave. Como `archivum`, crear una llave exclusiva para GitHub Actions:
+
+```bash
+install -d -m 700 /srv/archivum/.ssh
+ssh-keygen -t ed25519 -N '' -C archivum-github-actions -f /srv/archivum/.ssh/github-actions-deploy
+```
+
+Agregar la llave pública a `/srv/archivum/.ssh/authorized_keys` con permisos `600` y este comando forzado:
+
+```text
+command="bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/release.sh --ci",restrict ssh-ed25519 <clave-pública-de-despliegue> archivum-github-actions
+```
+
+En Backend, permitir `main` sin aprobación manual en **Settings > Environments > production** y crear los siguientes secretos. Si falta alguno, el workflow avisa y omite la conexión.
+
+| Secreto | Valor |
+| --- | --- |
+| `DEPLOY_HOST` | Dominio o IPv4 del VPS. |
+| `DEPLOY_USER` | `archivum`. |
+| `DEPLOY_SSH_KEY` | Llave privada OpenSSH de GitHub Actions. Borrar la copia temporal del VPS tras cargarla. |
+| `DEPLOY_KNOWN_HOSTS` | Línea `<DEPLOY_HOST> ssh-ed25519 <clave-pública-del-host>` del puerto 22. Verificar la huella de `/etc/ssh/ssh_host_ed25519_key.pub` desde una sesión administrativa de confianza. |
+
+## Volver atrás
+
+Confirmar que el código anterior sea compatible con el esquema actual de PostgreSQL. Para restaurar una versión previa a #22, retirar temporalmente la llave de GitHub Actions de `authorized_keys`. Volver a habilitarla tras publicar manualmente una revisión que admita `--ci`.
+
+```bash
+sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/rollback.sh
+```
+
+Se restaura la segunda línea de `last-release` en las ramas de ambos clones, sin ejecutar migraciones. Tras comprobar `/up`, queda solo la pareja restaurada en el registro. Verificar también la tienda, PHP-FPM, el worker y Reverb si está instalado. Registrar el resultado de la prueba.
+
+| Fecha | Resultado |
+| --- | --- |
+| | |
+
+## Ajustar la configuración en producción
 
 Si se cambia el `.env` manualmente, regenerar la caché con `php artisan config:cache` y reiniciar `archivum-worker` y `archivum-reverb`. Si cambian las variables `VITE_REVERB_*`, volver a compilar la SPA.
 
