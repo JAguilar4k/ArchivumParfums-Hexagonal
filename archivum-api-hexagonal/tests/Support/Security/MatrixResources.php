@@ -82,6 +82,13 @@ final class MatrixResources
                 'provider_reference' => 'session-matrix', 'checkout_reference' => 'session-matrix', 'capture_reference' => 'intent-matrix',
             ]);
 
+            $import = (string) Str::uuid7();
+            DB::table('catalog_imports')->insert([
+                'id' => $import, 'business_id' => self::BUSINESS, 'supplier_id' => $supplier, 'file_path' => 'catalog-imports/matrix.csv',
+                'column_mapping' => '{"brand":"Marca","name":"Nombre","ml":"ML","cost":"Costo"}', 'stats' => '[]', 'errors' => '{}',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
             $notice = (string) Str::uuid7();
             DB::table('customer_notifications')->insert([
                 'id' => $notice,
@@ -105,6 +112,7 @@ final class MatrixResources
                 'paquete' => $packPlan,
                 'servicio' => $service,
                 'proveedor' => $supplier,
+                'importacion' => $import,
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
                 'entrada' => $entry,

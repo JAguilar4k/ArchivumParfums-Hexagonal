@@ -10,11 +10,13 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Src\Catalog\Perfumes\Application\UseCases\CreatePerfume;
 use Src\Catalog\Perfumes\Application\UseCases\EditPerfume;
 use Src\Catalog\Perfumes\Application\UseCases\ListPerfumes;
+use Src\Catalog\Perfumes\Application\UseCases\ListSupplierCosts;
 use Src\Catalog\Perfumes\Application\UseCases\ShowPerfume;
 use Src\Catalog\Perfumes\Infrastructure\Http\Requests\IndexPerfumes;
 use Src\Catalog\Perfumes\Infrastructure\Http\Requests\PatchPerfume;
 use Src\Catalog\Perfumes\Infrastructure\Http\Requests\StorePerfume;
 use Src\Catalog\Perfumes\Infrastructure\Http\Resources\PanelPerfume;
+use Src\Catalog\Perfumes\Infrastructure\Http\Resources\PanelPerfumeDetail;
 
 final readonly class PerfumeController
 {
@@ -32,10 +34,12 @@ final readonly class PerfumeController
         ));
     }
 
-    /** Show a perfume of the business of the session with its notes, tags and presentations. */
-    public function show(string $perfume, ShowPerfume $showPerfume): PanelPerfume
+    /** Show a perfume of the business of the session with its notes, tags and presentations, and what each supplier charges for them. */
+    public function show(string $perfume, ShowPerfume $showPerfume, ListSupplierCosts $listSupplierCosts): PanelPerfumeDetail
     {
-        return new PanelPerfume($showPerfume->execute($perfume));
+        $shown = $showPerfume->execute($perfume);
+
+        return new PanelPerfumeDetail($shown, $listSupplierCosts->execute($shown));
     }
 
     /** Register a perfume in the business of the session. */

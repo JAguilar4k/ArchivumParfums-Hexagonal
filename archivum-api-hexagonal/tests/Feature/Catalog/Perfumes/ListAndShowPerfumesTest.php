@@ -151,7 +151,7 @@ it('shows the detail with the notes by layer, the tags by kind and every present
     expect(array_column($variants, 'ml'))->toBe([5, 10])
         ->and($variants[0])->toMatchArray(['precio_venta' => 10000, 'precio_manual' => 10000, 'activa' => true])
         ->and($variants[1])->toMatchArray(['precio_venta' => null, 'precio_manual' => null, 'activa' => true])
-        ->and(array_keys($variants[0]))->toBe(['id', 'ml', 'precio_venta', 'precio_manual', 'activa']);
+        ->and(array_keys($variants[0]))->toBe(['id', 'ml', 'precio_venta', 'precio_manual', 'activa', 'costo_base', 'proveedor_mas_barato', 'costos']);
 });
 
 it('shows an inactive perfume to its owner', function () {

@@ -15,7 +15,7 @@ use Src\Catalog\Perfumes\Application\UseCases\CreatePerfume;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeRepository;
 use Src\Catalog\Perfumes\Infrastructure\Pricing\BusinessSettingsBottleMargin;
-use Src\Catalog\Perfumes\Infrastructure\Pricing\NoSupplierCost;
+use Src\Catalog\Perfumes\Infrastructure\Pricing\PostgresSupplierCosts;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Infrastructure\Persistence\DatabaseTransactionRunner;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
@@ -93,7 +93,7 @@ final class CatalogDemoSeeder extends Seeder
                 $createPerfume = new CreatePerfume($repository, $context, $transaction);
                 $addVariant = new AddPerfumeVariant(
                     $repository,
-                    new NoSupplierCost,
+                    new PostgresSupplierCosts($context),
                     new BusinessSettingsBottleMargin($context, app(BusinessRepository::class)),
                     $transaction, new SeededAuditTrail,
                 );

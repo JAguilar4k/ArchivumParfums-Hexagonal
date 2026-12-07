@@ -19,9 +19,7 @@ declare(strict_types=1);
 
 return [
     'R1' => 'avance-1: #33, #42, #43',
-    'R2' => 'entrega-final: #175',
     'R5' => 'avance-1: #36, #37, #39, #40, #48, #49',
-    'R6' => 'entrega-final: #173, #174, #195',
     'R13' => 'avance-1: #55, #56, #57, #61, #62, #65, #67',
     'R15' => 'avance-1: #62, #67',
     'R17' => 'avance-2: #138',
@@ -29,5 +27,4 @@ return [
     'R27' => 'entrega-final: #177; #87 comprueba líneas ya recibidas',
     'R43' => 'entrega-final: #175, #178',
     'R47' => 'entrega-final: #167, #168, #169',
-    'R53' => 'avance-1: #44',
 ];

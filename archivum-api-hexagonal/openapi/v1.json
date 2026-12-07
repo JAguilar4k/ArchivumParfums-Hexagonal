@@ -1947,6 +1947,489 @@
                 ]
             }
         },
+        "/panel/importaciones": {
+            "get": {
+                "operationId": "purchasing.catalog-imports.index",
+                "tags": [
+                    "CatalogImport"
+                ],
+                "parameters": [
+                    {
+                        "name": "pagina",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "por_pagina",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `CatalogImportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CatalogImportResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "purchasing.catalog-imports.store",
+                "tags": [
+                    "CatalogImport"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreCatalogImport"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`CatalogImportPreviewResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CatalogImportPreviewResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Location": {
+                                "description": "URL de la vista previa de la importaci\u00f3n.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "format": "uri"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/panel/importaciones/{importacion}": {
+            "get": {
+                "operationId": "purchasing.catalog-imports.show",
+                "tags": [
+                    "CatalogImport"
+                ],
+                "parameters": [
+                    {
+                        "name": "importacion",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CatalogImportPreviewResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CatalogImportPreviewResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/panel/importaciones/{importacion}/confirmacion": {
+            "post": {
+                "operationId": "purchasing.catalog-imports.confirm",
+                "tags": [
+                    "CatalogImport"
+                ],
+                "parameters": [
+                    {
+                        "name": "importacion",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CatalogImportStatsResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CatalogImportStatsResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicto",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/tiendas/{tienda}/citas": {
             "post": {
                 "operationId": "scheduling.customer.appointments.store",
@@ -7041,7 +7524,7 @@
         "/panel/perfumes/{perfume}": {
             "get": {
                 "operationId": "catalog.perfumes.show",
-                "summary": "Show a perfume of the business of the session with its notes, tags and presentations",
+                "summary": "Show a perfume of the business of the session with its notes, tags and presentations, and what each supplier charges for them",
                 "tags": [
                     "Perfume"
                 ],
@@ -7057,14 +7540,14 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "`PanelPerfume`",
+                        "description": "`PanelPerfumeDetail`",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/PanelPerfume"
+                                            "$ref": "#/components/schemas/PanelPerfumeDetail"
                                         }
                                     },
                                     "required": [
@@ -10491,6 +10974,257 @@
                 },
                 "title": "CancelAppointmentRequest"
             },
+            "CatalogImportPreviewResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
+                        ]
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "previewed",
+                            "confirmed"
+                        ]
+                    },
+                    "creada_en": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "columnas": {
+                        "type": "object",
+                        "properties": {
+                            "marca": {},
+                            "nombre": {},
+                            "ml": {},
+                            "costo": {}
+                        },
+                        "required": [
+                            "marca",
+                            "nombre",
+                            "ml",
+                            "costo"
+                        ]
+                    },
+                    "filas": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "fila": {
+                                    "type": "integer"
+                                },
+                                "marca": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "nombre": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "ml": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "costo": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "perfume": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "crear",
+                                        "actualizar",
+                                        null
+                                    ]
+                                },
+                                "presentacion": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "crear",
+                                        "actualizar",
+                                        null
+                                    ]
+                                },
+                                "costo_proveedor": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "crear",
+                                        "actualizar",
+                                        null
+                                    ]
+                                },
+                                "errores": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "fila",
+                                "marca",
+                                "nombre",
+                                "ml",
+                                "costo",
+                                "perfume",
+                                "presentacion",
+                                "costo_proveedor",
+                                "errores"
+                            ]
+                        }
+                    },
+                    "estadisticas": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CatalogImportStatsResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "proveedor",
+                    "estado",
+                    "creada_en",
+                    "columnas",
+                    "filas",
+                    "estadisticas"
+                ],
+                "title": "CatalogImportPreviewResource"
+            },
+            "CatalogImportResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "proveedor": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "nombre": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "nombre"
+                        ]
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "previewed",
+                            "confirmed"
+                        ]
+                    },
+                    "creada_en": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "proveedor",
+                    "estado",
+                    "creada_en"
+                ],
+                "title": "CatalogImportResource"
+            },
+            "CatalogImportStatsResource": {
+                "type": "object",
+                "properties": {
+                    "perfumes": {
+                        "type": "object",
+                        "properties": {
+                            "creados": {
+                                "type": "integer"
+                            },
+                            "actualizados": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "creados",
+                            "actualizados"
+                        ]
+                    },
+                    "presentaciones": {
+                        "type": "object",
+                        "properties": {
+                            "creados": {
+                                "type": "integer"
+                            },
+                            "actualizados": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "creados",
+                            "actualizados"
+                        ]
+                    },
+                    "costos": {
+                        "type": "object",
+                        "properties": {
+                            "creados": {
+                                "type": "integer"
+                            },
+                            "actualizados": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "creados",
+                            "actualizados"
+                        ]
+                    }
+                },
+                "required": [
+                    "perfumes",
+                    "presentaciones",
+                    "costos"
+                ],
+                "title": "CatalogImportStatsResource"
+            },
             "ConfirmPasswordReset": {
                 "type": "object",
                 "properties": {
@@ -11571,6 +12305,109 @@
                     "presentaciones"
                 ],
                 "title": "PanelPerfume"
+            },
+            "PanelPerfumeDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "marca": {
+                        "type": "string"
+                    },
+                    "nombre": {
+                        "type": "string"
+                    },
+                    "concentracion": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "genero": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "familia": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "descripcion": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "notas": {
+                        "type": "object",
+                        "properties": {
+                            "salida": {
+                                "type": "array",
+                                "items": {}
+                            },
+                            "corazon": {
+                                "type": "array",
+                                "items": {}
+                            },
+                            "fondo": {
+                                "type": "array",
+                                "items": {}
+                            }
+                        },
+                        "required": [
+                            "salida",
+                            "corazon",
+                            "fondo"
+                        ]
+                    },
+                    "etiquetas": {
+                        "type": "object",
+                        "properties": {
+                            "momento": {
+                                "type": "array",
+                                "items": {}
+                            },
+                            "clima": {
+                                "type": "array",
+                                "items": {}
+                            },
+                            "ocasion": {
+                                "type": "array",
+                                "items": {}
+                            }
+                        },
+                        "required": [
+                            "momento",
+                            "clima",
+                            "ocasion"
+                        ]
+                    },
+                    "activo": {
+                        "type": "boolean"
+                    },
+                    "presentaciones": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "required": [
+                    "id",
+                    "marca",
+                    "nombre",
+                    "concentracion",
+                    "genero",
+                    "familia",
+                    "descripcion",
+                    "notas",
+                    "etiquetas",
+                    "activo",
+                    "presentaciones"
+                ],
+                "title": "PanelPerfumeDetail"
             },
             "PanelPerfumeVariant": {
                 "type": "object",
@@ -13205,6 +14042,54 @@
                     "logo"
                 ],
                 "title": "StoreBusinessLogo"
+            },
+            "StoreCatalogImport": {
+                "type": "object",
+                "properties": {
+                    "proveedor_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "archivo": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 5120 kilobytes."
+                    },
+                    "columnas": {
+                        "type": "object",
+                        "properties": {
+                            "marca": {
+                                "type": "string",
+                                "maxLength": 255
+                            },
+                            "nombre": {
+                                "type": "string",
+                                "maxLength": 255
+                            },
+                            "ml": {
+                                "type": "string",
+                                "maxLength": 255
+                            },
+                            "costo": {
+                                "type": "string",
+                                "maxLength": 255
+                            }
+                        },
+                        "required": [
+                            "marca",
+                            "nombre",
+                            "ml",
+                            "costo"
+                        ]
+                    }
+                },
+                "required": [
+                    "proveedor_id",
+                    "archivo",
+                    "columnas"
+                ],
+                "title": "StoreCatalogImport"
             },
             "StoreDecantBottle": {
                 "type": "object",
