@@ -230,6 +230,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Órdenes de compra (#176–#178) | Claude Code | Armar, enviar, pagar, recibir y cancelar una orden, los totales por proveedor y sus pruebas | Pest, Pint y Larastan. Falta la revisión del equipo |
 | Recordatorios de cita, barrido de vencimientos y reintentos (#160, #162, #165) | Codex y Claude Code | El rol de mantenimiento, los recordatorios de 24 h y 2 h, el barrido de cada minuto, los reintentos de los avisos y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |
 | Catálogo del proveedor (#173–#175) | Codex y Claude Code | La vista previa y la confirmación de la importación, el costo más barato en el panel y sus pruebas | Pest, Pint y Larastan. Falta la revisión del equipo |
 | Mis avisos en la app (#164) | Codex | La lista de avisos, marcarlos como leídos y sus pruebas | Claude Code revisó el cambio; Pest, Pint y Larastan. Falta la revisión del equipo |

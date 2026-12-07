@@ -42,7 +42,7 @@ final readonly class SupplierController
     }
 
     #[Header('Location', 'URL del proveedor registrado.', type: 'string', format: 'uri', required: true, status: 201)]
-    public function store(StoreSupplier $request, RegisterSupplier $registerSupplier): JsonResponse
+    public function store(StoreSupplier $request, RegisterSupplier $registerSupplier, GetSupplier $getSupplier): JsonResponse
     {
         try {
             $supplier = $registerSupplier->execute($request->toCommand());
@@ -50,19 +50,21 @@ final readonly class SupplierController
             throw ValidationException::withMessages(['nombre' => __($exception->translationKey())]);
         }
 
-        return (new SupplierResource($supplier))
+        return (new SupplierResource($getSupplier->execute($supplier->id->value)))
             ->response($request)
             ->setStatusCode(JsonResponse::HTTP_CREATED)
             ->header('Location', route('purchasing.suppliers.show', ['proveedor' => $supplier->id->value]));
     }
 
     #[PathParameter('proveedor', format: 'uuid')]
-    public function update(PatchSupplier $request, string $proveedor, UpdateSupplier $updateSupplier): SupplierResource
+    public function update(PatchSupplier $request, string $proveedor, UpdateSupplier $updateSupplier, GetSupplier $getSupplier): SupplierResource
     {
         try {
-            return new SupplierResource($updateSupplier->execute($request->toCommand($proveedor)));
+            $updateSupplier->execute($request->toCommand($proveedor));
         } catch (DuplicateSupplierNameException $exception) {
             throw ValidationException::withMessages(['nombre' => __($exception->translationKey())]);
         }
+
+        return new SupplierResource($getSupplier->execute($proveedor));
     }
 }

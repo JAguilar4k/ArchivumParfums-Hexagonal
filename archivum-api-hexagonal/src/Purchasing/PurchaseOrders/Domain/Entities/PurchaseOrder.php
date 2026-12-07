@@ -17,7 +17,7 @@ use Src\Shared\Domain\ValueObjects\Colones;
 
 final class PurchaseOrder
 {
-    public readonly Colones $totalCost;
+    public private(set) Colones $totalCost;
 
     /** @var array<string, PurchaseOrderLine> */
     public private(set) array $lines = [];
@@ -34,8 +34,16 @@ final class PurchaseOrder
         public private(set) ?DateTimeImmutable $expectedAt,
         public private(set) ?DateTimeImmutable $receivedAt,
         public private(set) ?string $invoiceReference,
-        public readonly ?string $notes,
+        public private(set) ?string $notes,
     ) {
+        $this->useLines($lines);
+    }
+
+    /** @param list<PurchaseOrderLine> $lines */
+    private function useLines(array $lines): void
+    {
+        $this->lines = [];
+
         if ($lines === []) {
             throw new InvalidValueException('purchasing.purchase_order.lines_required');
         }
@@ -47,7 +55,7 @@ final class PurchaseOrder
                 throw new InvalidValueException('purchasing.purchase_order.duplicate_line');
             }
 
-            if ($status === PurchaseOrderStatus::Draft && $line->receivedQuantity !== 0) {
+            if ($this->status === PurchaseOrderStatus::Draft && $line->receivedQuantity !== 0) {
                 throw new InvalidValueException('purchasing.purchase_order.invalid_received_quantity');
             }
 
@@ -79,6 +87,17 @@ final class PurchaseOrder
         ?string $notes,
     ): self {
         return new self($id, $businessId, $supplierId, $lines, $status, $paid, $sentAt, $expectedAt, $receivedAt, $invoiceReference, $notes);
+    }
+
+    /** @param list<PurchaseOrderLine> $lines */
+    public function revise(array $lines, ?string $notes): void
+    {
+        if ($this->status !== PurchaseOrderStatus::Draft) {
+            throw new InvalidPurchaseOrderTransitionException('purchasing.purchase_order.invalid_transition');
+        }
+
+        $this->useLines($lines);
+        $this->notes = $notes;
     }
 
     public function send(DateTimeImmutable $sentAt, int $leadTimeDays, DateTimeZone $businessTimezone): void

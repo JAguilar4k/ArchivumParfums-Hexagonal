@@ -92,7 +92,7 @@ final class ProblemResponses implements DocumentTransformer
             }
         }
 
-        if (str_ends_with($path, '/importaciones/{importacion}/confirmacion')) {
+        if (str_ends_with($path, '/importaciones/{importacion}/confirmacion') || str_contains($path, '/ordenes-de-compra/{orden}')) {
             $types[] = ProblemType::Conflict;
         }
 

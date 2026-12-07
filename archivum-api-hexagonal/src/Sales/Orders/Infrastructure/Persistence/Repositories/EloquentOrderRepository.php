@@ -54,6 +54,15 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         return $model === null ? null : $this->toDomain($model);
     }
 
+    public function ofLinesForUpdate(array $lineIds): array
+    {
+        $models = $this->query()
+            ->whereIn('orders.id', OrderLineModel::query()->select('order_id')->where('business_id', $this->business->current()->value)->whereIn('id', $lineIds))
+            ->orderBy('orders.id')->lock('for update of orders')->get();
+
+        return array_values($models->map($this->toDomain(...))->all());
+    }
+
     public function countPendingPayment(string $customerId): int
     {
         return OrderModel::query()->where('business_id', $this->business->current()->value)
@@ -138,10 +147,11 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
                     return false;
                 }
 
+                // The purchase orders write purchase_order_line_id: saving it here would undo a draft made meanwhile.
                 foreach ($order->lines as $line) {
                     OrderLineModel::query()->updateOrCreate(['id' => $line->id, 'business_id' => $order->businessId->value], [
                         'order_id' => $order->id->value, 'kind' => $line->kind->value, 'perfume_variant_id' => $line->perfumeVariantId, 'decant_bottle_id' => $line->decantBottleId,
-                        'ml' => $line->ml, 'quantity' => $line->quantity, 'unit_price' => $line->unitPrice->amount, 'status' => $line->status->value, 'decant_pack_id' => $line->decantPackId, 'purchase_order_line_id' => $line->purchaseOrderLineId,
+                        'ml' => $line->ml, 'quantity' => $line->quantity, 'unit_price' => $line->unitPrice->amount, 'status' => $line->status->value, 'decant_pack_id' => $line->decantPackId,
                     ]);
                 }
 

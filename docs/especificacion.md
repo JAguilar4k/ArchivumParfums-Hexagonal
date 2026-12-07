@@ -356,7 +356,7 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | `/panel/botellas` | CRUD, `{botella}/ajustes` y `{botella}/movimientos` |
 | `/panel/proveedores` | Listar, ver, registrar, editar y desactivar (solo el dueño) |
 | `/panel/importaciones` | Subir, ver la vista previa y `{importacion}/confirmacion` |
-| `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago` y `{orden}/recepcion` |
+| `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago`, `{orden}/recepcion` y `{orden}/cancelacion` |
 | `/panel/pedidos` | Listar y ver; `{pedido}/lineas/{linea}/no-disponible`, `{pedido}/listo`, `{pedido}/entrega`, `{pedido}/pagos-manuales` y `{pedido}/reembolsos` |
 | `/panel/paquetes`, `/panel/paquetes-vendidos` | CRUD de las ofertas; paquetes vendidos |
 | `/panel/reportes/ingresos`, `/panel/reportes/mas-vendidos` | Reportes por período |

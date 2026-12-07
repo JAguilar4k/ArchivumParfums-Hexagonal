@@ -6,17 +6,21 @@ namespace Src\Purchasing\Suppliers\Infrastructure\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Src\Purchasing\Suppliers\Application\DTOs\SupplierWithBalance;
 use Src\Purchasing\Suppliers\Domain\Entities\Supplier;
 
-/** @property-read Supplier $resource */
+/** @property-read SupplierWithBalance $resource */
 final class SupplierResource extends JsonResource
 {
-    public function __construct(private readonly Supplier $supplier)
+    private readonly Supplier $supplier;
+
+    public function __construct(SupplierWithBalance $resource)
     {
-        parent::__construct($supplier);
+        parent::__construct($resource);
+        $this->supplier = $resource->supplier;
     }
 
-    /** @return array{id: string, nombre: string, contacto: ?string, telefono: ?string, correo: ?string, dias_de_entrega: int, notas: ?string, activo: bool} */
+    /** @return array{id: string, nombre: string, contacto: ?string, telefono: ?string, correo: ?string, dias_de_entrega: int, notas: ?string, activo: bool, por_llegar: int, pagado: int, por_pagar: int} */
     public function toArray(Request $request): array
     {
         return [
@@ -28,6 +32,9 @@ final class SupplierResource extends JsonResource
             'dias_de_entrega' => $this->supplier->leadTimeDays,
             'notas' => $this->supplier->notes,
             'activo' => $this->supplier->isActive,
+            'por_llegar' => $this->resource->balance->incomingOrders,
+            'pagado' => $this->resource->balance->paid,
+            'por_pagar' => $this->resource->balance->payable,
         ];
     }
 }

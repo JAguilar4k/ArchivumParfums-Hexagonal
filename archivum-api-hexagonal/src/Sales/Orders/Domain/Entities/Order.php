@@ -108,7 +108,7 @@ final class Order
     /** Cancel before purchasing or preparing; refunds are requested durably by the use case. */
     public function cancel(DateTimeImmutable $at): void
     {
-        if (! in_array($this->status, [OrderStatus::PendingPayment, OrderStatus::Confirmed], true) || $this->hasPreparedDecants()) {
+        if (! in_array($this->status, [OrderStatus::PendingPayment, OrderStatus::Confirmed], true) || $this->hasPreparedDecants() || $this->hasBottlesUnderPurchase()) {
             throw new OrderConflictException('orders.cannot_cancel');
         }
 
@@ -132,20 +132,43 @@ final class Order
         $this->status = OrderStatus::Expired;
     }
 
-    /** The purchase-order module uses this after placing every pending bottle. */
-    public function markOrdered(): void
+    /**
+     * Order from a supplier the bottles of those lines; without a list, every pending one. The order is ordered once
+     * none of its bottles is pending.
+     *
+     * @param  list<string>|null  $lineIds
+     */
+    public function markOrdered(?array $lineIds = null): void
     {
         if ($this->status !== OrderStatus::Confirmed || ! $this->hasBottles()) {
             throw new OrderConflictException('orders.transition');
         }
 
         foreach ($this->lines as $line) {
-            if ($line->kind === OrderLineKind::Bottle && $line->status === OrderLineStatus::Pending) {
+            if ($lineIds === null ? $line->status === OrderLineStatus::Pending : in_array($line->id, $lineIds, true)) {
                 $line->advanceTo(OrderLineStatus::Ordered);
             }
         }
 
-        $this->status = OrderStatus::Ordered;
+        if (! array_any($this->lines, fn (OrderLine $line): bool => $line->status === OrderLineStatus::Pending)) {
+            $this->status = OrderStatus::Ordered;
+        }
+    }
+
+    /**
+     * Receive the bottles of those lines. The order is ready once it waits for no bottle and no decant (R27).
+     *
+     * @param  list<string>  $lineIds
+     */
+    public function receiveBottles(array $lineIds): void
+    {
+        foreach ($lineIds as $id) {
+            $this->line($id)->advanceTo(OrderLineStatus::Received);
+        }
+
+        if ($this->status === OrderStatus::Ordered && $this->hasEveryLine()) {
+            $this->status = OrderStatus::Ready;
+        }
     }
 
     /** @return list<OrderLine> */
@@ -183,10 +206,8 @@ final class Order
             throw new OrderConflictException('orders.transition');
         }
 
-        foreach ($this->lines as $line) {
-            if (! in_array($line->status, [OrderLineStatus::Received, OrderLineStatus::Unavailable, OrderLineStatus::Prepared], true)) {
-                throw new OrderConflictException('orders.not_ready');
-            }
+        if (! $this->hasEveryLine()) {
+            throw new OrderConflictException('orders.not_ready');
         }
 
         $this->status = OrderStatus::Ready;
@@ -284,6 +305,18 @@ final class Order
     private function hasBottles(): bool
     {
         return array_any($this->lines, fn (OrderLine $line): bool => $line->kind === OrderLineKind::Bottle);
+    }
+
+    /** Whether every line arrived, was prepared or will not come. */
+    private function hasEveryLine(): bool
+    {
+        return array_all($this->lines, fn (OrderLine $line): bool => in_array($line->status, [OrderLineStatus::Received, OrderLineStatus::Unavailable, OrderLineStatus::Prepared], true));
+    }
+
+    /** Whether a supplier already has an order for one of the bottles, while others wait for theirs. */
+    private function hasBottlesUnderPurchase(): bool
+    {
+        return array_any($this->lines, fn (OrderLine $line): bool => in_array($line->status, [OrderLineStatus::Ordered, OrderLineStatus::Received], true));
     }
 
     private function hasPreparedDecants(): bool

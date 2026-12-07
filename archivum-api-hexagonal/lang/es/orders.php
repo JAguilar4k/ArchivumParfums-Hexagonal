@@ -12,6 +12,7 @@ return [
     'invalid_business' => 'El pedido no pertenece a la tienda de la operación.',
     'transition' => 'El pedido no permite ese cambio de estado.',
     'line_transition' => 'Esa línea no permite ese cambio de estado.',
+    'not_confirmed' => 'Un pedido de la orden de compra ya no está confirmado. Quite su línea del borrador.',
     'cannot_cancel' => 'Este pedido ya no se puede cancelar.',
     'cannot_prepare' => 'El pedido aún no tiene un pago confirmado.',
     'no_decants' => 'El pedido no tiene decants pendientes de preparar.',

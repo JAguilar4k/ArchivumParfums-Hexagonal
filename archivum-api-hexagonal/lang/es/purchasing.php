@@ -26,6 +26,11 @@ return [
         'price_out_of_range' => 'El costo y el margen actual de la tienda superan el precio máximo permitido.',
     ],
     'purchase_order' => [
+        'not_found' => 'No se encontró la orden de compra.',
+        'invalid_input' => 'Los datos de la orden de compra no son válidos.',
+        'unavailable_line' => 'Esa línea no es una botella pendiente de un pedido confirmado, o ya está en otra orden de compra.',
+        'no_supplier_cost' => 'Ese proveedor no tiene un costo para la presentación de esta línea.',
+        'missing_line' => 'Indicá la cantidad recibida de cada línea de la orden.',
         'lines_required' => 'La orden de compra debe tener líneas.',
         'duplicate_line' => 'Una línea de la orden de compra está repetida.',
         'unknown_line' => 'La línea no pertenece a la orden de compra.',

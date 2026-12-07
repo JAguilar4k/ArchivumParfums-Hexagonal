@@ -16,6 +16,14 @@ interface OrderRepository
 
     public function find(OrderId $id, bool $forUpdate = false): ?Order;
 
+    /**
+     * The orders of those lines, locked in the order of their identifiers.
+     *
+     * @param  list<string>  $lineIds
+     * @return list<Order>
+     */
+    public function ofLinesForUpdate(array $lineIds): array;
+
     public function save(Order $order): void;
 
     /** Count the orders of a customer of the current store that still wait for their payment. */

@@ -24,6 +24,17 @@ final readonly class PostgresSupplierPriceRepository implements SupplierPriceRep
             ->exists();
     }
 
+    public function costOf(SupplierId $supplier, PerfumeVariantId $variant): ?Colones
+    {
+        $cost = DB::table('supplier_prices')
+            ->where('business_id', $this->business->current()->value)
+            ->where('supplier_id', $supplier->value)
+            ->where('perfume_variant_id', $variant->value)
+            ->value('cost');
+
+        return $cost === null ? null : new Colones((int) $cost);
+    }
+
     public function put(SupplierId $supplier, PerfumeVariantId $variant, Colones $cost): void
     {
         $now = now();

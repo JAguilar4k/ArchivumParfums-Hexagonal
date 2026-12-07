@@ -89,6 +89,16 @@ final class MatrixResources
                 'created_at' => now(), 'updated_at' => now(),
             ]);
 
+            $purchase = (string) Str::uuid7();
+            DB::table('purchase_orders')->insert([
+                'id' => $purchase, 'business_id' => self::BUSINESS, 'supplier_id' => $supplier, 'status' => 'draft', 'total_cost' => 1000,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('purchase_order_lines')->insert([
+                'business_id' => self::BUSINESS, 'purchase_order_id' => $purchase, 'perfume_variant_id' => $variant->id,
+                'quantity' => 1, 'unit_cost' => 1000,
+            ]);
+
             $notice = (string) Str::uuid7();
             DB::table('customer_notifications')->insert([
                 'id' => $notice,
@@ -113,6 +123,7 @@ final class MatrixResources
                 'servicio' => $service,
                 'proveedor' => $supplier,
                 'importacion' => $import,
+                'orden' => $purchase,
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
                 'entrada' => $entry,

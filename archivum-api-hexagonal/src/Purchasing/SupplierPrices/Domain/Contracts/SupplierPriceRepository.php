@@ -12,5 +12,7 @@ interface SupplierPriceRepository
 {
     public function has(SupplierId $supplier, PerfumeVariantId $variant): bool;
 
+    public function costOf(SupplierId $supplier, PerfumeVariantId $variant): ?Colones;
+
     public function put(SupplierId $supplier, PerfumeVariantId $variant, Colones $cost): void;
 }
