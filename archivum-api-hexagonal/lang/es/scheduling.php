@@ -37,4 +37,10 @@ return [
     'booking.person_unavailable' => 'Esa persona no atiende citas en esta tienda.',
     'booking.perfume_unavailable' => 'Alguno de los perfumes no está disponible en esta tienda.',
     'booking.customer_unavailable' => 'Ese cliente no pertenece a esta tienda.',
+    'waitlist.invalid_date' => 'La fecha de la lista de espera debe ser válida y tener el formato AAAA-MM-DD.',
+    'waitlist.invalid_offer' => 'La cita ofrecida y su vencimiento deben corresponder al estado de la entrada.',
+    'waitlist.invalid_hold_hours' => 'El tiempo de apartado de la lista de espera no puede ser negativo.',
+    'waitlist.invalid_transition' => 'La entrada de la lista de espera no puede pasar de :from a :to.',
+    'waitlist.offer_expired' => 'La oferta de la lista de espera ya venció.',
+    'waitlist.offer_still_open' => 'La oferta de la lista de espera sigue vigente.',
 ];

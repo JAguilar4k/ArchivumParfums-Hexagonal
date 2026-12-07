@@ -409,6 +409,10 @@ Configurables por tienda en `businesses.settings`, salvo los marcados como fijos
 | Reserva de cita | Mínimo 12 h antes, hasta 30 días adelante | Supuesto |
 | Reprogramar o cancelar cita | Hasta 2 h antes | Supuesto |
 | Apartado de la lista de espera | 2 h | Supuesto |
+| Franjas de la lista de espera | Mañana 8:00–12:00, tarde 12:00–17:00, noche 17:00–cierre, en la hora de la tienda | Supuesto |
+| Espacio compatible con una entrada | Mismo servicio y fecha, inicio dentro de la franja y misma persona, si las eligió | Supuesto |
+| Entradas activas en la lista de espera | Una por cliente, servicio y fecha; si la fecha pasa, no se ofrece | Supuesto |
+| Qué ofrece la lista de espera | Solo el espacio de una cita cancelada, sin la anticipación de 12 h y sin perfumes elegidos; con una oferta vigente no se sale de la fila | Supuesto |
 | Pedido o paquete sin pagar | Vence a los 30 min | Supuesto |
 | Recordatorios de cita | 24 h y 2 h antes | Supuesto |
 | Paquete inicial | 5 decants de 5 ml, 180 días | Supuesto |
