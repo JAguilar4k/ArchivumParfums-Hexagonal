@@ -11,6 +11,7 @@ return [
 
     // The web client shows the request identifier when it reports an error and, on a 429, how long to wait (#127).
     // The allowed request headers keep the framework default ('*'), so the client can send its own X-Request-Id.
-    'exposed_headers' => ['X-Request-Id', 'Retry-After'],
+    // With the data of an account it also saves the file under the name that the API gives it (#111).
+    'exposed_headers' => ['X-Request-Id', 'Retry-After', 'Content-Disposition'],
 
 ];

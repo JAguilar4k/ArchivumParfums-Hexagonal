@@ -102,6 +102,7 @@ final readonly class AccountController
 
             $businesses[] = [
                 'id' => $business['id'],
+                'nombre' => $business['name'],
                 /** @var string|null */
                 'telefono' => $business['phone'],
                 'citas' => CustomerAppointmentResource::collection($business['appointments']),
