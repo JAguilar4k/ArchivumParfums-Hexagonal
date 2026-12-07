@@ -10,6 +10,7 @@ use Src\Accounts\Users\Application\Contracts\CustomerBusinessScope;
 use Src\Accounts\Users\Domain\Contracts\CustomerRecords;
 use Src\Accounts\Users\Domain\Contracts\PrivacyConsents;
 use Src\Accounts\Users\Domain\Contracts\UserRepository;
+use Src\Businesses\Profile\Domain\Contracts\BusinessRepository;
 use Src\Decants\Packs\Application\Contracts\DecantPackReader;
 use Src\Decants\Packs\Application\DTOs\PurchasedPackView;
 use Src\Payments\Payments\Application\Contracts\CustomerPayments;
@@ -31,6 +32,7 @@ final readonly class ExportCustomerData
 {
     public function __construct(
         private UserRepository $users,
+        private BusinessRepository $stores,
         private PrivacyConsents $privacy,
         private CustomerRecords $customers,
         private CustomerAppointments $appointments,
@@ -42,7 +44,7 @@ final readonly class ExportCustomerData
     ) {}
 
     /**
-     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, phone: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>}>}
+     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, name: string, phone: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>}>}
      */
     public function execute(CustomerBusinessScope $scope, string $userId, DateTimeImmutable $at): array
     {
@@ -57,6 +59,7 @@ final readonly class ExportCustomerData
 
             return [
                 'id' => $businessId->value,
+                'name' => $this->stores->find($businessId)->name->value ?? '',
                 'phone' => $customer['phone'],
                 'appointments' => $this->appointments->of($id->value),
                 'waitlist' => $this->waitlist->of($id->value),
