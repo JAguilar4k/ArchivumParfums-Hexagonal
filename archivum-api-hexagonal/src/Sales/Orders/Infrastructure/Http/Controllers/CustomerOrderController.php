@@ -13,7 +13,6 @@ use Src\Sales\Orders\Application\UseCases\CancelMyOrder;
 use Src\Sales\Orders\Application\UseCases\GetMyOrder;
 use Src\Sales\Orders\Application\UseCases\ListMyOrders;
 use Src\Sales\Orders\Application\UseCases\PlaceOrder;
-use Src\Sales\Orders\Domain\Entities\Order;
 use Src\Sales\Orders\Infrastructure\Http\Requests\IndexOrders;
 use Src\Sales\Orders\Infrastructure\Http\Requests\StoreOrder;
 use Src\Sales\Orders\Infrastructure\Http\Resources\OrderResource;
@@ -34,13 +33,9 @@ final readonly class CustomerOrderController
     {
         $userId = (string) $request->user()?->getAuthIdentifier();
         app()->instance(BusinessContext::class, $context);
-        $parts = $context->eachBusiness(fn (): array => app(ListMyOrders::class)->execute($userId));
-        $orders = array_merge(...$parts);
-        usort($orders, fn (Order $left, Order $right): int => [$right->createdAt, $right->id->value] <=> [$left->createdAt, $left->id->value]);
-        $page = $request->integer('pagina', 1);
-        $perPage = $request->integer('por_pagina', 15);
+        $page = app(ListMyOrders::class)->execute($context, $userId, $request->integer('pagina', 1), $request->integer('por_pagina', 15));
 
-        return OrderResource::collection(new LengthAwarePaginator(array_slice($orders, ($page - 1) * $perPage, $perPage), count($orders), $perPage, $page,
+        return OrderResource::collection(new LengthAwarePaginator($page->items, $page->total, $page->perPage, $page->page,
             ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'pagina']));
     }
 

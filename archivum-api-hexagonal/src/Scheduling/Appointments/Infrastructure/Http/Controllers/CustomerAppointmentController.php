@@ -10,13 +10,11 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 use Src\Accounts\Users\Infrastructure\Tenancy\CustomerBusinessContext;
-use Src\Scheduling\Appointments\Application\DTOs\AppointmentView;
 use Src\Scheduling\Appointments\Application\UseCases\BookAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\CancelAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\GetMyAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\ListMyAppointments;
 use Src\Scheduling\Appointments\Application\UseCases\RescheduleAppointment;
-use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentPeriod;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\CancelAppointmentRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\IndexAppointments;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\RescheduleAppointmentRequest;
@@ -50,27 +48,14 @@ final readonly class CustomerAppointmentController
     public function index(IndexAppointments $request, CustomerBusinessContext $context): AnonymousResourceCollection
     {
         $userId = (string) $request->user()?->getAuthIdentifier();
-        $period = $request->period();
-
-        // The pattern of «Mis pedidos» in CustomerOrderController::index(): the use case is resolved again under the scope
-        // of each business and the page is cut in memory once every appointment of every store has been read. #141,
-        // which counts the queries of the listings, reviews it for both.
         app()->instance(BusinessContext::class, $context);
-
-        $parts = $context->eachBusiness(fn (): array => app(ListMyAppointments::class)->execute($userId, $period));
-        $appointments = $parts === [] ? [] : array_merge(...$parts);
-        $sign = $period === AppointmentPeriod::Upcoming ? 1 : -1;
-
-        usort($appointments, fn (AppointmentView $left, AppointmentView $right): int => $sign * ([$left->startsAt, $left->id] <=> [$right->startsAt, $right->id]));
-
-        $page = $request->integer('pagina', 1);
-        $perPage = $request->integer('por_pagina', 15);
+        $page = app(ListMyAppointments::class)->execute($context, $userId, $request->period(), $request->integer('pagina', 1), $request->integer('por_pagina', 15));
 
         return CustomerAppointmentResource::collection(new LengthAwarePaginator(
-            array_slice($appointments, ($page - 1) * $perPage, $perPage),
-            count($appointments),
-            $perPage,
-            $page,
+            $page->items,
+            $page->total,
+            $page->perPage,
+            $page->page,
             ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'pagina'],
         ));
     }

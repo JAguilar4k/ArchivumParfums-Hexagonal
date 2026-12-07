@@ -229,6 +229,66 @@ it('returns 404 for another customer order in the same business', function () {
     getJson('/api/v1/cuenta/pedidos')->assertOk()->assertJsonCount(0, 'data');
 });
 
+it('reads from the database only the page of customer orders it answers across stores', function (): void {
+    $first = actingAsCustomer();
+    $second = StaffedBusiness::create();
+    $secondCustomer = CustomerModel::factory()->create(['business_id' => $second->business->id, 'user_id' => $first->customer->id]);
+    $this->scopeQueriesTo($first->business->id);
+    $firstCustomer = CustomerModel::query()->where('business_id', $first->business->id)->where('user_id', $first->customer->id)->firstOrFail();
+
+    $sameTime = now()->subDays(2);
+    $fromFirst = OrderModel::factory()->create([
+        'id' => '019a0010-0000-7000-8000-000000000002', 'business_id' => $first->business->id, 'customer_id' => $firstCustomer->id, 'created_at' => $sameTime,
+    ]);
+    $fromSecond = OrderModel::factory()->create([
+        'id' => '019a0010-0000-7000-8000-000000000001', 'business_id' => $second->business->id, 'customer_id' => $secondCustomer->id, 'created_at' => $sameTime,
+    ]);
+    foreach ([1, 3] as $daysAgo) {
+        foreach ([$firstCustomer, $secondCustomer] as $customer) {
+            OrderModel::factory()->create([
+                'business_id' => $customer->business_id, 'customer_id' => $customer->id, 'created_at' => now()->subDays($daysAgo),
+            ]);
+        }
+    }
+    StoredOrders::create($second);
+    $loaded = [];
+    Event::listen('eloquent.retrieved: '.OrderModel::class, function (OrderModel $order) use (&$loaded): void {
+        $loaded[] = $order->id;
+    });
+
+    getJson('/api/v1/cuenta/pedidos?por_pagina=2&pagina=2')->assertOk()
+        ->assertJsonPath('data.*.id', [$fromFirst->id, $fromSecond->id])
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.per_page', 2)
+        ->assertJsonPath('meta.from', 3)
+        ->assertJsonPath('meta.to', 4)
+        ->assertJsonPath('meta.total', 6)
+        ->assertJsonPath('meta.last_page', 3);
+
+    expect($loaded)->toEqualCanonicalizing([$fromFirst->id, $fromSecond->id]);
+});
+
+it('reads only the requested page of the customer order history in one store', function (int $page, bool $empty): void {
+    $business = actingAsCustomer();
+    $first = StoredOrders::create($business)['order'];
+    $this->scopeQueriesTo($business->business->id);
+    $first->update(['created_at' => now()->subDay()]);
+    StoredOrders::create($business, 'confirmed');
+    $loaded = [];
+    Event::listen('eloquent.retrieved: '.OrderModel::class, function (OrderModel $order) use (&$loaded): void {
+        $loaded[] = $order->id;
+    });
+
+    $response = getJson('/api/v1/cuenta/pedidos?por_pagina=1&pagina='.$page)->assertOk()
+        ->assertJsonPath('meta.current_page', $page)
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.last_page', 2);
+
+    $expected = $empty ? [] : [$first->id];
+    expect(array_column($response->json('data'), 'id'))->toBe($expected)
+        ->and($loaded)->toBe($expected);
+})->with(['second page' => [2, false], 'out of range' => [3, true]]);
+
 it('filters owner orders using Spanish states and conceals other tenants', function () {
     $first = actingAsOwner();
     $second = StaffedBusiness::create();

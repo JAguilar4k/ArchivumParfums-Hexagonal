@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Src\Accounts\Users\Application\Contracts\CustomerBusinessScope;
+use Src\Accounts\Users\Infrastructure\Persistence\Queries\CustomerHistoryPagination;
 use Src\Sales\Orders\Application\Contracts\OrderSearch;
 use Src\Sales\Orders\Application\DTOs\OrderPage;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
@@ -27,7 +29,7 @@ use Src\Shared\Domain\ValueObjects\BusinessId;
 
 final readonly class EloquentOrderRepository implements OrderRepository, OrderSearch
 {
-    public function __construct(private BusinessContext $business) {}
+    public function __construct(private BusinessContext $business, private CustomerHistoryPagination $history) {}
 
     public function nextId(): OrderId
     {
@@ -58,20 +60,19 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
             ->where('customer_id', $customerId)->where('status', OrderStatus::PendingPayment->value)->count();
     }
 
-    /** @return list<Order> */
-    public function all(?string $userId = null, ?OrderStatus $status = null): array
+    public function customerPage(CustomerBusinessScope $scope, string $userId, int $page, int $perPage): OrderPage
     {
-        $query = $this->query()->orderByDesc('orders.created_at')->orderByDesc('orders.id');
+        $result = $this->history->page(
+            $scope,
+            fn (): Builder => $this->query()->where('customers.user_id', $userId),
+            fn (array $models): array => array_map($this->toDomain(...), $models),
+            'created_at',
+            'desc',
+            $page,
+            $perPage,
+        );
 
-        if ($userId !== null) {
-            $query->where('customers.user_id', $userId);
-        }
-
-        if ($status !== null) {
-            $query->where('orders.status', $status->value);
-        }
-
-        return array_values($query->get()->map(fn (OrderModel $model): Order => $this->toDomain($model))->all());
+        return new OrderPage($result['items'], $result['total'], $page, $perPage);
     }
 
     public function page(?OrderStatus $status, int $page, int $perPage): OrderPage
