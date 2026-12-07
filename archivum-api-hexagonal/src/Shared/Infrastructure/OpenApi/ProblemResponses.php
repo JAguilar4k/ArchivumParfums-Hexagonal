@@ -82,6 +82,14 @@ final class ProblemResponses implements DocumentTransformer
             $types[] = ProblemType::Forbidden;
         }
 
+        if (str_contains($path, '/lista-de-espera')) {
+            $types[] = ProblemType::Forbidden;
+
+            if (strtolower($operation->method) !== 'get') {
+                $types[] = ProblemType::Conflict;
+            }
+        }
+
         if ($this->isOrderOrPaymentRoute($path)) {
             $types[] = ProblemType::Forbidden;
             $types[] = ProblemType::Conflict;

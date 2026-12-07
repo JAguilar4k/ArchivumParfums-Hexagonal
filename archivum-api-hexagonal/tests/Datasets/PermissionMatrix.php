@@ -117,6 +117,11 @@ function permissionMatrixRows(): array
             'cancelar mi cita' => ['POST', 'api/v1/cuenta/citas/{cita}/cancelacion', [], customerOnly(200)],
             'cancelar una cita de la tienda' => ['POST', 'api/v1/panel/citas/{cita}/cancelacion', [], ownerOnly(200)],
         ],
+        'lista de espera' => [
+            'anotarme en la lista' => ['POST', 'api/v1/tiendas/{tienda}/lista-de-espera', [], customerOnly(422)],
+            'listar mis entradas' => ['GET', 'api/v1/cuenta/lista-de-espera', [], customerOnly(200)],
+            'salir de la lista' => ['DELETE', 'api/v1/cuenta/lista-de-espera/{entrada}', [], customerOnly(204)],
+        ],
         'pedidos' => [
             'listar los pedidos de la tienda' => ['GET', 'api/v1/panel/pedidos', [], ownerOnly(200)],
             'ver un pedido de la tienda' => ['GET', 'api/v1/panel/pedidos/{pedido}', [], ownerOnly(200)],

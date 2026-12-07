@@ -69,6 +69,11 @@ final class MatrixResources
             $appointment = AppointmentModel::factory()->create([
                 'business_id' => self::BUSINESS, 'service_id' => $service, 'customer_id' => $customer, 'member_id' => $person,
             ]);
+            $entry = (string) Str::uuid7();
+            DB::table('waitlist_entries')->insert([
+                'id' => $entry, 'business_id' => self::BUSINESS, 'service_id' => $service, 'customer_id' => $customer,
+                'date' => $appointment->starts_at->format('Y-m-d'),
+            ]);
             $payment = PaymentModel::factory()->create([
                 'id' => (string) Str::uuid7(), 'business_id' => self::BUSINESS, 'order_id' => $order->id, 'status' => 'succeeded',
                 'gateway' => 'onvo', 'amount' => 7500, 'charged_currency' => 'CRC', 'charged_amount' => 7500,
@@ -88,6 +93,7 @@ final class MatrixResources
                 'servicio' => $service,
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
+                'entrada' => $entry,
             ];
         });
     }
