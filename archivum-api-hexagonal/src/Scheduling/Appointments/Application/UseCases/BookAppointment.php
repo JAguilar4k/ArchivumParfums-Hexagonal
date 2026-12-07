@@ -13,8 +13,10 @@ use Src\Scheduling\Appointments\Application\DTOs\BookAppointmentCommand;
 use Src\Scheduling\Appointments\Application\DTOs\BookedAppointment;
 use Src\Scheduling\Appointments\Application\DTOs\PersonOption;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
+use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
+use Src\Scheduling\Appointments\Domain\Exceptions\PerfumesNotTestableException;
 use Src\Scheduling\Appointments\Domain\ValueObjects\BookingWindow;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\PerfumeId;
@@ -40,6 +42,7 @@ final readonly class BookAppointment
     public function __construct(
         private AppointmentRepository $appointments,
         private BookingCatalog $catalog,
+        private TestablePerfumes $testablePerfumes,
         private BookingAgenda $agenda,
         private AppointmentCustomers $customers,
         private GetAvailability $availability,
@@ -201,6 +204,7 @@ final readonly class BookAppointment
      * @return array<string, string>
      *
      * @throws InvalidValueException when a perfume is repeated, missing or inactive in the store
+     * @throws PerfumesNotTestableException when a perfume has no ml available in an open bottle of the store (R12)
      */
     private function perfumes(array $ids, int $maxPerfumes): array
     {
@@ -218,6 +222,12 @@ final readonly class BookAppointment
 
         if (count($available) !== count($unique)) {
             throw new InvalidValueException('scheduling.booking.perfume_unavailable');
+        }
+
+        $missing = array_keys(array_diff($unique, $this->testablePerfumes->among($unique)));
+
+        if ($missing !== []) {
+            throw PerfumesNotTestableException::at($missing);
         }
 
         $ordered = [];

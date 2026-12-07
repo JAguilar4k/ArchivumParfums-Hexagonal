@@ -37,6 +37,7 @@ return [
     'booking.service_unavailable' => 'El servicio no está disponible para reservar en esta tienda.',
     'booking.person_unavailable' => 'Esa persona no atiende citas en esta tienda.',
     'booking.perfume_unavailable' => 'Alguno de los perfumes no está disponible en esta tienda.',
+    'booking.perfume_not_testable' => 'La tienda no tiene una botella abierta de este perfume para probarlo.',
     'booking.customer_unavailable' => 'Ese cliente no pertenece a esta tienda.',
     'waitlist.invalid_date' => 'La fecha de la lista de espera debe ser válida y tener el formato AAAA-MM-DD.',
     'waitlist.slots_available' => 'Todavía hay horarios disponibles para esa fecha con los filtros elegidos. Podés reservar una cita.',

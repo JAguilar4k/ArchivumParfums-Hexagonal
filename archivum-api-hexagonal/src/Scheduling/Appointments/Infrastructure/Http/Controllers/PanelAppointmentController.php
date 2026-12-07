@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Src\Scheduling\Appointments\Application\UseCases\BookAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\CancelAppointment;
 use Src\Scheduling\Appointments\Application\UseCases\RescheduleAppointment;
+use Src\Scheduling\Appointments\Domain\Exceptions\PerfumesNotTestableException;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\CancelAppointmentRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\RescheduleAppointmentRequest;
 use Src\Scheduling\Appointments\Infrastructure\Http\Requests\StorePanelAppointment;
@@ -68,6 +69,13 @@ final readonly class PanelAppointmentController
      */
     private function invalid(InvalidValueException $exception): ValidationException
     {
+        if ($exception instanceof PerfumesNotTestableException) {
+            return ValidationException::withMessages(array_fill_keys(
+                array_map(fn (int $position): string => "perfumes.{$position}", $exception->positions()),
+                [__($exception->translationKey())],
+            ));
+        }
+
         $field = match ($exception->translationKey()) {
             'scheduling.booking.invalid_start', 'scheduling.booking.outside_window',
             'scheduling.availability.invalid_date' => 'inicia_en',

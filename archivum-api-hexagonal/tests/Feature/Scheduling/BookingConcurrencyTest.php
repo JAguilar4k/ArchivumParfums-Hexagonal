@@ -52,6 +52,9 @@ function committedBookingScenario(int $duration = 60, int $buffer = 15): array
 
         foreach ($perfumeIds as $perfumeId) {
             $owner->table('perfumes')->insert(['id' => $perfumeId, 'business_id' => $businessId, 'brand' => 'Ficticia', 'name' => 'Aroma '.Str::uuid7(), 'is_active' => true, ...$timestamps]);
+            $variantId = (string) Str::uuid7();
+            $owner->table('perfume_variants')->insert(['id' => $variantId, 'business_id' => $businessId, 'perfume_id' => $perfumeId, 'size_ml' => 100, 'sale_price' => 10000, 'is_active' => true, ...$timestamps]);
+            $owner->table('decant_bottles')->insert(['id' => (string) Str::uuid7(), 'business_id' => $businessId, 'perfume_variant_id' => $variantId, 'total_ml' => 100, 'remaining_ml' => 100, 'reserved_ml' => 0, 'status' => 'open', 'opened_at' => now(), ...$timestamps]);
         }
 
         $owner->table('personal_access_tokens')->insert(['tokenable_type' => UserModel::class, 'tokenable_id' => $userId, 'name' => 'concurrency-test', 'token' => hash('sha256', $plainToken), 'abilities' => '["*"]', ...$timestamps]);
@@ -68,7 +71,7 @@ function committedBookingScenario(int $duration = 60, int $buffer = 15): array
         'day' => $day,
         'perfumes' => $perfumeIds,
         'token' => $tokenId.'|'.$plainToken,
-        'tables' => ['appointments', 'appointment_perfumes', 'staff_schedules', 'business_hours', 'services', 'perfumes', 'members', 'customers', 'personal_access_tokens', 'users', 'businesses'],
+        'tables' => ['appointments', 'appointment_perfumes', 'staff_schedules', 'business_hours', 'services', 'decant_bottles', 'perfume_variants', 'perfumes', 'members', 'customers', 'personal_access_tokens', 'users', 'businesses'],
     ];
 }
 

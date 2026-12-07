@@ -23,6 +23,7 @@ use Src\Scheduling\StaffSchedules\Infrastructure\Persistence\Models\StaffSchedul
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Decants\OpenBottle;
 use Tests\Support\Notifications\TwilioSandbox;
 use Tests\Support\RefreshDatabaseAsOwner;
 
@@ -106,8 +107,8 @@ function bookingScenario(array $settings = [], array $service = []): array
         'second' => $second->id,
         'customer' => CustomerModel::query()->where('business_id', $business->id)->where('user_id', $staffed->customer->id)->firstOrFail()->id,
         'perfumes' => [
-            PerfumeModel::factory()->create(['business_id' => $business->id])->id,
-            PerfumeModel::factory()->create(['business_id' => $business->id])->id,
+            OpenBottle::ofNewPerfume($business->id),
+            OpenBottle::ofNewPerfume($business->id),
         ],
         'staffed' => $staffed,
     ];
@@ -243,6 +244,33 @@ test('rejects an inactive perfume and one of another store', function (): void {
     postJson(bookingUrl($scenario), bookingBody($scenario, perfumes: [$other['perfumes'][0]]))
         ->assertUnprocessable()
         ->assertJsonPath('errores.perfumes.0', __('scheduling.booking.perfume_unavailable'));
+});
+
+test('R12: rejects each perfume without ml available in an open bottle of the store', function (): void {
+    $scenario = bookingScenario();
+    $businessId = $scenario['business']->id;
+    $newPerfume = fn (): string => (string) PerfumeModel::factory()->create(['business_id' => $businessId])->id;
+
+    $withoutBottle = $newPerfume();
+    $empty = $newPerfume();
+    OpenBottle::of($businessId, $empty, ['remaining_ml' => 0, 'status' => 'empty']);
+    $reserved = $newPerfume();
+    OpenBottle::of($businessId, $reserved, ['remaining_ml' => 10, 'reserved_ml' => 10]);
+
+    foreach ([$withoutBottle, $empty, $reserved] as $perfume) {
+        $response = postJson(bookingUrl($scenario), bookingBody($scenario, perfumes: [$scenario['perfumes'][0], $perfume]))
+            ->assertUnprocessable();
+
+        expect($response->json('errores'))->toBe(['perfumes.1' => [__('scheduling.booking.perfume_not_testable')]]);
+    }
+
+    // The smallest amount available is enough, and choosing the perfume takes nothing from its bottle.
+    $almostEmpty = $newPerfume();
+    OpenBottle::of($businessId, $almostEmpty, ['remaining_ml' => 11, 'reserved_ml' => 10]);
+    postJson(bookingUrl($scenario), bookingBody($scenario, perfumes: [$almostEmpty]))->assertCreated();
+
+    scopeBookingTo($businessId);
+    expect(DB::table('decant_bottles')->where('remaining_ml', 11)->value('reserved_ml'))->toBe(10);
 });
 
 test('rejects an inactive service and one of another store', function (): void {
