@@ -94,6 +94,10 @@ Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `larave
 
 ## Dónde mirar cuando algo falla
 
+`GET /up` es público. Responde `200` con `{"estado":"ok"}` cuando PostgreSQL responde a `select 1` y la caché configurada en `CACHE_STORE` permite escribir, leer y borrar una clave de prueba. Si una comprobación falla, devuelve `503` con un problema RFC 9457 de tipo `servicio-no-disponible`. Para encontrar la causa en el registro de Laravel, busque el valor del encabezado `X-Request-Id` de la respuesta en el campo `request_id`.
+
+Las comprobaciones en PostgreSQL tienen límites cercanos a dos segundos. Con `CACHE_STORE=file`, la aplicación mide el tiempo cuando regresa la operación de disco.
+
 | Qué | Dónde |
 | --- | --- |
 | Errores de la API | `/srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/storage/logs/laravel-AAAA-MM-DD.log`, un archivo por día que se borra a los 14 días |
