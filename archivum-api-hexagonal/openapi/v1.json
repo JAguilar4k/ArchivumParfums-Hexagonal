@@ -136,6 +136,72 @@
                     }
                 ]
             },
+            "patch": {
+                "operationId": "accounts.users.update",
+                "summary": "Correct the account details and store phones of the signed-in customer. Changing the email requires the current password",
+                "tags": [
+                    "Account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateCustomerData"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
             "get": {
                 "operationId": "accounts.current.show",
                 "summary": "Answer the data and the role of the account that owns the token",
@@ -163,6 +229,286 @@
                     },
                     "401": {
                         "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/cuenta/datos": {
+            "get": {
+                "operationId": "accounts.users.export",
+                "summary": "Download the customer's account and history across their stores",
+                "tags": [
+                    "Account"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Archivo JSON con los datos de la cuenta y su historial por tienda.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "cuenta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "nombre": {
+                                                    "type": "string"
+                                                },
+                                                "correo": {
+                                                    "type": "string"
+                                                },
+                                                "privacidad_aceptada_en": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "version_aviso_privacidad": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "nombre",
+                                                "correo",
+                                                "privacidad_aceptada_en",
+                                                "version_aviso_privacidad"
+                                            ]
+                                        },
+                                        "tiendas": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "telefono": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "citas": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/CustomerAppointmentResource"
+                                                        }
+                                                    },
+                                                    "lista_de_espera": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/CustomerWaitlistEntry"
+                                                        }
+                                                    },
+                                                    "pedidos": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/OrderResource"
+                                                        }
+                                                    },
+                                                    "pagos": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "pedido_id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "paquete_id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "proposito": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "deposito",
+                                                                        "saldo",
+                                                                        "total"
+                                                                    ]
+                                                                },
+                                                                "monto": {
+                                                                    "type": "string"
+                                                                },
+                                                                "moneda_cobrada": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "monto_cobrado": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "monto_reembolsado": {
+                                                                    "type": "string"
+                                                                },
+                                                                "pasarela": {
+                                                                    "type": "string"
+                                                                },
+                                                                "estado": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "confirmado",
+                                                                        "fallido",
+                                                                        "vencido",
+                                                                        "reembolsado",
+                                                                        "reembolsado_parcialmente",
+                                                                        "pendiente"
+                                                                    ]
+                                                                },
+                                                                "creado_en": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "pedido_id",
+                                                                "paquete_id",
+                                                                "proposito",
+                                                                "monto",
+                                                                "moneda_cobrada",
+                                                                "monto_cobrado",
+                                                                "monto_reembolsado",
+                                                                "pasarela",
+                                                                "estado",
+                                                                "creado_en"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "paquetes_comprados": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/CustomerPack"
+                                                        }
+                                                    },
+                                                    "avisos": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "tipo": {
+                                                                    "type": "string"
+                                                                },
+                                                                "referencia_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "titulo": {
+                                                                    "type": "string"
+                                                                },
+                                                                "cuerpo": {
+                                                                    "type": "string"
+                                                                },
+                                                                "leido_en": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "creado_en": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "tipo",
+                                                                "referencia_id",
+                                                                "titulo",
+                                                                "cuerpo",
+                                                                "leido_en",
+                                                                "creado_en"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "telefono",
+                                                    "citas",
+                                                    "lista_de_espera",
+                                                    "pedidos",
+                                                    "pagos",
+                                                    "paquetes_comprados",
+                                                    "avisos"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "cuenta",
+                                        "tiendas"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "attachment; filename=\"mis-datos.json\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "no-store, private"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
                         "content": {
                             "application/problem+json": {
                                 "schema": {
@@ -12633,6 +12979,51 @@
                     }
                 },
                 "title": "UpdateBusinessProfileRequest"
+            },
+            "UpdateCustomerData": {
+                "type": "object",
+                "properties": {
+                    "nombre": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "correo": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "contrasena_actual": {
+                        "type": "string",
+                        "description": "Required when the email changes."
+                    },
+                    "telefonos": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tienda": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "telefono": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "A null value clears the store phone.",
+                                    "pattern": "^\\+?[0-9][0-9 ()-]*[0-9]$",
+                                    "maxLength": 32
+                                }
+                            },
+                            "required": [
+                                "tienda",
+                                "telefono"
+                            ]
+                        },
+                        "uniqueItems": true
+                    }
+                },
+                "title": "UpdateCustomerData"
             },
             "UpdateMemberRequest": {
                 "type": "object",

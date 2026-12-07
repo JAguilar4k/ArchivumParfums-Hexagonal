@@ -8,6 +8,8 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 use Src\Accounts\Users\Application\Contracts\CustomerBusinesses;
 use Src\Accounts\Users\Domain\Contracts\CustomerRecords;
+use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
+use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Domain\ValueObjects\UserId;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 
@@ -33,6 +35,18 @@ final readonly class PostgresCustomerRecords implements CustomerRecords
     {
         return DB::table('orders')->where('customer_id', $customerId)->whereIn('status', ['pending_payment', 'confirmed', 'ordered', 'ready'])->exists()
             || DB::table('appointments')->where('customer_id', $customerId)->where('status', 'confirmed')->where('starts_at', '>', now())->exists();
+    }
+
+    public function inBusiness(UserId $userId, BusinessId $businessId): ?array
+    {
+        $customer = CustomerModel::query()->where('business_id', $businessId->value)->where('user_id', $userId->value)->first(['id', 'phone']);
+
+        return $customer === null ? null : ['id' => $customer->id, 'phone' => $customer->phone];
+    }
+
+    public function correctPhone(BusinessId $businessId, string $customerId, ?string $phone): void
+    {
+        CustomerModel::query()->where('business_id', $businessId->value)->findOrFail($customerId)->update(['phone' => $phone]);
     }
 
     public function forgetPhone(string $customerId): void

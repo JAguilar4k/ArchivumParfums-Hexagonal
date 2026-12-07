@@ -23,6 +23,14 @@ Route::delete('cuenta', [AccountController::class, 'destroy'])
     ->middleware(['auth:sanctum', 'abilities:customer:own', 'throttle:'.RateLimitsServiceProvider::PASSWORD_CHANGE])
     ->name('accounts.users.destroy');
 
+Route::get('cuenta/datos', [AccountController::class, 'export'])
+    ->middleware(['auth:sanctum', 'abilities:customer:own'])
+    ->name('accounts.users.export');
+
+Route::patch('cuenta', [AccountController::class, 'update'])
+    ->middleware(['auth:sanctum', 'abilities:customer:own', 'throttle:'.RateLimitsServiceProvider::PASSWORD_CHANGE])
+    ->name('accounts.users.update');
+
 Route::prefix('recuperaciones-de-contrasena')
     ->name('accounts.password.reset.')
     ->controller(PasswordResetController::class)

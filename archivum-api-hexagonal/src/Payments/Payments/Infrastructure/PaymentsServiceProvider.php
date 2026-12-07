@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Src\Decants\Packs\Application\Contracts\PackPayments;
 use Src\Payments\Payments\Application\Contracts\BusinessScope;
+use Src\Payments\Payments\Application\Contracts\CustomerPayments;
 use Src\Payments\Payments\Application\Contracts\OutgoingRefunds;
 use Src\Payments\Payments\Application\Contracts\PayablePackReader;
 use Src\Payments\Payments\Application\Contracts\PayableReader;
@@ -43,6 +44,7 @@ use Src\Payments\Payments\Infrastructure\GatewaySelection\BusinessExchangeRates;
 use Src\Payments\Payments\Infrastructure\GatewaySelection\ConfiguredPaymentGateways;
 use Src\Payments\Payments\Infrastructure\Persistence\PaymentTransactionRunner;
 use Src\Payments\Payments\Infrastructure\Persistence\PostgresPaymentAttemptLock;
+use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresCustomerPayments;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPaymentBusinesses;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPendingPayments;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPendingRefunds;
@@ -64,6 +66,7 @@ final class PaymentsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        CustomerPayments::class => PostgresCustomerPayments::class,
         PaymentRepository::class => EloquentPaymentRepository::class,
         PaymentAttemptLock::class => PostgresPaymentAttemptLock::class,
         PaymentGateways::class => ConfiguredPaymentGateways::class,

@@ -42,7 +42,7 @@ final class InMemoryUserRepository implements UserRepository
     }
 
     /** Find an account by its identity. */
-    public function find(UserId $id): ?User
+    public function find(UserId $id, bool $forUpdate = false): ?User
     {
         return $this->users[$id->value] ?? null;
     }

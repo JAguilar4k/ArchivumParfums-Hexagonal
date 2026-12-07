@@ -49,9 +49,14 @@ final readonly class EloquentUserRepository implements UserRepository
     }
 
     /** Find an account by its identity. */
-    public function find(UserId $id): ?User
+    public function find(UserId $id, bool $forUpdate = false): ?User
     {
-        $model = UserModel::query()->find($id->value);
+        $query = UserModel::query();
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $model = $query->find($id->value);
 
         return $model === null ? null : $this->toDomain($model);
     }
