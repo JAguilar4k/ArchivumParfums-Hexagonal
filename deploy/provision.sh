@@ -88,8 +88,9 @@ echo "==> Roles y base de datos"
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'archivum_owner'" | grep -q 1; then
     OWNER_PASSWORD="$(openssl rand -hex 24)"
     APP_PASSWORD="$(openssl rand -hex 24)"
+    MAINTENANCE_PASSWORD="$(openssl rand -hex 24)"
     # roles.sql vive en el submódulo de Base de datos; postgres lo lee por la entrada estándar.
-    sudo -u postgres psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PASSWORD" -v app_password="$APP_PASSWORD" < "$API_DIR/database/migrations/roles.sql"
+    sudo -u postgres psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PASSWORD" -v app_password="$APP_PASSWORD" -v maintenance_password="$MAINTENANCE_PASSWORD" < "$API_DIR/database/migrations/roles.sql"
 else
     echo "Los roles ya existen; se conservan las contraseñas del .env."
 fi
@@ -109,6 +110,7 @@ if [[ ! -f "$API_DIR/.env" ]]; then
     set_env LOG_STACK daily
     set_env DB_PASSWORD "${APP_PASSWORD:?Los roles ya existían: ponga DB_PASSWORD y DB_ADMIN_PASSWORD a mano}"
     set_env DB_ADMIN_PASSWORD "$OWNER_PASSWORD"
+    set_env DB_MAINTENANCE_PASSWORD "$MAINTENANCE_PASSWORD"
     set_env ARCHIVUM_DEMO_PASSWORD ""
     set_env ARCHIVUM_PLATFORM_ADMIN_PASSWORD ""
     set_env ARCHIVUM_WEB_ORIGIN "https://$DOMAIN"

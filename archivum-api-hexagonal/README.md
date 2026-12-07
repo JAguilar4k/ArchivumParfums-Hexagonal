@@ -459,6 +459,7 @@ Las guías independientes [Demostración de ONVO](../docs/demostracion-onvo.md) 
 | `APP_TIMEZONE` | Zona horaria de la aplicación y de las conexiones de PostgreSQL. Por defecto, `America/Costa_Rica`. |
 | `DB_DATABASE` | Base de desarrollo, `archivum_hexagonal`. Las pruebas usan `archivum_hexagonal_testing`, fijada en `phpunit.xml`. |
 | `DB_USERNAME`, `DB_PASSWORD` | Rol de la aplicación, `archivum_app`, y su contraseña. Atiende las peticiones y los trabajos de la cola; la conexión `pgsql_locks` lo usa para los bloqueos de la caché (#156). |
+| `DB_MAINTENANCE_USERNAME`, `DB_MAINTENANCE_PASSWORD` | Rol de mantenimiento, `archivum_maintenance`, y su contraseña. Solo lee, y lo usa únicamente el barrido de cada minuto (#160); sin contraseña, el barrido no hace nada. |
 | `DB_ADMIN_USERNAME`, `DB_ADMIN_PASSWORD` | Rol dueño del esquema, `archivum_owner`, y su contraseña. Lo usa la conexión `pgsql_admin` para migrar. |
 | `DB_SSLMODE` | Modo SSL de las conexiones. Por defecto, `prefer`. |
 | `ARCHIVUM_DEMO_PASSWORD` | Contraseña de las cuentas de los [datos de demostración](#datos-de-demostración). Se deja vacía fuera del desarrollo local. |
