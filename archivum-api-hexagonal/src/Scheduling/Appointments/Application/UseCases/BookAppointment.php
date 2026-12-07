@@ -49,6 +49,7 @@ final readonly class BookAppointment
         private BusinessContext $business,
         private TransactionRunner $transaction,
         private CustomerNotifier $notifier,
+        private ScheduleAppointmentReminders $reminders,
     ) {}
 
     /**
@@ -63,7 +64,8 @@ final readonly class BookAppointment
     {
         $terms = $this->catalog->terms();
         $zone = new DateTimeZone($terms->timezone);
-        $window = BookingWindow::of(new DateTimeImmutable('now', $zone), $terms->minimumNoticeHours, $terms->bookingHorizonDays, $zone);
+        $now = new DateTimeImmutable('now', $zone);
+        $window = BookingWindow::of($now, $terms->minimumNoticeHours, $terms->bookingHorizonDays, $zone);
         $startsAt = BookingWindow::startFrom($command->startsAt);
         $day = $window->dayOf($startsAt);
 
@@ -88,7 +90,7 @@ final readonly class BookAppointment
         $slot = $this->slot($service->id, $day, $command->memberId, $startsAt);
         $person ??= $this->leastBusy($slot->people, $day);
 
-        $appointment = $this->transaction->run(function () use ($command, $service, $person, $startsAt, $perfumes, $zone): Appointment {
+        $appointment = $this->transaction->run(function () use ($command, $service, $person, $startsAt, $perfumes, $zone, $now): Appointment {
             $appointment = Appointment::book(
                 $this->appointments->nextId(),
                 $this->business->current(),
@@ -103,6 +105,7 @@ final readonly class BookAppointment
             );
 
             $this->appointments->save($appointment);
+            $this->reminders->execute($appointment, $now);
 
             $this->notifier->schedule(
                 CustomerNotice::AppointmentBooked,

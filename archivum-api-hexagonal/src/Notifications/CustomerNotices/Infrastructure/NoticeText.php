@@ -23,6 +23,9 @@ final readonly class NoticeText
             $variables['service'] = ($details['service'] ?? '') ?: (string) __('notices.service_unavailable', [], 'es');
             $variables['person'] = ($details['person'] ?? '') ?: (string) __('notices.person_unavailable', [], 'es');
             $url = rtrim(config()->string('archivum.web_origin'), '/').'/cuenta/lista-de-espera';
+        } elseif (in_array($notice, [CustomerNotice::AppointmentReminderFirst, CustomerNotice::AppointmentReminderSecond], true)) {
+            $variables['place'] = ($details['place'] ?? '') ?: (string) __('notices.place_pending', [], 'es');
+            $variables['perfumes'] = ($details['perfumes'] ?? '') ?: (string) __('notices.perfumes_pending', [], 'es');
         } elseif ($notice === CustomerNotice::OrderReady) {
             $variables['balance'] = number_format((int) $details['balance'], 0, ',', '.');
         } elseif ($notice === CustomerNotice::PaymentSucceeded) {
