@@ -36,17 +36,7 @@ function ownerOnly(int $ownerStatus): array
  */
 function ownerAndStaff(int $status): array
 {
-    return ['dueno' => $status, 'colaborador' => $status, 'cliente' => 403, 'visitante' => 401];
-}
-
-/**
- * Statuses of an endpoint the owner and the staff reach, each one over its own rows.
- *
- * @return array<string, int>
- */
-function ownerAndStaff(int $status): array
-{
-    return ['dueno' => $status, 'colaborador' => $status, 'cliente' => 403, 'visitante' => 401];
+    return ['dueno' => $status, 'colaborador' => $status, 'cliente' => 403, 'administrador' => 403, 'visitante' => 401];
 }
 
 /**
