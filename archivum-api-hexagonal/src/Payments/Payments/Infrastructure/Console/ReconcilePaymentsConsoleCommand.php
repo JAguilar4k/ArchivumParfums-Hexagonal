@@ -17,7 +17,7 @@ use Src\Payments\Payments\Infrastructure\Tenancy\PaymentEventBusinessContext;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\Exceptions\DomainException;
 
-#[Signature('archivum:reconcile-payments {--limit=500}')]
+#[Signature('archivum:reconcile-payments {--limit=500} {--pending}')]
 final class ReconcilePaymentsConsoleCommand extends Command
 {
     /** Describe the command in Spanish for the command list. */
@@ -31,7 +31,8 @@ final class ReconcilePaymentsConsoleCommand extends Command
     /**
      * Ask the provider about every pending payment that already waited for its notice, and then about every pending
      * refund it already accepted (#97), each one in a transaction of its own business. One the provider cannot answer
-     * for stays pending for the next run, and the others are still reviewed.
+     * for stays pending for the next run, and the others are still reviewed. With --pending it asks only about the
+     * pending payments, for the customer who waits on "procesando".
      */
     public function handle(PendingPayments $pendingPayments, PendingRefunds $pendingRefunds): int
     {
@@ -49,7 +50,11 @@ final class ReconcilePaymentsConsoleCommand extends Command
             $reconcilePayment = app(ReconcilePayment::class);
             $reconcileRefund = app(ReconcileRefund::class);
 
-            foreach ($pendingPayments->dueAt(now()->toDateTimeImmutable(), (int) $this->option('limit')) as $payment) {
+            $now = now()->toDateTimeImmutable();
+            $limit = (int) $this->option('limit');
+            $onlyPending = (bool) $this->option('pending');
+
+            foreach ($onlyPending ? $pendingPayments->pendingAt($now, $limit) : $pendingPayments->dueAt($now, $limit) as $payment) {
                 try {
                     $settled += (int) $reconcilePayment->execute(new ReconcilePaymentCommand($payment->paymentId, $payment->businessId));
                 } catch (DomainException $exception) {
@@ -63,7 +68,7 @@ final class ReconcilePaymentsConsoleCommand extends Command
                 }
             }
 
-            foreach ($pendingRefunds->dueAt(now()->toDateTimeImmutable(), (int) $this->option('limit')) as $refund) {
+            foreach ($onlyPending ? [] : $pendingRefunds->dueAt($now, $limit) as $refund) {
                 try {
                     $settledRefunds += (int) $reconcileRefund->execute(new ReconcileRefundCommand($refund->refundId, $refund->businessId));
                 } catch (DomainException $exception) {
@@ -82,6 +87,10 @@ final class ReconcilePaymentsConsoleCommand extends Command
 
         if ($unreviewed > 0) {
             $this->components->warn(trans_choice('payments.payments_not_reconciled', $unreviewed, ['count' => $unreviewed]));
+        }
+
+        if ($onlyPending) {
+            return self::SUCCESS;
         }
 
         $this->components->info(trans_choice('payments.refunds_reconciled', $settledRefunds, ['count' => $settledRefunds]));

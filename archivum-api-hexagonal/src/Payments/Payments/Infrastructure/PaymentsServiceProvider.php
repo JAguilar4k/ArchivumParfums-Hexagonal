@@ -118,9 +118,10 @@ final class PaymentsServiceProvider extends ServiceProvider
     }
 
     /**
-     * Let PaymentPolicy decide who reaches a payment (#104). Register the console command of the module and run it
-     * every five minutes, never twice at the same time: the reconciliation is the safety net for a notice of the
-     * provider that never arrived (#96).
+     * Let PaymentPolicy decide who reaches a payment (#104). Register the console command of the module: the
+     * reconciliation is the safety net for a notice of the provider that never arrived (#96). Every minute it asks
+     * about the pending payments, so a customer who waits on "procesando" sees the result within its two minutes, and
+     * every five minutes also about the expired payments and the refunds. No run overlaps the previous one of its kind.
      */
     public function boot(): void
     {
@@ -128,6 +129,9 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->commands([ReconcilePaymentsConsoleCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command(ReconcilePaymentsConsoleCommand::class, ['--pending'])
+                ->everyMinute()
+                ->withoutOverlapping(15);
             $schedule->command(ReconcilePaymentsConsoleCommand::class)
                 ->everyFiveMinutes()
                 ->withoutOverlapping(15);

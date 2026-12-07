@@ -331,7 +331,7 @@ it('R33: activates the pack through the reconciliation of #96 when no notice of 
     app(BusinessTransaction::class)->scope($business->business->id);
     $pack = DecantPackModel::query()->findOrFail((string) $bought->json('data.id'));
     expect($pack->status)->toBe('active')
-        ->and($pack->expires_at->equalTo(new DateTimeImmutable('2027-05-09T15:05:00-06:00')))->toBeTrue();
+        ->and($pack->expires_at->equalTo(new DateTimeImmutable('2027-05-09T15:01:00-06:00')))->toBeTrue();
     assertDatabaseHas('payments', ['id' => $bought->json('data.pago.id'), 'status' => 'succeeded']);
 });
 

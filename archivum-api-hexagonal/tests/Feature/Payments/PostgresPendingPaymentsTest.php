@@ -38,9 +38,9 @@ it('R39: reads for 24 hours the expired payments of expired orders and packs, an
     $lateForPack = StoredPayments::forPack($business, StoredPacks::create($business, ['status' => 'expired', 'expires_at' => now()])['pack_id'], 'expired');
     $lateForOrder = StoredPayments::create($business, StoredOrders::create($business, 'expired')['order'], 'expired');
 
-    // Each one first waits five minutes for its notice, as a pending payment does.
-    expect(paymentsDueAt('2026-11-10T15:04:59-06:00'))->toBe([])
-        ->and(paymentsDueAt('2026-11-10T15:05:00-06:00'))->toEqualCanonicalizing([$pending->id, $lateForPack->id, $lateForOrder->id])
+    // Each one first waits one minute for its notice, as a pending payment does.
+    expect(paymentsDueAt('2026-11-10T15:00:59-06:00'))->toBe([])
+        ->and(paymentsDueAt('2026-11-10T15:01:00-06:00'))->toEqualCanonicalizing([$pending->id, $lateForPack->id, $lateForOrder->id])
         ->and(paymentsDueAt('2026-11-11T14:59:59-06:00'))->toEqualCanonicalizing([$pending->id, $lateForPack->id, $lateForOrder->id])
         // A day after the expiry closed them, only the pending payment is still read.
         ->and(paymentsDueAt('2026-11-11T15:00:00-06:00'))->toBe([$pending->id]);

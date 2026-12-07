@@ -473,7 +473,7 @@ it('R39: asks about the payment the expiry closed for 24 hours, and it stays exp
     runTheLateChargeReconciliation();
     Http::assertNothingSent();
 
-    // Five minutes after the expiry, ONVO answers that nobody paid the checkout: nothing changes.
+    // Once it waited, ONVO answers that nobody paid the checkout: nothing changes.
     reconcileAfterTheLateCharge();
     Http::assertSentCount(1);
 
@@ -702,7 +702,7 @@ it('R39: asks about the payment the expiry of the pack closed for 24 hours, and 
     runTheLateChargeReconciliation();
     Http::assertNothingSent();
 
-    // Five minutes after the expiry, ONVO answers that nobody paid the checkout: nothing changes.
+    // Once it waited, ONVO answers that nobody paid the checkout: nothing changes.
     reconcileAfterTheLateCharge();
     Http::assertSentCount(1);
 

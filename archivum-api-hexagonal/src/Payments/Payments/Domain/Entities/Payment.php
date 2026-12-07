@@ -20,7 +20,7 @@ use Src\Shared\Domain\ValueObjects\Colones;
 final class Payment
 {
     /** Minutes a pending charge waits for the provider's notice before the reconciliation asks the provider itself (#96). */
-    public const int MINUTES_FOR_THE_NOTICE = 5;
+    public const int MINUTES_FOR_THE_NOTICE = 1;
 
     /**
      * Hours after the expiry of its order or its pack closed it that the reconciliation still asks about an expired
