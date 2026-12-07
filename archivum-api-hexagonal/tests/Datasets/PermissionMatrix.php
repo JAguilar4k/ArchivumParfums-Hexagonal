@@ -104,6 +104,10 @@ function permissionMatrixRows(): array
             'editar una botella' => ['PATCH', 'api/v1/panel/botellas/{botella}', [], ownerOnly(200)],
             'ver los movimientos de una botella' => ['GET', 'api/v1/panel/botellas/{botella}/movimientos', [], ownerOnly(200)],
             'ajustar una botella' => ['POST', 'api/v1/panel/botellas/{botella}/ajustes', ['ml' => -1, 'motivo' => 'Prueba de la matriz de permisos'], ownerOnly(201)],
+            'listar proveedores' => ['GET', 'api/v1/panel/proveedores', [], ownerOnly(200)],
+            'registrar un proveedor' => ['POST', 'api/v1/panel/proveedores', ['nombre' => 'Proveedor de la matriz'], ownerOnly(201)],
+            'ver un proveedor' => ['GET', 'api/v1/panel/proveedores/{proveedor}', [], ownerOnly(200)],
+            'editar un proveedor' => ['PATCH', 'api/v1/panel/proveedores/{proveedor}', ['activo' => false], ownerOnly(200)],
         ],
         'ver citas' => [
             'listar mis citas' => ['GET', 'api/v1/cuenta/citas', [], customerOnly(200)],

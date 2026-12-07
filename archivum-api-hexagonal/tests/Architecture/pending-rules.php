@@ -27,10 +27,7 @@ return [
     'R17' => 'avance-2: #138',
     'R18' => 'avance-1: #25, #33, #47, #62',
     'R27' => 'entrega-final: #177; #87 comprueba líneas ya recibidas',
-    'R41' => 'entrega-final: #170, #171, #172',
-    'R42' => 'entrega-final: #170, #176, #177',
     'R43' => 'entrega-final: #175, #178',
-    'R44' => 'entrega-final: #170, #177',
     'R47' => 'entrega-final: #167, #168, #169',
     'R53' => 'avance-1: #44',
 ];

@@ -352,7 +352,7 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | `/panel/citas` | Listar (el colaborador solo ve las suyas) y crear en nombre de un cliente; `{cita}/asistencia` y `{cita}/cancelacion` |
 | `/panel/perfumes`, `/panel/perfumes/{perfume}/presentaciones` | CRUD |
 | `/panel/botellas` | CRUD, `{botella}/ajustes` y `{botella}/movimientos` |
-| `/panel/proveedores` | CRUD |
+| `/panel/proveedores` | Listar, ver, registrar, editar y desactivar (solo el dueño) |
 | `/panel/importaciones` | Subir, ver la vista previa y `{importacion}/confirmacion` |
 | `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago` y `{orden}/recepcion` |
 | `/panel/pedidos` | Listar y ver; `{pedido}/lineas/{linea}/no-disponible`, `{pedido}/listo`, `{pedido}/entrega`, `{pedido}/pagos-manuales` y `{pedido}/reembolsos` |
@@ -418,7 +418,7 @@ Configurables por tienda en `businesses.settings`, salvo los marcados como fijos
 | Pedido o paquete sin pagar | Vence a los 30 min | Supuesto |
 | Recordatorios de cita | 24 h y 2 h antes | Supuesto |
 | Paquete inicial | 5 decants de 5 ml, 180 días | Supuesto |
-| Tiempo de entrega del proveedor | 21 días | Entrevista |
+| Tiempo de entrega del proveedor | 21 días (valor fijo por defecto) | Entrevista |
 | Tiempo máximo de la IA | 10 s (fijo) | Supuesto |
 | Pasarela por defecto | ONVO | Supuesto |
 | Tipo de cambio para PayPal | Configurable; opcional tomarlo del BCCR | Supuesto |

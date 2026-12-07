@@ -55,7 +55,9 @@ final class MatrixResources
                 ->where('members.business_id', self::BUSINESS)->where('users.email', self::ACCOUNTS['colaborador'])->value('members.id');
             $packPlan = DB::table('decant_pack_plans')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             $service = DB::table('services')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
+            $supplier = DB::table('suppliers')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             assert(is_object($variant) && is_string($bottle) && is_string($customer) && is_string($person) && is_string($packPlan) && is_string($service));
+            assert(is_string($supplier));
 
             $order = OrderModel::factory()->create([
                 'business_id' => self::BUSINESS, 'customer_id' => $customer, 'status' => 'confirmed',
@@ -102,6 +104,7 @@ final class MatrixResources
                 'persona' => $person,
                 'paquete' => $packPlan,
                 'servicio' => $service,
+                'proveedor' => $supplier,
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
                 'entrada' => $entry,
