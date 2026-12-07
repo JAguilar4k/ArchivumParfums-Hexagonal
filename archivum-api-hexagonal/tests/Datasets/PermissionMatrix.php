@@ -152,6 +152,7 @@ function permissionMatrixRows(): array
         ],
         'reportes e ingresos' => [
             'consultar los ingresos' => ['GET', 'api/v1/panel/reportes/ingresos', [], ownerOnly(422)],
+            'consultar los perfumes más vendidos' => ['GET', 'api/v1/panel/reportes/mas-vendidos', [], ownerOnly(422)],
         ],
         'administrar las tiendas de la plataforma' => [
             'listar las tiendas' => ['GET', 'api/v1/plataforma/tiendas', [], platformAdminOnly(200)],
