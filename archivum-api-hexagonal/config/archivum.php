@@ -21,6 +21,10 @@ return [
 
     'notifications' => [
         'channels' => env('ARCHIVUM_NOTIFICATION_CHANNELS', 'mail,app'),
+        'retry' => [
+            'tries' => 4,
+            'backoff' => [60, 300, 900],
+        ],
     ],
 
     'whatsapp' => [

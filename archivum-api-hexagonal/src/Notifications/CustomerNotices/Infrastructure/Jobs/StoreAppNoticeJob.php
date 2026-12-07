@@ -6,38 +6,17 @@ namespace Src\Notifications\CustomerNotices\Infrastructure\Jobs;
 
 use Illuminate\Support\Facades\DB;
 use Src\Notifications\CustomerNotices\Infrastructure\NoticeText;
-use Src\Shared\Domain\ValueObjects\CustomerNotice;
-use Src\Shared\Infrastructure\Queue\IdempotentJob;
-use Src\Shared\Infrastructure\Queue\ScopeJobToBusiness;
+use Src\Notifications\CustomerNotices\Infrastructure\Queue\CustomerNoticeJob;
 
 /** Leave a notice for the customer to read in the app. */
-final class StoreAppNoticeJob extends IdempotentJob
+final class StoreAppNoticeJob extends CustomerNoticeJob
 {
-    /** @param array<string, string> $details */
-    public function __construct(
-        public readonly CustomerNotice $notice,
-        public readonly string $businessId,
-        public readonly string $customerId,
-        public readonly string $reference,
-        public readonly array $details,
-    ) {}
-
-    public function uniqueId(): string
-    {
-        return $this->notice->value.':'.$this->businessId.':'.$this->reference;
-    }
-
-    /** @return list<ScopeJobToBusiness> */
-    public function middleware(): array
-    {
-        return [new ScopeJobToBusiness($this->businessId)];
-    }
+    protected const string CHANNEL = 'app';
 
     public function handle(): void
     {
         $text = NoticeText::of($this->notice, $this->reference, $this->details);
 
-        // The unique key of the table keeps one notice of each type and reference, however many times the job runs.
         DB::table('customer_notifications')->insertOrIgnore([
             'business_id' => $this->businessId,
             'customer_id' => $this->customerId,
