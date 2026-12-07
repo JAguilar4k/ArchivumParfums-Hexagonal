@@ -488,6 +488,10 @@ tests/       Pruebas unitarias, de funcionalidad y de arquitectura
 
 La arquitectura se describe en [docs/architecture.md](../docs/architecture.md).
 
+## Avisos al cliente
+
+`ARCHIVUM_NOTIFICATION_CHANNELS` elige los canales de los avisos, separados por comas: `mail` (correo) y `app` (avisos en la aplicación). Por defecto usa los dos. Los trabajos salen por la cola, así que en desarrollo hace falta `php artisan queue:work`; con `MAIL_MAILER=log` el correo queda en `storage/logs/laravel.log`.
+
 ## Confirmaciones por WhatsApp
 
 En el archivo local `.env` de la API, configura `TWILIO_SID` con el Account SID, `TWILIO_TOKEN` con el Auth Token y `TWILIO_WHATSAPP_FROM` con el remitente de WhatsApp. Conserva las credenciales y los teléfonos fuera de Git.

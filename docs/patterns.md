@@ -21,7 +21,7 @@ Todo módulo los usa desde su primer issue.
 | DTO / Command | Application | `Application/DTOs` | Cruzar capas con datos simples, sin `Request` ni modelos |
 | Inyección de dependencias | Infrastructure | El service provider de cada módulo, en `Infrastructure` | Elegir el adaptador de cada puerto en un solo lugar |
 | Cadena de responsabilidad | Infrastructure | Los middleware HTTP, en `Infrastructure/Http` | Tratar cada petición antes y después del controlador |
-| Strategy (adaptador intercambiable) | Infrastructure | `CustomerNoticesServiceProvider` elige los adaptadores de `CustomerNotifier` y `WhatsAppSender` según la configuración del sandbox (#166) | Conservar los casos de uso al cambiar la implementación del envío |
+| Strategy (adaptador intercambiable) | Infrastructure | `CustomerNoticesServiceProvider` elige los canales de `CustomerNotifier` (#161) y el adaptador de `WhatsAppSender` (#166) según la configuración | Conservar los casos de uso al cambiar la implementación del envío |
 | Null Object | Infrastructure | `NullCustomerNotifier` y `NullWhatsAppSender`, en `Notifications/CustomerNotices/Infrastructure` (#166) | Registrar la omisión después de confirmar una operación o al ejecutar un aviso encolado cuando falta configuración válida |
 
 ## Patrones previstos
@@ -35,7 +35,7 @@ Llegan con el módulo que los necesita.
 | Policy | Las policies de Laravel en la `Infrastructure` de cada módulo, registradas en su provider (#104) | Decidir por rol y por propiedad del recurso; lo ajeno responde 404 |
 | Estado como enum con transiciones | `Domain/ValueObjects` de `Scheduling/Appointments` y `Sales/Orders` | Impedir un cambio de estado inválido |
 | Observer (eventos de dominio) | El evento en `Domain`; sus oyentes en `Infrastructure` de cada módulo (#155, #163, #182) | Avisar a otros contextos sin acoplarlos |
-| Strategy | Los adaptadores de correo y notificación en la app para `CustomerNotifier` (#161) y la pasarela de cada tienda con `PaymentGateways` (#88) | Cambiar de canal o de pasarela sin tocar el caso de uso |
+| Strategy | La pasarela de cada tienda con `PaymentGateways` (#88) | Cambiar de pasarela sin tocar el caso de uso |
 | Clave de idempotencia | El registro único de cada evento de webhook, en `Payments/Payments/Infrastructure` (#95) | Que un webhook repetido no confirme dos veces el mismo pago |
 | Restricción en la base como guardia de concurrencia | Los repositorios de `Scheduling/Appointments`, `Decants/Bottles` y `Decants/Packs`, en `Infrastructure/Persistence` | Que dos peticiones simultáneas no rompan una regla ([ADR 0010](adr/0010-concurrency-guaranteed-in-postgresql.md)) |
 

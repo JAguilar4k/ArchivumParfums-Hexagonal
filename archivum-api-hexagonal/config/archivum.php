@@ -9,6 +9,20 @@ return [
         'password' => env('OPS_PASSWORD'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Channels of the notices to the customers
+    |--------------------------------------------------------------------------
+    |
+    | Where each notice goes, separated by commas: mail, app. WhatsApp joins
+    | them when its Twilio settings below are complete (#161, #166).
+    |
+    */
+
+    'notifications' => [
+        'channels' => env('ARCHIVUM_NOTIFICATION_CHANNELS', 'mail,app'),
+    ],
+
     'whatsapp' => [
         'sid' => env('TWILIO_SID'),
         'token' => env('TWILIO_TOKEN'),

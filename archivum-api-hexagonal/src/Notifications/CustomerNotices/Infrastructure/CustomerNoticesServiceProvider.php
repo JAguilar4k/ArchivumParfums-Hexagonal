@@ -24,9 +24,11 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->app->bind(CustomerNotifier::class, fn (): CustomerNotifier => $this->twilioSettings() === null
-            ? new NullCustomerNotifier
-            : new QueuedCustomerNotifier);
+        $this->app->bind(CustomerNotifier::class, function (): CustomerNotifier {
+            $channels = $this->channels();
+
+            return $channels === [] ? new NullCustomerNotifier : new QueuedCustomerNotifier($channels);
+        });
 
         $this->app->bind(WhatsAppSender::class, function (): WhatsAppSender {
             $settings = $this->twilioSettings();
@@ -35,6 +37,21 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
                 ? new NullWhatsAppSender
                 : new TwilioWhatsAppSender($settings['sid'], $settings['token'], $settings['from'], $settings['testNumbers'], $settings['contentSids']);
         });
+    }
+
+    /**
+     * The channels of ARCHIVUM_NOTIFICATION_CHANNELS, and WhatsApp when Twilio is configured (#166).
+     *
+     * @return list<'mail'|'app'|'whatsapp'>
+     */
+    private function channels(): array
+    {
+        $configured = array_map(trim(...), explode(',', (string) config('archivum.notifications.channels')));
+
+        return array_values(array_filter(
+            array_keys(QueuedCustomerNotifier::JOBS),
+            fn (string $channel): bool => $channel === 'whatsapp' ? $this->twilioSettings() !== null : in_array($channel, $configured, true),
+        ));
     }
 
     /**

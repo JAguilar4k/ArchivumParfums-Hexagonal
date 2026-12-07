@@ -32,7 +32,6 @@ return [
     'R42' => 'entrega-final: #170, #176, #177',
     'R43' => 'entrega-final: #175, #178',
     'R44' => 'entrega-final: #170, #177',
-    'R45' => 'entrega-final: #161, #162, #163, #164, #196',
     'R47' => 'entrega-final: #167, #168, #169',
     'R53' => 'avance-1: #44',
 ];
