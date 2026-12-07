@@ -35,7 +35,7 @@ if ! grep -q '^APP_KEY=base64:' .env; then
 fi
 [[ -L public/storage ]] || php artisan storage:link
 php artisan migrate --database=pgsql_admin --force
-# La API no tiene vistas, así que se guardan en caché solo la configuración, los eventos y las rutas.
+# Guarda la configuración, los eventos y las rutas en caché para producción.
 php artisan config:cache
 php artisan event:cache
 php artisan route:cache
