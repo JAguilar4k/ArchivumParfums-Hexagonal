@@ -26,6 +26,7 @@ Un identificador de la **URL** que apunta a otra tienda o a otro cliente respond
 El dominio filtra cada pedido antes de usar Gemini o el respaldo por reglas. El filtro reconoce señales claras de otros idiomas, compara insultos en español e inglés por palabra completa y detecta frases típicas de inyección. La detección local admite textos ambiguos, marcas y nombres de perfumes. Gemini trata el mensaje como una descripción, recomienda solo perfumes de la lista que recibe y señala los pedidos claramente fuera de tema.
 
 Los rechazos devuelven 422 `texto-recomendacion-invalido` y un mensaje para reformular la solicitud, sin reproducir el texto del cliente. La API sigue comprobando los identificadores sugeridos contra el catálogo de la tienda. `RecommendationTextFilterTest`, `RecommendPerfumesTest`, `LaravelAiRecommenderTest` y `RecommendationEndpointTest` cubren estas decisiones.
+
 ## Salida HTTP a Hacienda
 
 El comando `archivum:refresh-exchange-rate` consulta por HTTPS únicamente `api.hacienda.go.cr/indicadores/tc/dolar`. La dirección es fija, la solicitud no lleva credenciales ni datos de tiendas y el cliente rechaza redirecciones. La conexión tiene un límite de dos segundos y cada intento, de tres segundos. Se permite un reintento.
