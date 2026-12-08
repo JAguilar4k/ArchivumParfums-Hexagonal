@@ -68,8 +68,13 @@ final readonly class RequestRefund
         }
 
         $this->transaction->run(function () use ($id, $answer): void {
-            [$refund, $payment] = $this->settlement->lock($id) ?? [null, null];
-            if ($refund !== null && $payment !== null && $refund->status === 'pending') {
+            $locked = $this->settlement->lock($id);
+            if ($locked === null) {
+                return;
+            }
+
+            [$refund, $payment] = $locked;
+            if ($refund->status === 'pending') {
                 $this->settlement->apply($refund, $payment, $answer);
             }
         });
@@ -86,8 +91,13 @@ final readonly class RequestRefund
      */
     private function attempt(RefundId $id): ?array
     {
-        [$refund, $payment] = $this->settlement->lock($id) ?? [null, null];
-        if ($refund === null || $payment === null || $refund->status !== 'pending') {
+        $locked = $this->settlement->lock($id);
+        if ($locked === null) {
+            return null;
+        }
+
+        [$refund, $payment] = $locked;
+        if ($refund->status !== 'pending') {
             return null;
         }
 
