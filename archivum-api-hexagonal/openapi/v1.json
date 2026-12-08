@@ -10854,6 +10854,17 @@
                         }
                     },
                     {
+                        "name": "precio_minimo",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0
+                        }
+                    },
+                    {
                         "name": "precio_maximo",
                         "in": "query",
                         "schema": {
@@ -10862,6 +10873,21 @@
                                 "null"
                             ],
                             "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "precio_asc",
+                                "precio_desc",
+                                null
+                            ]
                         }
                     },
                     {
@@ -11009,6 +11035,9 @@
                                                     "type": "integer",
                                                     "description": "Total number of items being paginated.",
                                                     "minimum": 0
+                                                },
+                                                "precio_tope": {
+                                                    "type": "integer"
                                                 }
                                             },
                                             "required": [
@@ -11019,7 +11048,8 @@
                                                 "path",
                                                 "per_page",
                                                 "to",
-                                                "total"
+                                                "total",
+                                                "precio_tope"
                                             ]
                                         }
                                     },
@@ -11156,6 +11186,57 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ShowcaseNotes"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tiendas/{tienda}/ocasiones": {
+            "get": {
+                "operationId": "catalog.showcase.occasions",
+                "summary": "List the occasions available for filtering the store's showcase",
+                "tags": [
+                    "Showcase"
+                ],
+                "parameters": [
+                    {
+                        "name": "tienda",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ShowcaseOccasions`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShowcaseOccasions"
                                 }
                             }
                         }
@@ -15352,6 +15433,21 @@
                     "data"
                 ],
                 "title": "ShowcaseNotes"
+            },
+            "ShowcaseOccasions": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "data"
+                ],
+                "title": "ShowcaseOccasions"
             },
             "ShowcasePerfume": {
                 "type": "object",

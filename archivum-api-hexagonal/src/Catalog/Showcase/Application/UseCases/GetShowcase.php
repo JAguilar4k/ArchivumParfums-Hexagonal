@@ -34,6 +34,7 @@ final readonly class GetShowcase
             $page->total,
             $page->page,
             $page->perPage,
+            $page->priceCeiling,
         );
     }
 }

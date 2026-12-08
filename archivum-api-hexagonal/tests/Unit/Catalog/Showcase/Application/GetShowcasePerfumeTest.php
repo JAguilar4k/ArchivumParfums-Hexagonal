@@ -20,7 +20,7 @@ function detailReader(): ShowcaseReader
     {
         public function page(ShowcaseFilters $filters): ShowcasePage
         {
-            return new ShowcasePage([], 0, 1, 20);
+            return new ShowcasePage([], 0, 1, 20, 0);
         }
 
         public function find(string $perfumeId): ?ShowcaseDetail
@@ -36,6 +36,11 @@ function detailReader(): ShowcaseReader
         }
 
         public function notes(): array
+        {
+            return [];
+        }
+
+        public function occasions(): array
         {
             return [];
         }

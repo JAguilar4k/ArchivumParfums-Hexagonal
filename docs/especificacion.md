@@ -93,6 +93,8 @@ Cada regla debería tener al menos una prueba que la nombre, y cada issue cita e
 - **R3.** Precio de un decant = precio de venta de la presentación de la botella ÷ ml de esa presentación × ml del decant, redondeado hacia arriba a ₡100. Ejemplo: botella de 100 ml a ₡10.000 → decant de 10 ml a ₡1.000.
 - **R4.** Tamaños de decant: 2, 5 y 10 ml (**supuesto**, configurable por tienda).
 - **R5.** Cada perfume guarda marca, nombre, concentración, familia olfativa, notas de salida, corazón y fondo, y etiquetas de momento del día (día, tarde, noche), clima (cálido, templado, frío) y ocasión. Las carga el dueño: el sistema no extrae datos de Fragrantica.
+
+  La vitrina publica los perfumes activos con al menos una presentación activa con precio de venta. Para filtrar y ordenar, el precio de un perfume es el de su presentación vendible más barata. Los límites del rango son inclusivos y el mínimo puede ser igual al máximo. El tope de la tienda es el mayor de esos precios entre todos sus perfumes publicados, o ₡0 si la vitrina está vacía. Las listas públicas de notas y ocasiones se obtienen de esos mismos perfumes, sin duplicados por mayúsculas y en orden alfabético español.
 - **R6.** El catálogo del proveedor se importa con el archivo exportado de su hoja (CSV o XLSX, máximo 5 MB). El dueño indica qué columna es marca, nombre, ml y costo, revisa una vista previa con errores por fila y confirma. La importación crea o actualiza perfumes, presentaciones y costos; nunca borra.
 
 ### Botellas para decants
@@ -297,9 +299,10 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 |---|---|---|
 | GET | `/tiendas/{tienda}` | Perfil de la tienda |
 | GET | `/tiendas/{tienda}/servicios` | Servicios agendables |
-| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants |
+| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros por texto, familia, nota, momento, clima, ocasión, rango de precios y disponibilidad de decants. Admite orden por precio e incluye el tope de la tienda |
 | GET | `/tiendas/{tienda}/perfumes/{perfume}` | Detalle con presentaciones y decants disponibles |
 | GET | `/tiendas/{tienda}/notas` | Notas de salida, corazón y fondo de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `nota` |
+| GET | `/tiendas/{tienda}/ocasiones` | Ocasiones de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `ocasion` |
 | GET | `/tiendas/{tienda}/disponibilidad` | Franjas libres por servicio, fecha y, opcional, persona |
 | GET | `/tiendas/{tienda}/paquetes` | Paquetes de decants a la venta |
 | POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones. Incluye familia y foto del catálogo, con sus variantes cuando están disponibles |

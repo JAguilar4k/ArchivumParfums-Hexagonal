@@ -7,7 +7,7 @@ namespace Src\Catalog\Showcase\Application\DTOs;
 final readonly class ShowcasePage
 {
     /**
-     * One page of the showcase with the total that matched the filters.
+     * One page with the total that matched the filters and the unfiltered price ceiling of the store.
      *
      * @param  list<ShowcaseItem>  $items
      */
@@ -16,5 +16,6 @@ final readonly class ShowcasePage
         public int $total,
         public int $page,
         public int $perPage,
+        public int $priceCeiling,
     ) {}
 }

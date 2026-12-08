@@ -30,13 +30,26 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
     public function page(ShowcaseFilters $filters): ShowcasePage
     {
         $businessId = $this->context->current()->value;
-        $query = ShowcasePerfumeModel::query()
-            ->visible()
-            ->where('business_id', $businessId);
+        $prices = ShowcaseVariantModel::query()->sellable()
+            ->where('business_id', $businessId)
+            ->select('perfume_id')
+            ->selectRaw('min(sale_price)::bigint as price')
+            ->groupBy('perfume_id');
+        $query = $this->visiblePerfumes($businessId)
+            ->joinSub($prices, 'prices', 'prices.perfume_id', '=', 'perfumes.id')
+            ->select('perfumes.*');
 
+        $priceCeiling = (int) (clone $query)->max('prices.price');
         $this->filter($query, $filters);
 
         $total = $query->count();
+
+        match ($filters->order) {
+            ShowcaseFilters::PRICE_ASC => $query->orderBy('prices.price'),
+            ShowcaseFilters::PRICE_DESC => $query->orderByDesc('prices.price'),
+            default => null,
+        };
+
         $models = $query->with([
             'sellableVariants' => fn ($query) => $query->where('business_id', $businessId),
             'tags' => fn ($query) => $query->where('business_id', $businessId),
@@ -51,15 +64,14 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
             $total,
             $filters->page,
             $filters->perPage,
+            $priceCeiling,
         );
     }
 
     public function find(string $perfumeId): ?ShowcaseDetail
     {
         $businessId = $this->context->current()->value;
-        $model = ShowcasePerfumeModel::query()
-            ->visible()
-            ->where('business_id', $businessId)
+        $model = $this->visiblePerfumes($businessId)
             ->with([
                 'sellableVariants' => fn ($query) => $query->where('business_id', $businessId),
                 'tags' => fn ($query) => $query->where('business_id', $businessId),
@@ -106,18 +118,37 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
     public function notes(): array
     {
         $businessId = $this->context->current()->value;
-        $visible = ShowcasePerfumeModel::query()->visible()->where('business_id', $businessId);
-
         // Keep one stable spelling from the catalog for each case-insensitive note.
         $notes = ShowcaseNoteModel::query()
             ->where('business_id', $businessId)
-            ->whereIn('perfume_id', $visible->select('id'))
+            ->whereIn('perfume_id', $this->visiblePerfumes($businessId)->select('id'))
             ->selectRaw('min(note COLLATE "C") as note')
             ->groupByRaw('lower(note COLLATE "es-x-icu")')
             ->orderByRaw('min(note COLLATE "C") COLLATE "es-x-icu"')
             ->get();
 
         return array_values($notes->map(fn (ShowcaseNoteModel $note): string => $note->note)->all());
+    }
+
+    public function occasions(): array
+    {
+        $businessId = $this->context->current()->value;
+        $occasions = ShowcaseTagModel::query()
+            ->where('business_id', $businessId)
+            ->whereIn('perfume_id', $this->visiblePerfumes($businessId)->select('id'))
+            ->where('kind', 'occasion')
+            ->selectRaw('min(value COLLATE "C") as value')
+            ->groupByRaw('lower(value COLLATE "es-x-icu")')
+            ->orderByRaw('min(value COLLATE "C") COLLATE "es-x-icu"')
+            ->get();
+
+        return array_values($occasions->map(fn (ShowcaseTagModel $tag): string => $tag->value)->all());
+    }
+
+    /** @return Builder<ShowcasePerfumeModel> */
+    private function visiblePerfumes(string $businessId): Builder
+    {
+        return ShowcasePerfumeModel::query()->visible()->where('business_id', $businessId);
     }
 
     /**
@@ -194,16 +225,12 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
             }
         }
 
+        if ($filters->minPrice !== null) {
+            $query->where('prices.price', '>=', $filters->minPrice);
+        }
+
         if ($filters->maxPrice !== null) {
-            $query->whereExists(
-                fn (QueryBuilder $variants) => $variants->selectRaw('1')
-                    ->from('perfume_variants as priced')
-                    ->whereColumn('priced.perfume_id', 'perfumes.id')
-                    ->whereColumn('priced.business_id', 'perfumes.business_id')
-                    ->where('priced.is_active', true)
-                    ->whereNotNull('priced.sale_price')
-                    ->where('priced.sale_price', '<=', $filters->maxPrice),
-            );
+            $query->where('prices.price', '<=', $filters->maxPrice);
         }
 
         if ($filters->withDecants) {
