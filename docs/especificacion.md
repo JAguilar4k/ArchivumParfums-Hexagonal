@@ -158,7 +158,7 @@ Estas precisiones de R32–R35 fueron confirmadas por la persona responsable el 
 ### Pagos
 
 - **R36.** Dos pasarelas intercambiables por configuración, detrás de un mismo puerto: ONVO Pay (tarjeta y SINPE Móvil) y PayPal (tarjeta). La tienda define la pasarela preseleccionada y el cliente puede elegir la otra al pagar.
-- **R37.** Los precios están en colones. La API estándar de PayPal no acepta colones (CRC no está en su lista de monedas), así que con PayPal se cobra en USD con un tipo de cambio configurable y se guardan ambos montos. Se redondea al centavo más cercano, con medio centavo hacia arriba; la conversión vive en el adaptador.
+- **R37.** Los precios están en colones. PayPal cobra en USD con el tipo de cambio de venta del BCCR publicado por Hacienda para el día en `America/Costa_Rica`. Si falta el dato del día, se usa el último valor guardado con fecha de hace menos de tres días calendario. Luego se usa el respaldo manual de la tienda. Si tampoco existe, el cobro devuelve el error de tipo de cambio. Se guardan ambos montos y el tipo de cambio aplicado. El adaptador redondea al centavo más cercano, con medio centavo hacia arriba.
 - **R38.** Un pago cambia de estado solo con un webhook cuyo origen se verificó (ONVO: firma del encabezado `X-Onvo-Signature`; PayPal: verificación de firma) y que se procesa una sola vez (id de evento único por pasarela). Al volver del pago, el navegador solo muestra "procesando".
 - **R39.** Una tarea periódica concilia los pagos pendientes con la API de la pasarela, para que el estado del pedido siempre coincida con el del proveedor.
 - **R40.** Los reembolsos se registran ligados al pago original, se piden por la API de la pasarela en sandbox y se confirman por webhook o conciliación.
@@ -167,7 +167,7 @@ Para **Investigación 1**, el enunciado específico exige confirmación por cons
 
 Si se confirma un cobro después de cancelar o vencer el pedido, se registra el importe y se solicita su reembolso completo, sin cambiar el estado del pedido ni volver a reservar ml. Una orden PayPal solamente aprobada todavía no se captura cuando el pedido local ya está cancelado o vencido. Este tratamiento de la carrera de pago fue confirmado el 25/10/2026.
 
-Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron confirmadas por la persona responsable en esta conversación, el 24 y el 25/10/2026. No autorizan dinero real ni la integración de extras.
+La persona responsable confirmó estas precisiones de R7, R10, R24, R29–R31 y de los reembolsos, junto con el redondeo de R37, el 24 y el 25/10/2026. Confirmó el uso de Hacienda y los respaldos de R37 el 08/12/2026. Los cobros se mantienen en modo de prueba.
 
 ### Proveedores
 
@@ -429,7 +429,7 @@ Configurables por tienda en `businesses.settings`, salvo los marcados como fijos
 | Tiempo de entrega del proveedor | 21 días (valor fijo por defecto) | Entrevista |
 | Tiempo máximo de la IA | 10 s (fijo) | Supuesto |
 | Pasarela por defecto | ONVO | Supuesto |
-| Tipo de cambio para PayPal | Configurable; opcional tomarlo del BCCR | Supuesto |
+| Tipo de cambio para PayPal | Venta del BCCR publicada por Hacienda, con respaldo guardado y respaldo manual (R37) | Decisión del 08/12/2026 |
 | Horario de ejemplo en seeders | Martes y jueves 17:00–20:00, sábado 9:00–13:00 | Supuesto: hoy no tiene horario fijo |
 
 ## 11. Extras

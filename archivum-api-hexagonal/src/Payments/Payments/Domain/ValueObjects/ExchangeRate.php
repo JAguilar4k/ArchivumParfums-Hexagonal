@@ -22,4 +22,13 @@ final readonly class ExchangeRate
         }
         $this->scaled = $scaled;
     }
+
+    public static function fromNumber(float $value): self
+    {
+        if (! is_finite($value) || $value < 0.000001 || $value > 999999999.999999) {
+            throw new InvalidValueException('payments.invalid_exchange_rate');
+        }
+
+        return new self(number_format($value, 6, '.', ''));
+    }
 }

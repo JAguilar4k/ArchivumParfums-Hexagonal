@@ -12383,6 +12383,34 @@
                                 "type": [
                                     "number",
                                     "null"
+                                ],
+                                "description": "Respaldo si la API no responde."
+                            },
+                            "tipo_cambio_vigente": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Tipo de cambio de venta aplicado a PayPal. Fecha de publicaci\u00f3n en Costa Rica o null si el respaldo es manual.",
+                                "properties": {
+                                    "valor": {
+                                        "type": "number"
+                                    },
+                                    "fecha": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date"
+                                    },
+                                    "fuente": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "valor",
+                                    "fecha",
+                                    "fuente"
                                 ]
                             }
                         },
@@ -12396,7 +12424,8 @@
                             "vencimiento_sin_pago_minutos",
                             "recordatorios_horas",
                             "pasarela_por_defecto",
-                            "tipo_cambio_usd"
+                            "tipo_cambio_usd",
+                            "tipo_cambio_vigente"
                         ]
                     }
                 },
@@ -14703,6 +14732,12 @@
                             "onvo",
                             "paypal"
                         ]
+                    },
+                    "tipo_cambio_vigente": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -14711,7 +14746,8 @@
                     "logo_url",
                     "lugar_cita",
                     "zona_horaria",
-                    "pasarela_por_defecto"
+                    "pasarela_por_defecto",
+                    "tipo_cambio_vigente"
                 ],
                 "title": "PublicBusiness"
             },

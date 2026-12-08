@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -28,6 +29,7 @@ use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
+use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
@@ -433,6 +435,31 @@ it('R36: abandons a PayPal approval without capturing it', function (): void {
     assertDatabaseHas('orders', ['id' => $order->id, 'paid' => 0]);
     Http::assertSentCount(3);
     Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/capture'));
+});
+
+it('charges in USD with the Hacienda sale rate when the store has no manual rate', function (): void {
+    travelTo(new DateTimeImmutable('2026-12-09T05:59:59Z'));
+    $business = actingAsCustomer();
+    $order = StoredOrders::create($business)['order'];
+    $business->business->update(['settings' => ['default_gateway' => 'paypal']]);
+    Http::fake([
+        'api.hacienda.go.cr/indicadores/tc/dolar' => Http::response([
+            'venta' => ['fecha' => '2026-12-08', 'valor' => 445.79],
+            'compra' => ['fecha' => '2026-12-08', 'valor' => 440.36],
+        ]),
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response(['id' => 'order-paypal', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-paypal']]], 201),
+    ]);
+
+    expect(Artisan::call('archivum:refresh-exchange-rate'))->toBe(0);
+    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')
+        ->assertCreated()
+        ->assertJsonPath('data.moneda_cobrada', 'USD')
+        ->assertJsonPath('data.monto_cobrado', 1682);
+
+    app(BusinessTransaction::class)->scope($business->business->id);
+    assertDatabaseHas('payments', ['order_id' => $order->id, 'exchange_rate' => '445.790000', 'charged_amount' => 1682]);
+    Http::assertSentCount(3);
 });
 
 it('returns 422 for SINPE on PayPal or an unset conversion rate', function (bool $withRate): void {

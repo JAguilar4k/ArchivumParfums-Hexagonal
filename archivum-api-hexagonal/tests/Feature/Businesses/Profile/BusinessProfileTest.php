@@ -10,6 +10,7 @@ use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
+use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
@@ -62,7 +63,34 @@ it('shows the profile of the business of the session with the default settings',
             'recordatorios_horas' => [24, 2],
             'pasarela_por_defecto' => 'onvo',
             'tipo_cambio_usd' => null,
+            'tipo_cambio_vigente' => null,
         ]);
+});
+
+it('shows the effective sale rate and ignores attempts to overwrite it', function () {
+    travelTo(new DateTimeImmutable('2026-12-08T18:00:00Z'));
+    DB::table('daily_exchange_rates')->insert(['date' => '2026-12-08', 'sell' => '445.79', 'buy' => '440.36', 'source' => 'hacienda']);
+
+    patchJson(PROFILE_ENDPOINT, ['ajustes' => [
+        'tipo_cambio_usd' => 500,
+        'tipo_cambio_vigente' => ['valor' => 600, 'fecha' => null, 'fuente' => 'manual'],
+    ]])->assertOk();
+
+    getJson(PROFILE_ENDPOINT)
+        ->assertOk()
+        ->assertJsonPath('data.ajustes.tipo_cambio_usd', 500)
+        ->assertJsonPath('data.ajustes.tipo_cambio_vigente', ['valor' => 445.79, 'fecha' => '2026-12-08', 'fuente' => 'hacienda']);
+    expect(storedSettingsOf(TwoBusinesses::FIRST))->toBe(['usd_exchange_rate' => 500]);
+});
+
+it('shows the manual fallback when only an expired rate is stored', function () {
+    travelTo(new DateTimeImmutable('2026-12-08T18:00:00Z'));
+    DB::table('daily_exchange_rates')->insert(['date' => '2026-12-05', 'sell' => '445.79', 'buy' => '440.36', 'source' => 'hacienda']);
+    patchJson(PROFILE_ENDPOINT, ['ajustes' => ['tipo_cambio_usd' => 512.5]])->assertOk();
+
+    getJson(PROFILE_ENDPOINT)
+        ->assertOk()
+        ->assertJsonPath('data.ajustes.tipo_cambio_vigente', ['valor' => 512.5, 'fecha' => null, 'fuente' => 'manual']);
 });
 
 it('changes only the fields sent and stores only the settings that differ from the defaults', function () {

@@ -14,15 +14,17 @@ use Src\Businesses\PublicProfile\Application\DTOs\PublicBusinessView;
 final class PublicBusiness extends JsonResource
 {
     /** Wrap the public view of a business. */
-    public function __construct(private readonly PublicBusinessView $business)
-    {
+    public function __construct(
+        private readonly PublicBusinessView $business,
+        private readonly ?float $exchangeRate,
+    ) {
         parent::__construct($business);
     }
 
     /**
      * Expose the public profile and the gateway preselected at checkout.
      *
-     * @return array{nombre: string, slug: string, logo_url: string|null, lugar_cita: string|null, zona_horaria: string, pasarela_por_defecto: 'onvo'|'paypal'}
+     * @return array{nombre: string, slug: string, logo_url: string|null, lugar_cita: string|null, zona_horaria: string, pasarela_por_defecto: 'onvo'|'paypal', tipo_cambio_vigente: float|null}
      */
     public function toArray(Request $request): array
     {
@@ -33,6 +35,7 @@ final class PublicBusiness extends JsonResource
             'lugar_cita' => $this->business->appointmentPlace,
             'zona_horaria' => $this->business->timezone,
             'pasarela_por_defecto' => $this->business->defaultGateway,
+            'tipo_cambio_vigente' => $this->exchangeRate,
         ];
     }
 }
