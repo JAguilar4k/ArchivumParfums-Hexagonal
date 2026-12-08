@@ -30,9 +30,9 @@ it('R32: seeds the initial offer in both demo businesses through db seed, withou
             ->assertJsonPath('data.0.nombre', 'Descubrimiento')
             ->assertJsonPath('data.0.cantidad_decants', 5)
             ->assertJsonPath('data.0.ml_por_decant', 5)
-            ->assertJsonPath('data.0.precio', 40000)
+            ->assertJsonPath('data.0.precio', 9000)
             ->assertJsonPath('data.0.vigencia_dias', 180)
-            ->assertJsonPath('data.0.precio_maximo_por_ml', 2500);
+            ->assertJsonPath('data.0.precio_maximo_por_ml', 700);
 
         $this->scopeQueriesTo($businessId);
         expect(DecantPackPlanModel::query()->count())->toBe(1);
