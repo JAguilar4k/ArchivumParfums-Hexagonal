@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -75,14 +76,25 @@ it('requires an explicit test mode on the intent when checkout omits mode', func
     ['mode' => null],
 ]]);
 
-it('reports an explicit declined checkout as failed', function (): void {
-    Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['code' => 'declined'], 402)]);
+it('reports a checkout refusal as failed and logs only the status and error code', function (int $status, string $code, ?string $loggedCode): void {
+    $logged = [];
+    Log::listen(function (MessageLogged $message) use (&$logged): void {
+        $logged[] = [$message->level, $message->message, $message->context];
+    });
+    Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['code' => $code, 'detail' => 'Private provider details'], $status)]);
 
     $result = (new OnvoGateway('onvo_test_fake', 'https://example.test/r', 'https://example.test/c'))->create(new ChargeRequest('payment-1', 'business-1', 5_000));
 
-    expect($result->status)->toBe(PaymentStatus::Failed);
+    expect($result->status)->toBe(PaymentStatus::Failed)
+        ->and($result->checkoutUrl)->toBeNull();
+    expect($logged)->toBe([['warning', 'ONVO refused checkout creation.', ['http_status' => $status, 'error_code' => $loggedCode]]]);
     Http::assertSentCount(1);
-});
+})->with([
+    'invalid request' => [400, 'checkout.invalid_amount', 'checkout.invalid_amount'],
+    'decline' => [402, 'declined', 'declined'],
+    'unprocessable request with a malformed code' => [422, 'buyer@example.test', null],
+    'refusal with a key in the code field' => [400, 'onvo_test_fake', null],
+]);
 
 it('reports communication errors without retrying an uncertain checkout creation', function (): void {
     Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::failedConnection()]);

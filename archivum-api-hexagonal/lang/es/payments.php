@@ -15,6 +15,7 @@ return [
     'refresh_exchange_rate_description' => 'Guarda el tipo de cambio del dólar de hoy publicado por Hacienda.',
     'exchange_rate_not_refreshed' => 'Hacienda todavía no devolvió un tipo de cambio válido para hoy.',
     'invalid_amount' => 'El monto que devolvió la pasarela no coincide con el pago.',
+    'paypal_amount_above_limit' => 'El monto del cobro supera el máximo de PayPal. Elige otra pasarela o haz un pedido más pequeño.',
     'not_found' => 'El pago no existe.',
     'not_payable' => 'El pedido no tiene un monto que se pueda pagar en su estado actual.',
     'unknown_outcome' => 'El resultado del cobro aún no se conoce. Conserva la referencia y consulta su estado.',

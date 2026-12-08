@@ -135,17 +135,39 @@ it('R38: reads the stored payment without asking the provider or changing it, wh
         ->and($before[1]['paid'])->toBe(0);
 });
 
-it('records an explicit refusal while leaving the order unpaid', function (): void {
+it('records a failed checkout and allows another attempt with the same decant reservation', function (int $status): void {
     $business = actingAsCustomer();
-    $order = StoredOrders::create($business)['order'];
-    Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['code' => 'declined'], 402)]);
+    ['order' => $order, 'bottle' => $bottle] = StoredOrders::create($business, withDecant: true);
+    Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::sequence()
+        ->push(['code' => 'declined'], $status)
+        ->push(['id' => 'session-retry', 'url' => 'https://checkout.onvopay.com/pay/session-retry'], 201)]);
 
-    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')->assertCreated()->assertJsonPath('data.estado', 'fallido');
+    $endpoint = '/api/v1/cuenta/pedidos/'.$order->id.'/pagos';
+    $failed = postJson($endpoint)->assertCreated()->assertJsonPath('data.estado', 'fallido')->assertJsonPath('data.url_pago', null);
+    $retry = postJson($endpoint)->assertCreated()->assertJsonPath('data.estado', 'pendiente');
 
     app(BusinessTransaction::class)->scope($business->business->id);
-    assertDatabaseHas('payments', ['order_id' => $order->id, 'status' => 'failed']);
+    assertDatabaseHas('payments', ['id' => $failed->json('data.id'), 'order_id' => $order->id, 'status' => 'failed']);
+    assertDatabaseHas('payments', ['id' => $retry->json('data.id'), 'order_id' => $order->id, 'status' => 'pending']);
     assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'pending_payment', 'paid' => 0]);
-    Http::assertSentCount(1);
+    assertDatabaseHas('decant_bottles', ['id' => $bottle?->id, 'remaining_ml' => 100, 'reserved_ml' => 5]);
+    Http::assertSentCount(2);
+})->with([400, 402, 422]);
+
+it('answers 422 before creating a PayPal attempt for a charge above the Orders v2 limit', function (): void {
+    $business = actingAsCustomer();
+    $business->business->update(['settings' => ['default_gateway' => 'paypal', 'usd_exchange_rate' => 100]]);
+    $order = StoredOrders::create($business)['order'];
+    app(BusinessTransaction::class)->run($business->business->id, fn () => $order->update([
+        'subtotal' => 2_000_000_000, 'due_now' => 1_000_000_000, 'balance' => 1_000_000_000,
+    ]));
+
+    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')->assertUnprocessable()
+        ->assertJsonPath('detail', 'El monto del cobro supera el máximo de PayPal. Elige otra pasarela o haz un pedido más pequeño.');
+
+    app(BusinessTransaction::class)->scope($business->business->id);
+    assertDatabaseCount('payments', 0);
+    Http::assertNothingSent();
 });
 
 it('allows one retry after a failed intent and an expired checkout', function (): void {

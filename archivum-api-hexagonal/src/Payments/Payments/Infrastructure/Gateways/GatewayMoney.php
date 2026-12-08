@@ -33,7 +33,7 @@ final class GatewayMoney
             $cents++;
         }
 
-        if ($cents <= 0 || $cents > 2_147_483_647) {
+        if ($cents <= 0) {
             throw new InvalidValueException('payments.invalid_amount');
         }
 
