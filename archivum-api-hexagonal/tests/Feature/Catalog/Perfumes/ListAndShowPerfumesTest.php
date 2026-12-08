@@ -27,7 +27,7 @@ function listScenario(): array
     $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
     $scenario = [
         'oud' => StoredPerfumes::create($first, 'Tom Ford', 'Oud Wood', variants: [[5, 9500, 10000], [10, null, null]]),
-        'tobacco' => StoredPerfumes::create($first, 'Tom Ford', 'Tobacco Vanille', 'EDP'),
+        'tobacco' => StoredPerfumes::create($first, 'Tom Ford', 'Tobacco Vanille', 'EDP', photoPath: 'perfumes/tobacco.png'),
         'jazz' => StoredPerfumes::create($first, 'Maison Margiela', 'Replica Jazz Club', 'EDT', active: false),
         'theirs' => StoredPerfumes::create($second, 'Byredo', 'Gypsy Water', null),
     ];
@@ -86,6 +86,22 @@ it('searches a percent sign as text and not as a wildcard', function () {
     listScenario();
 
     expect(getJson(PANEL_PERFUMES.'?texto='.urlencode('%'))->assertOk()->json('data'))->toBe([]);
+});
+
+it('filters perfumes without a photo in the current business before paging', function () {
+    listScenario();
+
+    $firstPage = getJson(PANEL_PERFUMES.'?sin_foto=1&por_pagina=1')->assertOk()->assertJsonPath('meta.total', 2);
+    expect(array_column($firstPage->json('data'), 'nombre'))->toBe(['Replica Jazz Club']);
+    $next = (string) $firstPage->json('links.next');
+    expect($next)->toContain('sin_foto=1');
+    expect(array_column(getJson($next)->assertOk()->json('data'), 'nombre'))->toBe(['Oud Wood']);
+
+    $search = getJson(PANEL_PERFUMES.'?sin_foto=1&texto=tom%20ford')->assertOk();
+    expect(array_column($search->json('data'), 'nombre'))->toBe(['Oud Wood']);
+
+    getJson(PANEL_PERFUMES.'?sin_foto=0')->assertOk()->assertJsonPath('meta.total', 3);
+    getJson(PANEL_PERFUMES.'?sin_foto=invalid')->assertUnprocessable()->assertJsonStructure(['errores' => ['sin_foto']]);
 });
 
 it('pages the list with pagina and por_pagina', function () {

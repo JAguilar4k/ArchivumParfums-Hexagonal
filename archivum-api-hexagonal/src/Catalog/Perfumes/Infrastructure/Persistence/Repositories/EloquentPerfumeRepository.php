@@ -166,9 +166,13 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
     }
 
     /** Look for the text in the brand and the name, order by brand and name and page the result, all in PostgreSQL. */
-    public function search(?string $text, int $page, int $perPage): PerfumePage
+    public function search(?string $text, int $page, int $perPage, bool $withoutPhoto = false): PerfumePage
     {
         $query = $this->ofCurrentBusiness();
+
+        if ($withoutPhoto) {
+            $query->whereNull('image_path');
+        }
 
         if ($text !== null && $text !== '') {
             // The backslash escapes the wildcards of LIKE, so the text is searched as it was typed.

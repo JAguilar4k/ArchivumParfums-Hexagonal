@@ -238,6 +238,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Pagos, logo y perfumes sin foto (#395) | Codex | Validación de monto para PayPal, caché cifrada y registro de tiempos, manejo de rechazos de ONVO, eliminación del logo, filtro de perfumes sin foto, pruebas y contrato OpenAPI. | Revisión del equipo pendiente. |
 | Unificación de notas y ocasiones (#395) | Codex | Reutilización de grafías por tienda, filtros de la vitrina, coincidencias del recomendador, comando manual, ajustes a las semillas y pruebas. | Revisión del equipo pendiente. |
 | Filtros de precio y ocasiones de la vitrina (#395, #75) | Codex | Rango y orden por precio, tope de la tienda, listado público de ocasiones, pruebas, contrato y documentación. | Revisión del equipo pendiente. |
 | Idioma y tema del recomendador (#395, #118) | Codex | El filtro de idioma, insultos e instrucciones, el rechazo temático de Gemini, el problema 422, las pruebas y la documentación. | Revisión del equipo pendiente. |

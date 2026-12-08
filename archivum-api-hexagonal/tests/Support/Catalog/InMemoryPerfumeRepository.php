@@ -88,8 +88,8 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
         return reset($matches) ?: null;
     }
 
-    /** Search the stored perfumes by brand and name, ordered like the database does, and page the result. */
-    public function search(?string $text, int $page, int $perPage): PerfumePage
+    /** Search the stored perfumes by brand and name and page the result. This fake stores no photos. */
+    public function search(?string $text, int $page, int $perPage, bool $withoutPhoto = false): PerfumePage
     {
         $found = array_values(array_filter(
             $this->perfumes,

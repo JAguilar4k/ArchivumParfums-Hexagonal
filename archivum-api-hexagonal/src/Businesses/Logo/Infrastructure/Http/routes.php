@@ -11,4 +11,5 @@ Route::prefix('panel/tienda/logo')
     ->controller(BusinessLogoController::class)
     ->group(function (): void {
         Route::post('/', 'store')->name('store');
+        Route::delete('/', 'destroy')->name('destroy');
     });
