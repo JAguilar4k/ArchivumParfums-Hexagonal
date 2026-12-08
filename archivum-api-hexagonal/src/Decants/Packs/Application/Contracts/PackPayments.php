@@ -14,7 +14,7 @@ interface PackPayments
      *
      * @param  string  $method  card or sinpe_mobile
      */
-    public function start(string $packId, string $userId, string $method): PackPayment;
+    public function start(string $packId, string $userId, string $method, ?string $gateway = null): PackPayment;
 
     /** The last payment attempt of a pack, if any: the purchase sent again answers it once the pack no longer waits. */
     public function last(string $packId): ?PackPayment;

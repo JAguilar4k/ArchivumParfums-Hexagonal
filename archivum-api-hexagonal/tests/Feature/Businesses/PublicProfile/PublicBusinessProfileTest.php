@@ -29,6 +29,7 @@ it('shows the public profile of a business by its slug without authentication', 
             'logo_url' => Storage::disk('public')->url('logos/primera.png'),
             'lugar_cita' => 'Escazú, frente al parque',
             'zona_horaria' => 'America/Costa_Rica',
+            'pasarela_por_defecto' => 'onvo',
         ]]);
 });
 
@@ -42,15 +43,18 @@ it('answers null for the logo and the place of a business that has none', functi
 it('exposes only the fields of the resource: no settings, no staff and no identifiers', function () {
     $fields = array_keys(getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST)->assertOk()->json('data'));
 
-    expect($fields)->toBe(['nombre', 'slug', 'logo_url', 'lugar_cita', 'zona_horaria']);
+    expect($fields)->toBe(['nombre', 'slug', 'logo_url', 'lugar_cita', 'zona_horaria', 'pasarela_por_defecto']);
 });
 
 it('gives each slug only the data of its own business', function () {
-    foreach ([TwoBusinesses::FIRST, TwoBusinesses::SECOND] as $slug) {
+    DB::table('businesses')->where('slug', TwoBusinesses::SECOND)->update(['settings' => json_encode(['default_gateway' => 'paypal', 'usd_exchange_rate' => 500], JSON_THROW_ON_ERROR)]);
+
+    foreach ([TwoBusinesses::FIRST => 'onvo', TwoBusinesses::SECOND => 'paypal'] as $slug => $gateway) {
         getJson("/api/v1/tiendas/{$slug}")
             ->assertOk()
             ->assertJsonPath('data.slug', $slug)
-            ->assertJsonPath('data.nombre', TwoBusinesses::NAMES[$slug]);
+            ->assertJsonPath('data.nombre', TwoBusinesses::NAMES[$slug])
+            ->assertJsonPath('data.pasarela_por_defecto', $gateway);
     }
 });
 

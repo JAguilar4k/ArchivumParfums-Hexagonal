@@ -92,7 +92,7 @@ final readonly class TwilioWhatsAppSender implements WhatsAppSender
     {
         $numbered = [];
 
-        foreach (self::TEMPLATE_VARIABLES[$notice->value] as $index => $name) {
+        foreach (self::TEMPLATE_VARIABLES[$notice->value] ?? [] as $index => $name) {
             $numbered[(string) ($index + 1)] = $variables[$name] ?? '';
         }
 

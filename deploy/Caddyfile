@@ -1,6 +1,6 @@
 # ArchivumParfums en producción (#21): una sola dirección con HTTPS.
 # Caddy saca y renueva solo el certificado de Let's Encrypt para el dominio.
-# La API atiende /api, /up, /docs y /storage; todo lo demás es la SPA compilada desde Web.
+# Laravel atiende la API, el monitoreo y el almacenamiento; Reverb, el tiempo real; las demás rutas sirven la SPA de Web.
 {$ARCHIVUM_DOMAIN} {
 	encode zstd gzip
 
@@ -12,7 +12,12 @@
 		Referrer-Policy "no-referrer"
 	}
 
-	@api path /api/* /up /docs /docs/* /storage/*
+	@reverb path /app/* /apps/*
+	handle @reverb {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	@api path /api/* /up /docs /docs/* /storage/* /pulse /pulse/* /livewire-*
 	handle @api {
 		root * /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal/public
 		php_fastcgi unix//run/php/php8.4-fpm-archivum.sock

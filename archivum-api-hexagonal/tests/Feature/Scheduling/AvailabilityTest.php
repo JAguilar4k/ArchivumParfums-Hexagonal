@@ -230,7 +230,7 @@ test('offers the slots of every tramo of the day', function (): void {
     expect(availabilityHours($json))->toContain('09:00', '11:00', '14:00', '16:00');
 });
 
-test('keeps the slots inside the intersection of the store and the person', function (): void {
+test('R13: keeps the slots inside the intersection of the store and the person', function (): void {
     $scenario = availabilityScenario('08:00', '17:00', 60, 0, [], '09:00', '11:00');
 
     $json = getJson(availabilityUrl($scenario))->assertOk()->json();

@@ -30,6 +30,8 @@ pest()->use(RefreshDatabaseAsOwner::class);
 
 // Each pack is bought on Tuesday 10 November 2026 at 15:00; each test moves the clock from there.
 beforeEach(function (): void {
+    // Only the expiry job waits in the queue: the notices to the customer have their own tests.
+    config(['archivum.notifications.channels' => '']);
     travelTo(new DateTimeImmutable('2026-11-10T15:00:00-06:00'));
     config(['payments.onvo.secret_key' => 'onvo_test_fake', 'payments.onvo.webhook_secret' => 'webhook_secret_fictitious']);
     Http::preventStrayRequests();

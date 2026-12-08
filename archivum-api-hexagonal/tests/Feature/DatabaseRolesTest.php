@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 pest()->use(RefreshDatabaseAsOwner::class);
@@ -66,3 +67,26 @@ it('grants the application role every table created by the migrations', function
     expect(DB::scalar("select count(*) from pg_tables where schemaname = 'public'"))->toBeGreaterThan(1)
         ->and($missing)->toBe([]);
 });
+
+it('creates Pulse tables with global metrics and grants the application role access', function (string $table) {
+    $access = DB::selectOne(
+        "select tableowner, rowsecurity,
+                has_table_privilege(current_user, 'public.' || tablename, 'select') as readable,
+                has_table_privilege(current_user, 'public.' || tablename, 'insert') as insertable,
+                has_table_privilege(current_user, 'public.' || tablename, 'update') as updatable,
+                has_table_privilege(current_user, 'public.' || tablename, 'delete') as deletable,
+                has_sequence_privilege(current_user, pg_get_serial_sequence('public.' || tablename, 'id'), 'usage') as sequence
+           from pg_tables where schemaname = 'public' and tablename = ?",
+        [$table],
+    );
+
+    expect((array) $access)->toBe([
+        'tableowner' => 'archivum_owner',
+        'rowsecurity' => false,
+        'readable' => true,
+        'insertable' => true,
+        'updatable' => true,
+        'deletable' => true,
+        'sequence' => true,
+    ])->and(Schema::hasColumn($table, 'business_id'))->toBeFalse();
+})->with(['pulse_values', 'pulse_entries', 'pulse_aggregates']);

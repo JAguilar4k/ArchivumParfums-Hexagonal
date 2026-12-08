@@ -21,4 +21,7 @@ interface ShowcaseReader
      * list is not found here either.
      */
     public function find(string $perfumeId): ?ShowcaseDetail;
+
+    /** @return list<string> The unique notes of the visible perfumes in the store, in alphabetical order. */
+    public function notes(): array;
 }

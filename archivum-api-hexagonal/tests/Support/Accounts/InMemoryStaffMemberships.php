@@ -24,4 +24,10 @@ final class InMemoryStaffMemberships implements StaffMemberships
     {
         return $this->memberships[$userId->value] ?? null;
     }
+
+    /** Identify the person behind an account: the id of the account stands for it. */
+    public function memberId(UserId $userId, string $businessId): ?string
+    {
+        return $this->of($userId)?->businessId === $businessId ? $userId->value : null;
+    }
 }

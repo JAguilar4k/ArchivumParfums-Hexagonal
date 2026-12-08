@@ -55,7 +55,9 @@ final class MatrixResources
                 ->where('members.business_id', self::BUSINESS)->where('users.email', self::ACCOUNTS['colaborador'])->value('members.id');
             $packPlan = DB::table('decant_pack_plans')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             $service = DB::table('services')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
+            $supplier = DB::table('suppliers')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             assert(is_object($variant) && is_string($bottle) && is_string($customer) && is_string($person) && is_string($packPlan) && is_string($service));
+            assert(is_string($supplier));
 
             $order = OrderModel::factory()->create([
                 'business_id' => self::BUSINESS, 'customer_id' => $customer, 'status' => 'confirmed',
@@ -69,10 +71,43 @@ final class MatrixResources
             $appointment = AppointmentModel::factory()->create([
                 'business_id' => self::BUSINESS, 'service_id' => $service, 'customer_id' => $customer, 'member_id' => $person,
             ]);
+            $entry = (string) Str::uuid7();
+            DB::table('waitlist_entries')->insert([
+                'id' => $entry, 'business_id' => self::BUSINESS, 'service_id' => $service, 'customer_id' => $customer,
+                'date' => $appointment->starts_at->format('Y-m-d'),
+            ]);
             $payment = PaymentModel::factory()->create([
                 'id' => (string) Str::uuid7(), 'business_id' => self::BUSINESS, 'order_id' => $order->id, 'status' => 'succeeded',
                 'gateway' => 'onvo', 'amount' => 7500, 'charged_currency' => 'CRC', 'charged_amount' => 7500,
                 'provider_reference' => 'session-matrix', 'checkout_reference' => 'session-matrix', 'capture_reference' => 'intent-matrix',
+            ]);
+
+            $import = (string) Str::uuid7();
+            DB::table('catalog_imports')->insert([
+                'id' => $import, 'business_id' => self::BUSINESS, 'supplier_id' => $supplier, 'file_path' => 'catalog-imports/matrix.csv',
+                'column_mapping' => '{"brand":"Marca","name":"Nombre","ml":"ML","cost":"Costo"}', 'stats' => '[]', 'errors' => '{}',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            $purchase = (string) Str::uuid7();
+            DB::table('purchase_orders')->insert([
+                'id' => $purchase, 'business_id' => self::BUSINESS, 'supplier_id' => $supplier, 'status' => 'draft', 'total_cost' => 1000,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('purchase_order_lines')->insert([
+                'business_id' => self::BUSINESS, 'purchase_order_id' => $purchase, 'perfume_variant_id' => $variant->id,
+                'quantity' => 1, 'unit_cost' => 1000,
+            ]);
+
+            $notice = (string) Str::uuid7();
+            DB::table('customer_notifications')->insert([
+                'id' => $notice,
+                'business_id' => self::BUSINESS,
+                'customer_id' => $customer,
+                'notice_type' => 'order_placed',
+                'reference_id' => $order->id,
+                'title' => 'Recibimos tu pedido',
+                'body' => 'Tu pedido fue recibido.',
             ]);
 
             return [
@@ -86,8 +121,13 @@ final class MatrixResources
                 'persona' => $person,
                 'paquete' => $packPlan,
                 'servicio' => $service,
+                'proveedor' => $supplier,
+                'importacion' => $import,
+                'orden' => $purchase,
                 'bloqueo' => $block->id,
                 'cita' => $appointment->id,
+                'entrada' => $entry,
+                'aviso' => $notice,
             ];
         });
     }

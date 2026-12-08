@@ -19,6 +19,7 @@ use Src\Sales\Orders\Infrastructure\Persistence\Models\OrderModel;
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Tests\Support\Businesses\StaffedBusiness;
 use Tests\Support\Catalog\StoredPerfumes;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Notifications\TwilioSandbox;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Sales\StoredOrders;
@@ -229,6 +230,66 @@ it('returns 404 for another customer order in the same business', function () {
     getJson('/api/v1/cuenta/pedidos')->assertOk()->assertJsonCount(0, 'data');
 });
 
+it('reads from the database only the page of customer orders it answers across stores', function (): void {
+    $first = actingAsCustomer();
+    $second = StaffedBusiness::create();
+    $secondCustomer = CustomerModel::factory()->create(['business_id' => $second->business->id, 'user_id' => $first->customer->id]);
+    $this->scopeQueriesTo($first->business->id);
+    $firstCustomer = CustomerModel::query()->where('business_id', $first->business->id)->where('user_id', $first->customer->id)->firstOrFail();
+
+    $sameTime = now()->subDays(2);
+    $fromFirst = OrderModel::factory()->create([
+        'id' => '019a0010-0000-7000-8000-000000000002', 'business_id' => $first->business->id, 'customer_id' => $firstCustomer->id, 'created_at' => $sameTime,
+    ]);
+    $fromSecond = OrderModel::factory()->create([
+        'id' => '019a0010-0000-7000-8000-000000000001', 'business_id' => $second->business->id, 'customer_id' => $secondCustomer->id, 'created_at' => $sameTime,
+    ]);
+    foreach ([1, 3] as $daysAgo) {
+        foreach ([$firstCustomer, $secondCustomer] as $customer) {
+            OrderModel::factory()->create([
+                'business_id' => $customer->business_id, 'customer_id' => $customer->id, 'created_at' => now()->subDays($daysAgo),
+            ]);
+        }
+    }
+    StoredOrders::create($second);
+    $loaded = [];
+    Event::listen('eloquent.retrieved: '.OrderModel::class, function (OrderModel $order) use (&$loaded): void {
+        $loaded[] = $order->id;
+    });
+
+    getJson('/api/v1/cuenta/pedidos?por_pagina=2&pagina=2')->assertOk()
+        ->assertJsonPath('data.*.id', [$fromFirst->id, $fromSecond->id])
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.per_page', 2)
+        ->assertJsonPath('meta.from', 3)
+        ->assertJsonPath('meta.to', 4)
+        ->assertJsonPath('meta.total', 6)
+        ->assertJsonPath('meta.last_page', 3);
+
+    expect($loaded)->toEqualCanonicalizing([$fromFirst->id, $fromSecond->id]);
+});
+
+it('reads only the requested page of the customer order history in one store', function (int $page, bool $empty): void {
+    $business = actingAsCustomer();
+    $first = StoredOrders::create($business)['order'];
+    $this->scopeQueriesTo($business->business->id);
+    $first->update(['created_at' => now()->subDay()]);
+    StoredOrders::create($business, 'confirmed');
+    $loaded = [];
+    Event::listen('eloquent.retrieved: '.OrderModel::class, function (OrderModel $order) use (&$loaded): void {
+        $loaded[] = $order->id;
+    });
+
+    $response = getJson('/api/v1/cuenta/pedidos?por_pagina=1&pagina='.$page)->assertOk()
+        ->assertJsonPath('meta.current_page', $page)
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.last_page', 2);
+
+    $expected = $empty ? [] : [$first->id];
+    expect(array_column($response->json('data'), 'id'))->toBe($expected)
+        ->and($loaded)->toBe($expected);
+})->with(['second page' => [2, false], 'out of range' => [3, true]]);
+
 it('filters owner orders using Spanish states and conceals other tenants', function () {
     $first = actingAsOwner();
     $second = StaffedBusiness::create();
@@ -273,6 +334,7 @@ it('returns 403 to staff and customers on every owner order action', function (s
 })->with(['colaborador', 'cliente']);
 
 it('R26: consumes a reserved decant once and automatically readies a decant-only order', function () {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsOwner();
     $fixture = StoredOrders::create($business, 'confirmed', false, true);
     $bottle = $fixture['bottle'];
@@ -285,6 +347,9 @@ it('R26: consumes a reserved decant once and automatically readies a decant-only
     $this->scopeQueriesTo($business->business->id);
     assertDatabaseHas('decant_bottles', ['id' => $bottle?->id, 'remaining_ml' => 95, 'reserved_ml' => 0]);
     assertDatabaseCount('decant_movements', 1);
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::OrderReady, $business->business->id, $fixture['order']->customer_id, $fixture['order']->id, ['balance' => '0']],
+    ]);
 });
 
 it('leaves a mixed order confirmed after preparing its decants', function () {
@@ -305,6 +370,7 @@ it('returns 409 for preparation without a paid active order or without reserved 
 ]);
 
 it('marks the residual mixed order ready only after every bottle arrived and every decant was prepared', function () {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsOwner();
     $fixture = StoredOrders::create($business, 'ordered', true, true);
     $root = '/api/v1/panel/pedidos/'.$fixture['order']->id;
@@ -313,8 +379,13 @@ it('marks the residual mixed order ready only after every bottle arrived and eve
 
     postJson($root.'/listo')->assertConflict();
     postJson($root.'/preparacion')->assertOk()->assertJsonPath('data.estado', 'encargado');
+    expect($notifier->notices)->toBeEmpty();
     postJson($root.'/listo')->assertOk()->assertJsonPath('data.estado', 'listo');
     postJson($root.'/listo')->assertConflict();
+
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::OrderReady, $business->business->id, $fixture['order']->customer_id, $fixture['order']->id, ['balance' => '7500']],
+    ]);
 });
 
 it('R28: returns 409 on delivery with a balance and delivers only a fully paid ready order', function () {

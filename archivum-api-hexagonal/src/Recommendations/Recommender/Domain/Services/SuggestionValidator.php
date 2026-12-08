@@ -57,7 +57,7 @@ final readonly class SuggestionValidator
 
         $kept = [];
         foreach ($suggestion->perfumes as $suggested) {
-            $cause = $this->discardCause($suggested, $byId, $kept, $budget);
+            $cause = $this->discardCause($suggested, $byId, $kept, $budget, $preferences->minBudget);
 
             if ($cause !== null) {
                 $discarded[] = $cause;
@@ -71,7 +71,7 @@ final readonly class SuggestionValidator
         return new SuggestionValidation(
             new Recommendation(
                 $suggestion->origin,
-                new CustomerPreferences($preferences->notes, $timeOfDay, $climate, $preferences->occasion, $budget),
+                new CustomerPreferences($preferences->notes, $timeOfDay, $climate, $preferences->occasion, $budget, $preferences->minBudget),
                 array_values($kept),
             ),
             $discarded,
@@ -85,8 +85,9 @@ final readonly class SuggestionValidator
      * @param  array<string, CatalogPerfume>  $catalog  The catalog sent, by identifier.
      * @param  array<string, SuggestedPerfume>  $kept  The perfumes that already stay, by identifier.
      * @param  int|null  $budget  The valid budget, or null when the customer gave none.
+     * @param  int|null  $minBudget  The least the customer wants to pay, or null when they gave no minimum.
      */
-    private function discardCause(SuggestedPerfume $suggested, array $catalog, array $kept, ?int $budget): ?DiscardCause
+    private function discardCause(SuggestedPerfume $suggested, array $catalog, array $kept, ?int $budget, ?int $minBudget): ?DiscardCause
     {
         $perfume = $catalog[$suggested->perfumeId] ?? null;
         $reason = mb_trim($suggested->reason);
@@ -99,7 +100,7 @@ final readonly class SuggestionValidator
             return DiscardCause::Repeated;
         }
 
-        if ($budget !== null && ! $perfume->fitsBudget($budget)) {
+        if (($budget !== null || $minBudget !== null) && ! $perfume->fitsPrices($minBudget, $budget)) {
             return DiscardCause::OverBudget;
         }
 

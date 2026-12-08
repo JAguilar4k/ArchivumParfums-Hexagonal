@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
+use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
 use Src\Businesses\Profile\Infrastructure\Persistence\Models\BusinessModel;
+use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Accounts\DemoAccounts;
 use Tests\Support\RefreshDatabaseAsOwner;
 
@@ -17,6 +19,8 @@ beforeEach(function () {
 
 it('describes each person of the staff with the role and the business', function (string $email, string $name, string $role) {
     $business = BusinessModel::query()->where('slug', 'archivumparfums')->sole();
+    app(BusinessTransaction::class)->scope($business->id);
+    $member = MemberModel::query()->where('user_id', UserModel::query()->where('email', $email)->sole()->id)->sole();
 
     getJson('/api/v1/cuenta', DemoAccounts::signIn($email))
         ->assertOk()
@@ -26,6 +30,7 @@ it('describes each person of the staff with the role and the business', function
             'correo' => $email,
             'rol' => $role,
             'tienda' => ['id' => $business->id, 'nombre' => 'ArchivumParfums', 'slug' => 'archivumparfums'],
+            'persona_id' => $member->id,
         ]]);
 })->with([
     'owner' => ['duena@archivumparfums.test', 'Valeria Solano Ruiz', 'dueno'],
@@ -58,6 +63,7 @@ it('describes the administrator of the platform without a business', function ()
             'correo' => DemoAccounts::PLATFORM_ADMIN,
             'rol' => 'administrador_plataforma',
             'tienda' => null,
+            'persona_id' => null,
         ]]);
 });
 

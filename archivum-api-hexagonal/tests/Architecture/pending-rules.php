@@ -17,28 +17,4 @@ declare(strict_types=1);
 |
 */
 
-return [
-    'R1' => 'avance-1: #33, #42, #43',
-    'R2' => 'entrega-final: #175',
-    'R5' => 'avance-1: #36, #37, #39, #40, #48, #49',
-    'R6' => 'entrega-final: #173, #174, #195',
-    'R12' => 'avance-1: #58, #62, #67',
-    'R13' => 'avance-1: #55, #56, #57, #61, #62, #65, #67',
-    'R15' => 'avance-1: #62, #67',
-    'R16' => 'avance-1: #58, #65, #66',
-    'R17' => 'avance-2: #138',
-    'R18' => 'avance-1: #25, #33, #47, #62',
-    'R19' => 'entrega-final: #149, #151',
-    'R20' => 'entrega-final: #149, #152',
-    'R21' => 'entrega-final: #149, #152, #153, #154, #160',
-    'R22' => 'entrega-final: #155, #163',
-    'R27' => 'entrega-final: #177; #87 comprueba líneas ya recibidas',
-    'R41' => 'entrega-final: #170, #171, #172',
-    'R42' => 'entrega-final: #170, #176, #177',
-    'R43' => 'entrega-final: #175, #178',
-    'R44' => 'entrega-final: #170, #177',
-    'R45' => 'entrega-final: #161, #162, #163, #164, #196',
-    'R47' => 'entrega-final: #167, #168, #169',
-    'R52' => 'avance-2: #122',
-    'R53' => 'avance-1: #44',
-];
+return [];

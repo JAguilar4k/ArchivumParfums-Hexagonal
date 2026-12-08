@@ -6,6 +6,7 @@ namespace Src\Payments\Payments\Application\Services;
 
 use Src\Payments\Payments\Application\Contracts\PayablePackReader;
 use Src\Payments\Payments\Application\Contracts\PayableReader;
+use Src\Payments\Payments\Application\Contracts\PaymentAttemptLock;
 use Src\Payments\Payments\Application\DTOs\PayableOrder;
 use Src\Payments\Payments\Application\DTOs\PayablePack;
 use Src\Payments\Payments\Application\DTOs\RefundPaymentCommand;
@@ -22,7 +23,7 @@ use Src\Payments\Payments\Domain\ValueObjects\PaymentStatus;
 
 /**
  * What follows the provider's answer about a pending charge, or about one the expiry of its order or its pack closed
- * (#192), whoever asked: a verified notice (#94) or the reconciliation (#96).
+ * (#192), whether the server asked after a verified notice, while reconciling, or while replacing the checkout.
  */
 final readonly class PaymentSettlement
 {
@@ -33,6 +34,8 @@ final readonly class PaymentSettlement
         private PaymentRepository $payments,
         private PaymentGateways $gateways,
         private RefundPayment $refunds,
+        private PaymentAttemptLock $attemptLock,
+        private SchedulePaymentConfirmation $confirmation,
     ) {}
 
     /**
@@ -45,30 +48,35 @@ final readonly class PaymentSettlement
     }
 
     /**
-     * Inside the transaction that locked the order or the pack and then the pending payment: ask the provider, with the
-     * server's own credentials, what happened to the charge, keep its identity and close the payment with that status.
+     * With the order or pack and the pending payment locked, apply an authoritative result. If none was supplied,
+     * ask the provider with the server's credentials.
      * A success adds the payment to what the order paid and activates a pack that waits for it (R33); one that arrives
      * after the order was cancelled or expired, or after the pack expired, is kept and its refund requested. PayPal
      * captures an approved charge only while the order or the pack still waits for it.
      *
      * @throws GatewayUnavailableException when the provider cannot answer; nothing changes
      */
-    public function settle(Payment $payment, PayableOrder|PayablePack $payable): void
+    public function settle(Payment $payment, PayableOrder|PayablePack $payable, ?ChargeResult $result = null): void
     {
-        $result = $this->status($payment, $payable);
+        $result ??= $this->status($payment, $payable);
 
         $payment->attach($result);
         $payment->apply($result->status);
         if ($result->status === PaymentStatus::Succeeded && $this->isClosed($payable)) {
             $this->recordLateCharge($payment, $payable);
-        } elseif ($payable instanceof PayablePack) {
-            $this->settlePack($payment, $result->status === PaymentStatus::Succeeded && $this->awaitsPayment($payable));
-        } elseif ($result->status === PaymentStatus::Succeeded) {
-            $this->orders->applyPayment($payment->payable->id, $payment->amount->amount);
-            $this->saveSettled($payment);
-        } else {
-            $this->saveSettled($payment);
+
+            return;
         }
+
+        if ($result->status === PaymentStatus::Succeeded) {
+            if ($payable instanceof PayableOrder) {
+                $this->orders->applyPayment($payment->payable->id, $payment->amount->amount);
+            } elseif ($this->awaitsPayment($payable)) {
+                $this->packs->applyPayment($payment->payable->id);
+            }
+        }
+
+        $this->saveSettled($payment, $payable->customerId);
     }
 
     /**
@@ -81,13 +89,13 @@ final readonly class PaymentSettlement
      *
      * @throws GatewayUnavailableException when the provider cannot answer; nothing changes
      */
-    public function settleLate(Payment $payment, PayableOrder|PayablePack $payable): void
+    public function settleLate(Payment $payment, PayableOrder|PayablePack $payable, ?ChargeResult $result = null): void
     {
         if ($payment->status !== PaymentStatus::Expired || ! $this->isClosed($payable)) {
             return;
         }
 
-        $result = $this->status($payment, $payable);
+        $result ??= $this->status($payment, $payable);
         if ($result->status !== PaymentStatus::Succeeded) {
             return;
         }
@@ -120,7 +128,7 @@ final readonly class PaymentSettlement
     {
         $reference = $payment->providerReference ?? throw new InvalidPaymentTransitionException('payments.invalid_transition');
 
-        return $this->gateways->for($payment->gateway)->status(new ChargeReference(
+        $query = fn (): ChargeResult => $this->gateways->for($payment->gateway)->status(new ChargeReference(
             $payment->id->value,
             $reference,
             $payment->chargedCurrency,
@@ -128,6 +136,10 @@ final readonly class PaymentSettlement
             $payment->checkoutReference,
             captureAllowed: $this->awaitsPayment($payable),
         ));
+
+        return $payment->gateway === 'paypal' && $this->awaitsPayment($payable)
+            ? $this->attemptLock->run($payment->id, $query)
+            : $query();
     }
 
     /**
@@ -149,29 +161,22 @@ final readonly class PaymentSettlement
         } else {
             $this->orders->applyLatePayment($payment->payable->id, $payment->amount->amount);
         }
-    }
 
-    /**
-     * A confirmed charge activates the pack that waited for it, in the same transaction. One confirmed for a pack that
-     * is already active or exhausted stays recorded as it is.
-     */
-    private function settlePack(Payment $payment, bool $activates): void
-    {
-        if ($activates) {
-            $this->packs->applyPayment($payment->payable->id);
-        }
-
-        $this->saveSettled($payment);
+        $this->confirmation->schedule($payment, $payable->customerId);
     }
 
     /**
      * Besides the locks, the row changes only while it is still pending (#95). If another operation settled the payment
      * first, the transaction is undone, together with what this one changed in the order or the pack.
      */
-    private function saveSettled(Payment $payment): void
+    private function saveSettled(Payment $payment, string $customerId): void
     {
         if (! $this->payments->saveIfPending($payment)) {
             throw new InvalidPaymentTransitionException('payments.invalid_transition');
+        }
+
+        if ($payment->status === PaymentStatus::Succeeded) {
+            $this->confirmation->schedule($payment, $customerId);
         }
     }
 }

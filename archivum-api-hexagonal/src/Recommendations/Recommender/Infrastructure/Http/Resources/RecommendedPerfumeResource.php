@@ -30,7 +30,15 @@ final class RecommendedPerfumeResource extends JsonResource
             'id' => $this->perfume->id,
             'marca' => $this->perfume->brand,
             'nombre' => $this->perfume->name,
+            'familia' => $this->perfume->family,
+            'foto_url' => $this->perfume->photoUrl,
+            /** @var list<array{ancho: int, url: string}> */
+            'foto_variantes' => $this->when($this->perfume->photoVariants !== [], array_map(
+                static fn (array $variant): array => ['ancho' => $variant['width'], 'url' => $variant['url']],
+                $this->perfume->photoVariants,
+            )),
             'razon' => $this->perfume->reason,
+            'disponible_para_prueba' => $this->perfume->testable,
             'presentaciones' => RecommendedVariantResource::collection($this->perfume->variants),
         ];
     }

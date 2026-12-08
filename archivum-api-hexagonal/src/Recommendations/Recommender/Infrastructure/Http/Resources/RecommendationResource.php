@@ -35,6 +35,7 @@ final class RecommendationResource extends JsonResource
                 'momento' => $this->result->timeOfDay === null ? null : PerfumeVocabulary::momentOf($this->result->timeOfDay),
                 'clima' => $this->result->climate === null ? null : PerfumeVocabulary::climateOf($this->result->climate),
                 'ocasion' => $this->result->occasion,
+                'presupuesto_minimo' => $this->result->minBudget,
                 'presupuesto' => $this->result->budget,
             ],
             'perfumes' => RecommendedPerfumeResource::collection($this->result->perfumes),

@@ -84,6 +84,24 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
         }
     }
 
+    public function confirmHeld(AppointmentId $id, DateTimeImmutable $now): bool
+    {
+        return $this->query()
+            ->where('appointments.id', $id->value)
+            ->where('status', AppointmentStatus::Held->value)
+            ->where('hold_expires_at', '>', $now->format('Y-m-d H:i:s.uP'))
+            ->update(['status' => AppointmentStatus::Confirmed->value, 'hold_expires_at' => null]) === 1;
+    }
+
+    public function expireHeld(AppointmentId $id, DateTimeImmutable $now): bool
+    {
+        return $this->query()
+            ->where('appointments.id', $id->value)
+            ->where('status', AppointmentStatus::Held->value)
+            ->where('hold_expires_at', '<=', $now->format('Y-m-d H:i:s.uP'))
+            ->update(['status' => AppointmentStatus::Expired->value, 'hold_expires_at' => null]) === 1;
+    }
+
     /**
      * Write the appointment and its perfumes in their own transaction. Inside the transaction of the request it is a
      * savepoint, and Laravel answers a deadlock there with a DeadlockException once it has rolled the savepoint back.
@@ -116,6 +134,7 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
                 'blocked_until' => $this->stored($appointment->blockedUntil()),
                 'status' => $appointment->status()->value,
                 'hold_expires_at' => $this->stored($appointment->holdExpiresAt()),
+                'waitlist_entry_id' => $appointment->waitlistEntryId,
                 'cancelled_at' => $this->stored($appointment->cancelledAt()),
                 'cancel_reason' => $appointment->cancelReason(),
             ],
@@ -182,6 +201,7 @@ final readonly class EloquentAppointmentRepository implements AppointmentReposit
             $model->hold_expires_at === null ? null : DateTimeImmutable::createFromInterface($model->hold_expires_at),
             $model->cancelled_at === null ? null : DateTimeImmutable::createFromInterface($model->cancelled_at),
             $model->cancel_reason,
+            $model->waitlist_entry_id,
         );
     }
 

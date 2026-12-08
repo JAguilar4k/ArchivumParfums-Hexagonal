@@ -17,7 +17,7 @@ return [
     'query_failed' => 'Falló una operación de PostgreSQL. Revise los permisos del rol y los datos DB_ de .env.',
     'query_failed_with_state' => 'Falló una operación de PostgreSQL (SQLSTATE :sqlstate). Revise los permisos del rol y los datos DB_ de .env.',
     'ready' => 'El entorno quedó listo para trabajar.',
-    'roles_ready' => 'Los roles :owner y :application y las dos bases de datos quedaron listos; sus contraseñas están en .env.',
+    'roles_ready' => 'Los roles :owner, :application y :maintenance y las dos bases de datos quedaron listos; sus contraseñas están en .env.',
     'seeding_failed' => 'Los datos de demostración no se completaron. Corrija el error y ejecute de nuevo archivum:install.',
     'skipped_environment' => 'APP_ENV es :environment y no local: archivum:install no toca la base de datos.',
     'skipped_outside_development' => 'No es una instalación de desarrollo: archivum:install no hace nada.',

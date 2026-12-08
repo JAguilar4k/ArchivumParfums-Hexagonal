@@ -40,6 +40,7 @@ final readonly class GetCurrentAccount
             $user->email->value,
             AccountRole::resolve($isPlatformAdmin, $membership?->role),
             $membership,
+            $membership === null ? null : $this->memberships->memberId($id, $membership->businessId),
         );
     }
 }

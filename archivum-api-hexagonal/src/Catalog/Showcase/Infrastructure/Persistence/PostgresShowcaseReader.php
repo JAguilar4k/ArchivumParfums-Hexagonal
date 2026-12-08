@@ -29,14 +29,18 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
 
     public function page(ShowcaseFilters $filters): ShowcasePage
     {
+        $businessId = $this->context->current()->value;
         $query = ShowcasePerfumeModel::query()
             ->visible()
-            ->where('business_id', $this->context->current()->value);
+            ->where('business_id', $businessId);
 
         $this->filter($query, $filters);
 
         $total = $query->count();
-        $models = $query->with(['sellableVariants', 'tags'])
+        $models = $query->with([
+            'sellableVariants' => fn ($query) => $query->where('business_id', $businessId),
+            'tags' => fn ($query) => $query->where('business_id', $businessId),
+        ])
             ->orderByRaw('lower(brand), lower(name), id')
             ->offset(($filters->page - 1) * $filters->perPage)
             ->limit($filters->perPage)
@@ -52,10 +56,15 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
 
     public function find(string $perfumeId): ?ShowcaseDetail
     {
+        $businessId = $this->context->current()->value;
         $model = ShowcasePerfumeModel::query()
             ->visible()
-            ->where('business_id', $this->context->current()->value)
-            ->with(['sellableVariants', 'tags', 'notes'])
+            ->where('business_id', $businessId)
+            ->with([
+                'sellableVariants' => fn ($query) => $query->where('business_id', $businessId),
+                'tags' => fn ($query) => $query->where('business_id', $businessId),
+                'notes' => fn ($query) => $query->where('business_id', $businessId),
+            ])
             ->find($perfumeId);
 
         if ($model === null) {
@@ -92,6 +101,23 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
             $item->variants,
             $this->decantsOf($perfumeId),
         );
+    }
+
+    public function notes(): array
+    {
+        $businessId = $this->context->current()->value;
+        $visible = ShowcasePerfumeModel::query()->visible()->where('business_id', $businessId);
+
+        // Keep one stable spelling from the catalog for each case-insensitive note.
+        $notes = ShowcaseNoteModel::query()
+            ->where('business_id', $businessId)
+            ->whereIn('perfume_id', $visible->select('id'))
+            ->selectRaw('min(note COLLATE "C") as note')
+            ->groupByRaw('lower(note COLLATE "es-x-icu")')
+            ->orderByRaw('min(note COLLATE "C") COLLATE "es-x-icu"')
+            ->get();
+
+        return array_values($notes->map(fn (ShowcaseNoteModel $note): string => $note->note)->all());
     }
 
     /**

@@ -11,6 +11,16 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 interface AiRecommender
 {
     /**
+     * Ask the AI provider which notes evoke what the customer describes: notes, a memory, a place or a feeling. They only choose which perfumes of a large showcase the AI reads next, and both requests share the
+     * same limit of time (R50).
+     *
+     * @return list<string>
+     *
+     * @throws AiUnavailableException when the provider fails, takes too long or answers something that is not the schema
+     */
+    public function notesFor(string $text): array;
+
+    /**
      * Ask the AI provider which perfumes of the catalog fit what the customer describes (R48). Only the customer's
      * text and the catalog travel to the provider (R51). The answer is untrusted: its perfumes and preferences are
      * what the provider said, to be checked against the catalog before they are used (#119).

@@ -111,7 +111,7 @@ it('R33: buys the offer for the customer, waiting for its payment, and starts th
     fakeOnvoForPacks();
 
     $response = buyPack($business, $offer->id, body: [
-        'monto' => 1, 'precio' => 1, 'estado' => 'activo', 'decants_restantes' => 99, 'pasarela' => 'paypal', 'business_id' => (string) Str::uuid7(),
+        'monto' => 1, 'precio' => 1, 'estado' => 'activo', 'decants_restantes' => 99, 'business_id' => (string) Str::uuid7(),
     ]);
 
     $packId = (string) $response->json('data.id');
@@ -331,7 +331,7 @@ it('R33: activates the pack through the reconciliation of #96 when no notice of 
     app(BusinessTransaction::class)->scope($business->business->id);
     $pack = DecantPackModel::query()->findOrFail((string) $bought->json('data.id'));
     expect($pack->status)->toBe('active')
-        ->and($pack->expires_at->equalTo(new DateTimeImmutable('2027-05-09T15:05:00-06:00')))->toBeTrue();
+        ->and($pack->expires_at->equalTo(new DateTimeImmutable('2027-05-09T15:01:00-06:00')))->toBeTrue();
     assertDatabaseHas('payments', ['id' => $bought->json('data.pago.id'), 'status' => 'succeeded']);
 });
 

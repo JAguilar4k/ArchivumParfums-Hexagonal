@@ -34,6 +34,11 @@ function detailReader(): ShowcaseReader
                 )
                 : null;
         }
+
+        public function notes(): array
+        {
+            return [];
+        }
     };
 }
 

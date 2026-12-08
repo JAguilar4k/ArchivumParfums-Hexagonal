@@ -4,7 +4,7 @@ ArchivumParfums · Investigación 1 · Revisión de código y fuentes: **25/10/2
 
 Nombres de solicitudes y recorrido manual revisados el **26/10/2026**; la evidencia sandbox conserva su fecha de ejecución.
 
-**Desde #96**, `GET /api/v1/cuenta/pagos/{pago}` solo lee el pago guardado. La consulta autenticada a ONVO que esta guía atribuye a ese GET la hace ahora la conciliación: para repetir el recorrido sin dirección pública, después de completar el checkout espera a que el pago tenga cinco minutos de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. La evidencia del 25/10/2026 se conserva tal como se registró.
+**Desde #96**, `GET /api/v1/cuenta/pagos/{pago}` solo lee el pago guardado. La consulta autenticada a ONVO que esta guía atribuye a ese GET la hace ahora la conciliación: para repetir el recorrido sin dirección pública, después de completar el checkout espera a que el pago tenga un minuto de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. La evidencia del 25/10/2026 se conserva tal como se registró.
 
 Esta guía permite preparar ONVO sin depender de la guía de PayPal. Recorre un pedido ficticio de una botella de ₡15.000, su depósito de ₡7.500, tarjeta aprobada y rechazada, SINPE Móvil y devolución. **El recorrido ONVO se ejecutó en sandbox el 25/10/2026**, con solicitudes a la API local y checkout en navegador: tarjeta aprobada, tarjeta rechazada, SINPE confirmado y reembolso confirmado. La [evidencia registrada](#16-evidencia-de-la-ejecución-sandbox-del-25102026) distingue esos resultados de las instrucciones y de las pruebas HTTP simuladas. No se usó dinero real ni se afirma que toda la colección se ejecutara en Postman nativo.
 
@@ -231,7 +231,7 @@ Repetir esa petición mientras existe un intento pendiente devuelve el mismo pag
 
 En el checkout **de prueba** usa la Visa `4242424242424242`, fecha futura —por ejemplo, 12/2028—, CVC ficticio válido y nombre ficticio. Es un dato publicado por [ONVO Testing](https://docs.onvopay.com/payments/testing), consultado el 25/10/2026. No ingreses una tarjeta real.
 
-Tras aprobar, espera a que el pago tenga cinco minutos de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. Después vuelve a Postman con token de cliente:
+Tras aprobar, espera a que el pago tenga un minuto de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. Después vuelve a Postman con token de cliente:
 
 ```http
 GET {{base_url}}/api/v1/cuenta/pagos/{{pago_id}}

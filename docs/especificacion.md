@@ -155,7 +155,7 @@ Estas precisiones de R32–R35 fueron confirmadas por la persona responsable el 
 
 ### Pagos
 
-- **R36.** Dos pasarelas intercambiables por configuración, detrás de un mismo puerto: ONVO Pay (tarjeta y SINPE Móvil) y PayPal (tarjeta).
+- **R36.** Dos pasarelas intercambiables por configuración, detrás de un mismo puerto: ONVO Pay (tarjeta y SINPE Móvil) y PayPal (tarjeta). La tienda define la pasarela preseleccionada y el cliente puede elegir la otra al pagar.
 - **R37.** Los precios están en colones. La API estándar de PayPal no acepta colones (CRC no está en su lista de monedas), así que con PayPal se cobra en USD con un tipo de cambio configurable y se guardan ambos montos. Se redondea al centavo más cercano, con medio centavo hacia arriba; la conversión vive en el adaptador.
 - **R38.** Un pago cambia de estado solo con un webhook cuyo origen se verificó (ONVO: firma del encabezado `X-Onvo-Signature`; PayPal: verificación de firma) y que se procesa una sola vez (id de evento único por pasarela). Al volver del pago, el navegador solo muestra "procesando".
 - **R39.** Una tarea periódica concilia los pagos pendientes con la API de la pasarela, para que el estado del pedido siempre coincida con el del proveedor.
@@ -185,7 +185,7 @@ Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron co
 
 ### IA: recomendador de perfumes
 
-- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
+- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto (un máximo, un mínimo o un rango), o un recuerdo, un lugar o una sensación. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
 - **R49.** Antes de usarse, la salida se valida: esquema correcto, perfumes que existen en esa tienda y están activos, y dentro del presupuesto. Lo inválido se descarta.
 - **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). La IA nunca tumba la aplicación.
 - **R51.** Al proveedor solo se envían el texto del cliente y datos del catálogo, nunca datos personales.
@@ -299,9 +299,10 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | GET | `/tiendas/{tienda}/servicios` | Servicios agendables |
 | GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants |
 | GET | `/tiendas/{tienda}/perfumes/{perfume}` | Detalle con presentaciones y decants disponibles |
+| GET | `/tiendas/{tienda}/notas` | Notas de salida, corazón y fondo de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `nota` |
 | GET | `/tiendas/{tienda}/disponibilidad` | Franjas libres por servicio, fecha y, opcional, persona |
 | GET | `/tiendas/{tienda}/paquetes` | Paquetes de decants a la venta |
-| POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones |
+| POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones. Incluye familia y foto del catálogo, con sus variantes cuando están disponibles |
 | POST | `/webhooks/onvo`, `/webhooks/paypal` | Webhooks de pago |
 
 ### Cuenta y sesión
@@ -312,6 +313,9 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | POST | `/sesiones` | Iniciar sesión |
 | DELETE | `/sesiones/actual` | Cerrar sesión |
 | GET | `/cuenta` | Datos de la cuenta y su rol |
+| GET | `/cuenta/datos` | Descargar mis datos de cliente (#111) |
+| PATCH | `/cuenta` | Corregir mi nombre, correo y teléfonos por tienda (#111) |
+| DELETE | `/cuenta` | Eliminar mi cuenta de cliente (#112) |
 
 ### Plataforma (solo quien administra la plataforma)
 
@@ -351,9 +355,9 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | `/panel/citas` | Listar (el colaborador solo ve las suyas) y crear en nombre de un cliente; `{cita}/asistencia` y `{cita}/cancelacion` |
 | `/panel/perfumes`, `/panel/perfumes/{perfume}/presentaciones` | CRUD |
 | `/panel/botellas` | CRUD, `{botella}/ajustes` y `{botella}/movimientos` |
-| `/panel/proveedores` | CRUD |
+| `/panel/proveedores` | Listar, ver, registrar, editar y desactivar (solo el dueño) |
 | `/panel/importaciones` | Subir, ver la vista previa y `{importacion}/confirmacion` |
-| `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago` y `{orden}/recepcion` |
+| `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago`, `{orden}/recepcion` y `{orden}/cancelacion` |
 | `/panel/pedidos` | Listar y ver; `{pedido}/lineas/{linea}/no-disponible`, `{pedido}/listo`, `{pedido}/entrega`, `{pedido}/pagos-manuales` y `{pedido}/reembolsos` |
 | `/panel/paquetes`, `/panel/paquetes-vendidos` | CRUD de las ofertas; paquetes vendidos |
 | `/panel/reportes/ingresos`, `/panel/reportes/mas-vendidos` | Reportes por período |
@@ -381,6 +385,7 @@ Los errores de validación usan el tipo `datos-invalidos` (422) y agregan el mie
 | Ver citas | Todas las de la tienda | Solo las suyas | Solo las suyas |
 | Marcar atendida o no asistió | Sí | Solo las suyas | No |
 | Reservar, reprogramar o cancelar citas | En nombre de un cliente | No | Las propias |
+| Lista de espera | No | No | Anotarse, ver y cancelar las entradas propias |
 | Pedidos | Todos los de la tienda | No | Los propios |
 | Registrar pagos en la entrega y reembolsos | Sí | No | No |
 | Paquetes de decants | Definir ofertas y ver todos | No | Comprar, ver y canjear los propios |
@@ -409,10 +414,14 @@ Configurables por tienda en `businesses.settings`, salvo los marcados como fijos
 | Reserva de cita | Mínimo 12 h antes, hasta 30 días adelante | Supuesto |
 | Reprogramar o cancelar cita | Hasta 2 h antes | Supuesto |
 | Apartado de la lista de espera | 2 h | Supuesto |
+| Franjas de la lista de espera | Mañana 8:00–12:00, tarde 12:00–17:00, noche 17:00–cierre, en la hora de la tienda | Supuesto |
+| Espacio compatible con una entrada | Mismo servicio y fecha, inicio dentro de la franja y misma persona, si las eligió | Supuesto |
+| Entradas activas en la lista de espera | Una por cliente, servicio y fecha; si la fecha pasa, no se ofrece | Supuesto |
+| Qué ofrece la lista de espera | Solo el espacio de una cita cancelada, sin la anticipación de 12 h y sin perfumes elegidos; con una oferta vigente no se sale de la fila | Supuesto |
 | Pedido o paquete sin pagar | Vence a los 30 min | Supuesto |
 | Recordatorios de cita | 24 h y 2 h antes | Supuesto |
 | Paquete inicial | 5 decants de 5 ml, 180 días | Supuesto |
-| Tiempo de entrega del proveedor | 21 días | Entrevista |
+| Tiempo de entrega del proveedor | 21 días (valor fijo por defecto) | Entrevista |
 | Tiempo máximo de la IA | 10 s (fijo) | Supuesto |
 | Pasarela por defecto | ONVO | Supuesto |
 | Tipo de cambio para PayPal | Configurable; opcional tomarlo del BCCR | Supuesto |

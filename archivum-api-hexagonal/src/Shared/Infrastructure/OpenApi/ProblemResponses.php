@@ -78,8 +78,22 @@ final class ProblemResponses implements DocumentTransformer
             $types[] = ProblemType::Forbidden;
         }
 
-        if ($this->isCustomerPacksRoute($path)) {
+        if ($this->isCustomerPacksRoute($path) || str_starts_with(ltrim($path, '/'), 'cuenta/avisos')
+            || ltrim($path, '/') === 'cuenta/datos'
+            || (ltrim($path, '/') === 'cuenta' && strtolower($operation->method) === 'patch')) {
             $types[] = ProblemType::Forbidden;
+        }
+
+        if (str_contains($path, '/lista-de-espera')) {
+            $types[] = ProblemType::Forbidden;
+
+            if (strtolower($operation->method) !== 'get') {
+                $types[] = ProblemType::Conflict;
+            }
+        }
+
+        if (str_ends_with($path, '/importaciones/{importacion}/confirmacion') || str_contains($path, '/ordenes-de-compra/{orden}')) {
+            $types[] = ProblemType::Conflict;
         }
 
         if ($this->isOrderOrPaymentRoute($path)) {

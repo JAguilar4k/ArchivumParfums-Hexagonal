@@ -157,11 +157,16 @@ final class InstallCommand extends Command
         }
     }
 
-    /** Both roles log in with the passwords of .env and the testing database exists. */
+    /** The three roles log in with the passwords of .env and the testing database exists. */
     private function databasesAreReachable(): bool
     {
         try {
             DB::connection('pgsql')->getPdo();
+
+            // An installation from before the maintenance role keeps working: its sweep just does nothing (#160).
+            if ($this->connectionSetting('pgsql_maintenance', 'password') !== '') {
+                DB::connection('pgsql_maintenance')->getPdo();
+            }
 
             return DB::connection('pgsql_admin')->scalar(
                 'select count(*) from pg_database where datname = ?',
@@ -180,8 +185,13 @@ final class InstallCommand extends Command
     {
         $owner = $this->connectionSetting('pgsql_admin', 'username');
         $application = $this->connectionSetting('pgsql', 'username');
+        $maintenance = $this->connectionSetting('pgsql_maintenance', 'username');
 
-        foreach (['pgsql_admin' => 'DB_ADMIN_PASSWORD', 'pgsql' => 'DB_PASSWORD'] as $connection => $variable) {
+        foreach ([
+            'pgsql_admin' => 'DB_ADMIN_PASSWORD',
+            'pgsql' => 'DB_PASSWORD',
+            'pgsql_maintenance' => 'DB_MAINTENANCE_PASSWORD',
+        ] as $connection => $variable) {
             if ($this->roleExists($superuser, $this->connectionSetting($connection, 'username'))
                 && $this->connectionSetting($connection, 'password') === '') {
                 throw new RuntimeException(__('install.existing_role_password', ['variable' => $variable]));
@@ -190,11 +200,13 @@ final class InstallCommand extends Command
 
         $ownerPassword = $this->passwordInEnvironmentFile('pgsql_admin', 'DB_ADMIN_PASSWORD');
         $applicationPassword = $this->passwordInEnvironmentFile('pgsql', 'DB_PASSWORD');
+        $maintenancePassword = $this->passwordInEnvironmentFile('pgsql_maintenance', 'DB_MAINTENANCE_PASSWORD');
 
         $superuser->statement("SET password_encryption = 'scram-sha-256'");
 
         $this->createRole($superuser, $owner, 'LOGIN', $ownerPassword);
         $this->createRole($superuser, $application, 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS', $applicationPassword);
+        $this->createRole($superuser, $maintenance, 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS', $maintenancePassword);
 
         foreach ([$this->connectionSetting('pgsql', 'database'), $this->testingDatabase()] as $database) {
             $exists = $superuser->scalar('select count(*) from pg_database where datname = ?', [$database]) === 1;
@@ -205,13 +217,14 @@ final class InstallCommand extends Command
 
             $superuser->statement(sprintf('REVOKE ALL ON DATABASE %s FROM PUBLIC', $this->quoted($database)));
             $superuser->statement(sprintf('GRANT CONNECT ON DATABASE %s TO %s', $this->quoted($database), $this->quoted($application)));
+            $superuser->statement(sprintf('GRANT CONNECT ON DATABASE %s TO %s', $this->quoted($database), $this->quoted($maintenance)));
         }
 
-        foreach (['archivum_superuser', 'pgsql', 'pgsql_admin'] as $connection) {
+        foreach (['archivum_superuser', 'pgsql', 'pgsql_admin', 'pgsql_maintenance'] as $connection) {
             DB::purge($connection);
         }
 
-        $this->components->info(__('install.roles_ready', ['owner' => $owner, 'application' => $application]));
+        $this->components->info(__('install.roles_ready', ['owner' => $owner, 'application' => $application, 'maintenance' => $maintenance]));
     }
 
     private function roleExists(Connection $superuser, string $role): bool

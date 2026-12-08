@@ -126,6 +126,30 @@ it('does not capture again when an order already contains its completed capture'
     Http::assertSentCount(4);
 });
 
+it('R39: abandons a checkout without capturing, keeping any capture already reported by PayPal', function (string $orderStatus, ?string $captureStatus, PaymentStatus $expected): void {
+    $amount = ['currency_code' => 'USD', 'value' => '30.00'];
+    $unit = ['amount' => $amount];
+    if ($captureStatus !== null) {
+        $unit['payments'] = ['captures' => [['id' => 'capture-1', 'status' => $captureStatus, 'amount' => $amount]]];
+    }
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders/order-1' => Http::response(['id' => 'order-1', 'status' => $orderStatus, 'purchase_units' => [$unit]]),
+    ]);
+
+    $gateway = new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c');
+    $result = $gateway->abandon(new ChargeReference('payment-1', 'order-1', 'USD', 3_000));
+
+    expect($result->status)->toBe($expected)->and($result->captureReference)->toBe($captureStatus === null ? null : 'capture-1');
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/capture'));
+    Http::assertSentCount(2);
+})->with([
+    ['CREATED', null, PaymentStatus::Expired],
+    ['APPROVED', null, PaymentStatus::Expired],
+    ['COMPLETED', 'COMPLETED', PaymentStatus::Succeeded],
+    ['COMPLETED', 'PENDING', PaymentStatus::Pending],
+]);
+
 it('keeps a created order pending without issuing a capture', function (): void {
     Http::fake([
         'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),

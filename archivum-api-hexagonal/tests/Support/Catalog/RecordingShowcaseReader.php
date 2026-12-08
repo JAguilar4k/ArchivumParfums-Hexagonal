@@ -31,4 +31,9 @@ final class RecordingShowcaseReader implements ShowcaseReader
     {
         return null;
     }
+
+    public function notes(): array
+    {
+        return [];
+    }
 }

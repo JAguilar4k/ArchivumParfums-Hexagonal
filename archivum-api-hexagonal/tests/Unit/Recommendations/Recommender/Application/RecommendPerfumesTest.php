@@ -19,7 +19,9 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\RecommendationOrigin;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Tests\Support\Recommendations\FakeAiRecommender;
 use Tests\Support\Recommendations\FakeRuleReasons;
+use Tests\Support\Recommendations\FakeTestablePerfumes;
 use Tests\Support\Recommendations\RecordingDiscardedSuggestions;
+use Tests\Support\Shared\InMemoryFileStorage;
 
 const AMBER_PERFUME = '019a1f2e-7c3b-7d4e-9a10-2b3c4d5e6f71';
 
@@ -34,7 +36,8 @@ function useCaseCatalog(): array
 {
     return [
         new CatalogPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'EDP', 'Oriental', ['Vainilla'],
-            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['Cena']], [new CatalogVariant(50, 98_000), new CatalogVariant(100, 150_000)]),
+            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['Cena']], [new CatalogVariant(50, 98_000), new CatalogVariant(100, 150_000)],
+            photoPath: 'perfumes/amber.webp'),
         new CatalogPerfume(CITRUS_PERFUME, 'Atelier Ficticio', 'Limón de Mediodía', 'EDT', 'Cítrica', ['Limón'],
             ['time_of_day' => ['day'], 'climate' => ['warm'], 'occasion' => ['Playa']], [new CatalogVariant(100, 75_000)]),
     ];
@@ -42,7 +45,7 @@ function useCaseCatalog(): array
 
 /**
  * The use case with a fixed showcase, the AI of the tests, the record of discards of the tests and the real mask,
- * validator and rules recommender.
+ * validator and rules recommender. Only the amber perfume can be tried.
  *
  * @param  list<CatalogPerfume>  $catalog
  */
@@ -66,6 +69,8 @@ function recommendPerfumes(FakeAiRecommender $ai, ?array $catalog = null, ?Recor
         new SuggestionValidator,
         $discarded ?? new RecordingDiscardedSuggestions,
         new RuleBasedRecommender(new FakeRuleReasons),
+        new FakeTestablePerfumes([AMBER_PERFUME]),
+        new InMemoryFileStorage,
     );
 }
 
@@ -81,7 +86,7 @@ it('R48: answers what the AI suggests, with the brand, the name and the presenta
         [new RecommendedPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'Su vainilla abriga una noche fría.', [
             new RecommendedVariant(50, 98_000),
             new RecommendedVariant(100, 150_000),
-        ])],
+        ], true, 'Oriental', 'https://archivos.test/perfumes/amber.webp', [])],
     ));
 });
 
@@ -102,7 +107,8 @@ it('R49: keeps only the valid suggestions of the AI, in its order, and drops the
     expect($result->origin)->toBe('ai')
         ->and($result->timeOfDay)->toBeNull()
         ->and($result->climate)->toBe('cold')
-        ->and(array_map(fn (RecommendedPerfume $perfume): string => $perfume->reason, $result->perfumes))->toBe(['Fresco para el día.', 'Cálido para la noche.']);
+        ->and(array_map(fn (RecommendedPerfume $perfume): string => $perfume->reason, $result->perfumes))->toBe(['Fresco para el día.', 'Cálido para la noche.'])
+        ->and(array_map(fn (RecommendedPerfume $perfume): bool => $perfume->testable, $result->perfumes))->toBe([false, true]);
 });
 
 it('R50: answers with the rules when the AI fails, runs out of time or suggests nothing valid', function (FakeAiRecommender $ai) {
@@ -114,7 +120,7 @@ it('R50: answers with the rules when the AI fails, runs out of time or suggests 
         ->and($result->perfumes)->toEqual([new RecommendedPerfume(AMBER_PERFUME, 'Casa Ficticia', 'Ámbar de Medianoche', 'notes: Vainilla; time of day: night', [
             new RecommendedVariant(50, 98_000),
             new RecommendedVariant(100, 150_000),
-        ])]);
+        ], true, 'Oriental', 'https://archivos.test/perfumes/amber.webp', [])]);
 })->with([
     'provider error' => [fn () => FakeAiRecommender::failing()],
     'time limit' => [fn () => FakeAiRecommender::timingOut()],
@@ -235,3 +241,39 @@ it('R49: checks what the AI suggests against the perfumes it read, not the whole
     expect($result->origin)->toBe('rules')
         ->and($discarded->recorded)->toBe([[DiscardCause::NotInCatalog]]);
 });
+
+it('R49: keeps only the suggestions of the AI within the range of prices of the text, even when the AI loses the minimum', function () {
+    $ai = FakeAiRecommender::answering(new Recommendation(
+        RecommendationOrigin::Ai,
+        new CustomerPreferences([], null, null, null, 100_000),
+        [new SuggestedPerfume(CITRUS_PERFUME, 'Fresco.'), new SuggestedPerfume(AMBER_PERFUME, 'Cálido.')],
+    ));
+
+    // The citrus one costs ₡75 000 and the amber one starts at ₡98 000.
+    $result = recommendPerfumes($ai)->execute('Algo entre 80 y 100 mil.');
+
+    expect($result->origin)->toBe('ai')
+        ->and([$result->minBudget, $result->budget])->toBe([80_000, 100_000])
+        ->and(array_map(fn (RecommendedPerfume $perfume): string => $perfume->id, $result->perfumes))->toBe([AMBER_PERFUME]);
+});
+
+it('R48: chooses the perfumes of a large showcase with the notes the AI finds in the description', function (string $text, string $note) {
+    $catalog = array_map(
+        fn (int $index): CatalogPerfume => new CatalogPerfume(sprintf('019a1f2e-7c3b-7d4e-9a10-%012d', $index), 'Casa Ficticia', "Agua {$index}", null, null,
+            [$index > RecommendPerfumes::MAX_AI_CATALOG ? 'Café' : 'Bergamota'], ['time_of_day' => [], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, 40_000)]),
+        range(1, RecommendPerfumes::MAX_AI_CATALOG + 1),
+    );
+    $ai = FakeAiRecommender::failing();
+    $ai->notes = ['café'];
+
+    $result = recommendPerfumes($ai, $catalog)->execute($text);
+
+    // The AI fails to recommend afterwards, so the rules answer with the same notes.
+    expect($ai->described)->toBe([$text])
+        ->and($ai->received[0]['text'])->toBe($text)
+        ->and($result->origin)->toBe('rules')
+        ->and($result->notes)->toBe([$note]);
+})->with([
+    'a memory' => ['Las mañanas en casa de mi abuela', 'Café'],
+    'a note of the showcase, which goes before the ones of the AI' => ['Algo con bergamota', 'Bergamota'],
+]);

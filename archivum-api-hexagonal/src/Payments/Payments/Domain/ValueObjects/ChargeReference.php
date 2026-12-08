@@ -14,5 +14,6 @@ final readonly class ChargeReference
         public int $chargedAmount,
         public ?string $checkoutReference = null,
         public bool $captureAllowed = true,
+        public ?string $captureReference = null,
     ) {}
 }

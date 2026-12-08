@@ -30,6 +30,16 @@ function ownerOnly(int $ownerStatus): array
 }
 
 /**
+ * Statuses of an endpoint the owner and the staff reach, each one over its own rows.
+ *
+ * @return array<string, int>
+ */
+function ownerAndStaff(int $status): array
+{
+    return ['dueno' => $status, 'colaborador' => $status, 'cliente' => 403, 'administrador' => 403, 'visitante' => 401];
+}
+
+/**
  * Statuses of an endpoint only a customer reaches, on their own resources.
  *
  * @return array<string, int>
@@ -104,10 +114,28 @@ function permissionMatrixRows(): array
             'editar una botella' => ['PATCH', 'api/v1/panel/botellas/{botella}', [], ownerOnly(200)],
             'ver los movimientos de una botella' => ['GET', 'api/v1/panel/botellas/{botella}/movimientos', [], ownerOnly(200)],
             'ajustar una botella' => ['POST', 'api/v1/panel/botellas/{botella}/ajustes', ['ml' => -1, 'motivo' => 'Prueba de la matriz de permisos'], ownerOnly(201)],
+            'listar proveedores' => ['GET', 'api/v1/panel/proveedores', [], ownerOnly(200)],
+            'registrar un proveedor' => ['POST', 'api/v1/panel/proveedores', ['nombre' => 'Proveedor de la matriz'], ownerOnly(201)],
+            'ver un proveedor' => ['GET', 'api/v1/panel/proveedores/{proveedor}', [], ownerOnly(200)],
+            'editar un proveedor' => ['PATCH', 'api/v1/panel/proveedores/{proveedor}', ['activo' => false], ownerOnly(200)],
+            'listar importaciones' => ['GET', 'api/v1/panel/importaciones', [], ownerOnly(200)],
+            'importar un catálogo' => ['POST', 'api/v1/panel/importaciones', [], ownerOnly(422)],
+            'ver una importación' => ['GET', 'api/v1/panel/importaciones/{importacion}', [], ownerOnly(200)],
+            'confirmar una importación' => ['POST', 'api/v1/panel/importaciones/{importacion}/confirmacion', [], ownerOnly(200)],
+            'listar órdenes de compra' => ['GET', 'api/v1/panel/ordenes-de-compra', [], ownerOnly(200)],
+            'armar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra', [], ownerOnly(422)],
+            'ver una orden de compra' => ['GET', 'api/v1/panel/ordenes-de-compra/{orden}', [], ownerOnly(200)],
+            'editar una orden de compra' => ['PATCH', 'api/v1/panel/ordenes-de-compra/{orden}', ['notas' => 'Pedir factura'], ownerOnly(200)],
+            'enviar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/envio', [], ownerOnly(200)],
+            'pagar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/pago', ['monto' => 1000], ownerOnly(409)],
+            'recibir una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/recepcion', ['lineas' => [['id' => '019d0000-0000-7000-8000-000000000000', 'cantidad' => 1]]], ownerOnly(409)],
+            'cancelar una orden de compra' => ['POST', 'api/v1/panel/ordenes-de-compra/{orden}/cancelacion', [], ownerOnly(200)],
         ],
         'ver citas' => [
             'listar mis citas' => ['GET', 'api/v1/cuenta/citas', [], customerOnly(200)],
+            'autorizar un canal de la agenda' => ['POST', 'api/v1/panel/canales/autorizacion', [], ownerAndStaff(422)],
             'ver mi cita' => ['GET', 'api/v1/cuenta/citas/{cita}', [], customerOnly(200)],
+            'ver la agenda del personal' => ['GET', 'api/v1/panel/citas', [], ownerAndStaff(200)],
         ],
         'reservar, reprogramar o cancelar citas' => [
             'reservar una cita' => ['POST', 'api/v1/tiendas/{tienda}/citas', [], customerOnly(422)],
@@ -116,6 +144,13 @@ function permissionMatrixRows(): array
             'reprogramar una cita de la tienda' => ['PATCH', 'api/v1/panel/citas/{cita}', [], ownerOnly(422), fn (): array => ['inicia_en' => '2026-12-01T10:00:00-06:00']],
             'cancelar mi cita' => ['POST', 'api/v1/cuenta/citas/{cita}/cancelacion', [], customerOnly(200)],
             'cancelar una cita de la tienda' => ['POST', 'api/v1/panel/citas/{cita}/cancelacion', [], ownerOnly(200)],
+            'marcar la asistencia de una cita' => ['POST', 'api/v1/panel/citas/{cita}/asistencia', ['asistio' => true], ownerAndStaff(200)],
+        ],
+        'lista de espera' => [
+            'anotarme en la lista' => ['POST', 'api/v1/tiendas/{tienda}/lista-de-espera', [], customerOnly(422)],
+            'listar mis entradas' => ['GET', 'api/v1/cuenta/lista-de-espera', [], customerOnly(200)],
+            'aceptar una oferta' => ['POST', 'api/v1/cuenta/lista-de-espera/{entrada}/aceptacion', [], customerOnly(409)],
+            'salir de la lista' => ['DELETE', 'api/v1/cuenta/lista-de-espera/{entrada}', [], customerOnly(204)],
         ],
         'pedidos' => [
             'listar los pedidos de la tienda' => ['GET', 'api/v1/panel/pedidos', [], ownerOnly(200)],
@@ -144,12 +179,24 @@ function permissionMatrixRows(): array
             'registrar un pago en la entrega' => ['POST', 'api/v1/panel/pedidos/{pedido}/pagos-manuales', [], ownerOnly(422), fn (): array => ['metodo' => 'sinpe', 'monto' => 7500, 'referencia' => 'SINPE de otra tienda']],
             'procesar los reembolsos de un pedido' => ['POST', 'api/v1/panel/pedidos/{pedido}/reembolsos', [], ownerOnly(200)],
         ],
+        'reportes e ingresos' => [
+            'consultar los ingresos' => ['GET', 'api/v1/panel/reportes/ingresos', [], ownerOnly(422)],
+            'consultar los perfumes más vendidos' => ['GET', 'api/v1/panel/reportes/mas-vendidos', [], ownerOnly(422)],
+        ],
         'administrar las tiendas de la plataforma' => [
             'listar las tiendas' => ['GET', 'api/v1/plataforma/tiendas', [], platformAdminOnly(200)],
             'registrar una tienda con su dueño' => ['POST', 'api/v1/plataforma/tiendas', [], platformAdminOnly(422)],
         ],
+        'avisos de la cuenta' => [
+            'listar mis avisos' => ['GET', 'api/v1/cuenta/avisos', [], customerOnly(200)],
+            'marcar mi aviso como leído' => ['POST', 'api/v1/cuenta/avisos/{aviso}/lectura', [], customerOnly(200)],
+            'marcar todos mis avisos como leídos' => ['POST', 'api/v1/cuenta/avisos/lectura', [], customerOnly(204)],
+        ],
         'cuenta propia (sección 8)' => [
             'ver la cuenta' => ['GET', 'api/v1/cuenta', [], anySignedIn(200)],
+            'exportar mis datos' => ['GET', 'api/v1/cuenta/datos', [], customerOnly(200)],
+            'corregir mis datos' => ['PATCH', 'api/v1/cuenta', ['nombre' => 'Nombre corregido'], customerOnly(204)],
+            'eliminar la cuenta' => ['DELETE', 'api/v1/cuenta', [], customerOnly(422)],
             'cambiar la contraseña' => ['PUT', 'api/v1/cuenta/contrasena', [], anySignedIn(422)],
         ],
     ];

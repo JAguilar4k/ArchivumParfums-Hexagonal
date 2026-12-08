@@ -16,6 +16,7 @@ final readonly class RecommendationResult
      * @param  string|null  $climate  warm, temperate or cold, as the catalog tags it.
      * @param  int|null  $budget  The most the customer wants to pay, in whole colones.
      * @param  list<RecommendedPerfume>  $perfumes
+     * @param  int|null  $minBudget  The least the customer wants to pay, in whole colones.
      */
     public function __construct(
         public string $origin,
@@ -25,5 +26,6 @@ final readonly class RecommendationResult
         public ?string $occasion,
         public ?int $budget,
         public array $perfumes,
+        public ?int $minBudget = null,
     ) {}
 }

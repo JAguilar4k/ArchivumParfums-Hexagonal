@@ -13,6 +13,7 @@ use Src\Scheduling\Services\Infrastructure\Persistence\Models\ServiceModel;
 use Src\Scheduling\StaffSchedules\Infrastructure\Persistence\Models\StaffScheduleModel;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Decants\OpenBottle;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\postJson;
@@ -81,7 +82,7 @@ function panelBookScenario(): array
     $perfumes = [];
 
     for ($index = 0; $index < 3; $index++) {
-        $perfumes[] = PerfumeModel::factory()->create(['business_id' => $staffed->business->id])->id;
+        $perfumes[] = OpenBottle::ofNewPerfume($staffed->business->id);
     }
 
     return [
@@ -231,6 +232,18 @@ test('rejects a customer, a service, a person and a perfume of another store', f
     postJson('/api/v1/panel/citas', panelBookBody($scenario, perfumes: [$other['perfumes'][0]]))
         ->assertUnprocessable()
         ->assertJsonPath('errores.perfumes.0', __('scheduling.booking.perfume_unavailable'));
+});
+
+test('R12: rejects a perfume without ml available in an open bottle of the store', function (): void {
+    $scenario = panelBookScenario();
+    $closed = PerfumeModel::factory()->create(['business_id' => $scenario['staffed']->business->id])->id;
+
+    actingAsOwner($scenario['staffed']);
+
+    $response = postJson('/api/v1/panel/citas', panelBookBody($scenario, perfumes: [$closed, $scenario['perfumes'][0]]))
+        ->assertUnprocessable();
+
+    expect($response->json('errores'))->toBe(['perfumes.0' => [__('scheduling.booking.perfume_not_testable')]]);
 });
 
 test('rejects more perfumes than the service allows and an inactive service', function (): void {

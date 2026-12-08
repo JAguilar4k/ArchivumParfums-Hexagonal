@@ -10,6 +10,7 @@ final readonly class PayablePack
     public function __construct(
         public string $id,
         public string $businessId,
+        public string $customerId,
         public string $status,
         public int $price,
         public string $gateway,

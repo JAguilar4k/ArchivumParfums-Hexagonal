@@ -35,7 +35,8 @@ function recommenderCatalog(): array
 {
     return [
         new CatalogPerfume(RECOMMENDER_AMBER_ID, 'Casa Ficticia', 'Ámbar de Medianoche', 'EDP', 'oriental', ['vainilla', 'ámbar', 'haba tonka'],
-            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['cita']], [new CatalogVariant(50, 62_000), new CatalogVariant(100, 98_000)]),
+            ['time_of_day' => ['night'], 'climate' => ['cold'], 'occasion' => ['cita']], [new CatalogVariant(50, 62_000), new CatalogVariant(100, 98_000)],
+            photoPath: 'r2:https://fotos.test/perfumes/amber.webp'),
         new CatalogPerfume(RECOMMENDER_CITRUS_ID, 'Casa Ficticia', 'Cítrico de Mañana', null, null, ['bergamota', 'limón'],
             ['time_of_day' => ['day'], 'climate' => ['warm'], 'occasion' => []], [new CatalogVariant(100, 45_000)]),
     ];
@@ -115,6 +116,7 @@ it('asks the configured model for the declared schema, with the catalog apart fr
             ->and($body['system_instruction'])->toContain('"id":"'.RECOMMENDER_AMBER_ID.'","brand":"Casa Ficticia","name":"Ámbar de Medianoche"')
             ->and($body['system_instruction'])->toContain('"presentations":[{"ml":50,"price":62000},{"ml":100,"price":98000}]')
             ->and($body['system_instruction'])->not->toContain(RECOMMENDER_TEXT)
+            ->and($request->body())->not->toContain('amber.webp', 'fotos.test', 'photo_path', 'foto_url', 'foto_variantes')
             ->and($body['response_format']['mime_type'])->toBe('application/json')
             ->and($schema['required'])->toBe(['preferences', 'perfumes'])
             ->and($schema['properties']['preferences']['required'])->toBe(['notes'])
@@ -282,3 +284,27 @@ it('discards whole an answer that does not have the shape or the types of the sc
     'an id that is not a text' => recommenderAnswer(['perfumes' => [['id' => 12, 'reason' => 'Encaja.']]]),
     'more than five perfumes' => recommenderAnswer(['perfumes' => array_fill(0, Recommendation::MAX_PERFUMES + 1, ['id' => RECOMMENDER_AMBER_ID, 'reason' => 'Encaja.'])]),
 ]);
+
+it('asks only for the notes of a description, without the catalog, and both requests share the limit of time', function (): void {
+    $timeouts = [];
+    Http::fake([GEMINI_INTERACTIONS => function (Request $request, array $sent) use (&$timeouts) {
+        $timeouts[] = $sent['timeout'];
+        travel(3)->seconds();
+
+        return Http::response(geminiAnswer(count($timeouts) === 1 ? '{"notes":["musgo","pachulí"]}' : recommenderAnswer()));
+    }]);
+    $ai = app(AiRecommender::class);
+
+    expect($ai->notesFor('Como la tierra después de la lluvia'))->toBe(['musgo', 'pachulí']);
+    Http::assertSent(fn (Request $request): bool => ! str_contains($request->body(), RECOMMENDER_AMBER_ID));
+
+    $ai->recommend(RECOMMENDER_TEXT, recommenderCatalog());
+
+    expect($timeouts)->toBe([4, 7]);
+});
+
+it('R50: reports that the notes of a description could not be read', function (): void {
+    Http::fake([GEMINI_INTERACTIONS => Http::response([], 400)]);
+
+    expect(fn () => app(AiRecommender::class)->notesFor('Como la tierra después de la lluvia'))->toThrow(AiUnavailableException::class);
+});

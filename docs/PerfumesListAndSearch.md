@@ -31,7 +31,7 @@ Un valor fuera de rango responde 422 `datos-invalidos` con `errores`. La respues
 
 ## Detalle
 
-`GET /api/v1/panel/perfumes/{perfume}` devuelve los mismos campos que la lista y agrega `presentaciones`, **activas e inactivas**:
+`GET /api/v1/panel/perfumes/{perfume}` devuelve los mismos campos que la lista, con `presentaciones` **activas e inactivas**. La lista también trae `presentaciones` de cada perfume, como exige el contrato `openapi/v1.json`, porque el panel web muestra cuántas tiene cada uno:
 
 | Campo | Significado |
 | --- | --- |
@@ -64,7 +64,7 @@ Archivos propios de #38 y #39 que se modificaron: `EloquentPerfumeRepository.php
 | --- | --- | --- |
 | Un puerto de lectura aparte | `PerfumeSearch`, implementado por el mismo repositorio Eloquent | Decisión técnica |
 | Consulta de N+1 | Carga anticipada, sin prueba que cuente consultas | La prueba llega con #141, como pide el issue |
-| Presentaciones en la lista | No se incluyen; solo el detalle las trae | Decisión del issue |
+| Presentaciones en la lista | Se incluyen, igual que en el detalle. Al principio solo el detalle las traía, pero el contrato las marcaba obligatorias y la lista del panel web dejaba de cargar; el repositorio ya las carga con el perfume, así que no agrega consultas | Cambiada en el seguimiento de #41 |
 
 ## Qué verifican las pruebas
 

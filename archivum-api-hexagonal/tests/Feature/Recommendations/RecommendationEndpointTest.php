@@ -20,12 +20,17 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 use Src\Recommendations\Recommender\Domain\ValueObjects\RecommendationOrigin;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Recommendations\Recommender\Infrastructure\Http\Requests\StoreRecommendation;
+use Src\Scheduling\Appointments\Infrastructure\Persistence\Queries\PostgresTestablePerfumes;
+use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\TwoBusinesses;
+use Tests\Support\Catalog\FixedBusinessContext;
 use Tests\Support\Catalog\StoredPerfumes;
+use Tests\Support\Decants\OpenBottle;
 use Tests\Support\Recommendations\FakeAiRecommender;
 use Tests\Support\RefreshDatabaseAsOwner;
 
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
 pest()->use(RefreshDatabaseAsOwner::class);
@@ -40,7 +45,7 @@ const OUD_NIGHT_TEXT = 'Busco algo con oud para una noche fría.';
  *
  * @return array{oud: Perfume, azahar: Perfume, theirs: Perfume}
  */
-function recommenderScenario(): array
+function recommenderScenario(?string $oudPhotoPath = null): array
 {
     TwoBusinesses::create();
     $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
@@ -51,6 +56,7 @@ function recommenderScenario(): array
             $first, 'Tom Ford', 'Oud Wood', 'EDP', variants: [[50, 185000, 185000], [75, null, null], [100, 295000, 295000], [200, 450000, 450000]],
             notes: [new PerfumeNote(NoteLayer::Top, 'Cardamomo'), new PerfumeNote(NoteLayer::Heart, 'Oud'), new PerfumeNote(NoteLayer::Base, 'oud')],
             inactiveSizes: [200],
+            photoPath: $oudPhotoPath,
         ),
         'azahar' => StoredPerfumes::create(
             $first, 'Casa Aurora', 'Alba de Azahar', 'EDT', variants: [[50, 98000, 98000]], family: 'Floral',
@@ -132,15 +138,37 @@ it('R48: recommends, without authentication, what the AI suggests with the brand
 
     expect($response->json('data'))->toBe([
         'origen' => 'ia',
-        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => 'Cena', 'presupuesto' => 200000],
+        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => 'Cena', 'presupuesto_minimo' => null, 'presupuesto' => 200000],
         'perfumes' => [[
             'id' => $scenario['oud']->id->value,
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
+            'familia' => 'Amaderada',
+            'foto_url' => null,
             'razon' => 'Su oud abriga una cena en una noche fría.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]],
     ]);
+});
+
+it('returns the same family and public photo variants as the showcase', function () {
+    config(['files.r2_image_variants' => 'worker', 'files.r2_image_widths' => [640, 320]]);
+    $photo = 'https://fotos.test/perfumes/oud.webp';
+    $scenario = recommenderScenario('r2:'.$photo);
+    answerRecommendationsWith(FakeAiRecommender::failing());
+
+    $recommendation = askRecommender(OUD_NIGHT_TEXT)->assertOk();
+    $showcase = getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/perfumes/'.$scenario['oud']->id->value)->assertOk();
+
+    $recommendation
+        ->assertJsonPath('data.perfumes.0.familia', $showcase->json('data.familia'))
+        ->assertJsonPath('data.perfumes.0.foto_url', $photo)
+        ->assertJsonPath('data.perfumes.0.foto_variantes', [
+            ['ancho' => 320, 'url' => 'https://fotos.test/imagenes/320/perfumes/oud.webp'],
+            ['ancho' => 640, 'url' => 'https://fotos.test/imagenes/640/perfumes/oud.webp'],
+        ]);
+    expect($recommendation->json('data.perfumes.0.foto_variantes'))->toBe($showcase->json('data.foto_variantes'));
 });
 
 it('R48: answers what the text does not mention as null or as an empty list', function () {
@@ -152,7 +180,7 @@ it('R48: answers what the text does not mention as null or as an empty list', fu
     )));
 
     expect(askRecommender('Quiero empezar con algo.')->assertOk()->json('data.preferencias'))
-        ->toBe(['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto' => null]);
+        ->toBe(['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null]);
 });
 
 it('R51: sends the AI only the text and the showcase of the store of the address', function () {
@@ -184,6 +212,20 @@ it('R48: never recommends a perfume of another store or one that the showcase hi
         ->and(namesSentToAi($ai))->toBe([['Alba de Azahar', 'Oud Wood'], ['Gypsy Water']]);
 });
 
+it('says which perfumes have an open bottle to try', function () {
+    $scenario = recommenderScenario();
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    OpenBottle::of($first, $scenario['azahar']->id->value);
+    answerRecommendationsWith(FakeAiRecommender::failing());
+
+    askRecommender('Busco algo con azahar.')->assertOk()->assertJsonPath('data.perfumes.0.disponible_para_prueba', true);
+
+    // The route of the recommender leaves the query without the store of a transaction, so it sets its own.
+    app(BusinessTransaction::class)->scope(null);
+    $query = app()->makeWith(PostgresTestablePerfumes::class, ['business' => new FixedBusinessContext(new BusinessId($first))]);
+    expect($query->among([$scenario['azahar']->id->value, $scenario['oud']->id->value]))->toBe([$scenario['azahar']->id->value]);
+});
+
 it('R50: answers 200 with the rules, never 500, when the AI fails, runs out of time or suggests nothing valid', function (FakeAiRecommender $ai) {
     $scenario = recommenderScenario();
     answerRecommendationsWith($ai);
@@ -192,12 +234,15 @@ it('R50: answers 200 with the rules, never 500, when the AI fails, runs out of t
 
     expect($response->json('data'))->toBe([
         'origen' => 'reglas',
-        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => null, 'presupuesto' => null],
+        'preferencias' => ['notas' => ['Oud'], 'momento' => 'noche', 'clima' => 'frio', 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null],
         'perfumes' => [[
             'id' => $scenario['oud']->id->value,
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
+            'familia' => 'Amaderada',
+            'foto_url' => null,
             'razon' => 'Tiene las notas pedidas: Oud. Va bien de noche. Rinde bien en clima frío.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]],
     ]);
@@ -227,7 +272,7 @@ it('does not ask the AI and recommends nothing when the showcase of the store is
 
     expect(askRecommender(OUD_NIGHT_TEXT)->assertOk()->json('data'))->toBe([
         'origen' => 'reglas',
-        'preferencias' => ['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto' => null],
+        'preferencias' => ['notas' => [], 'momento' => null, 'clima' => null, 'ocasion' => null, 'presupuesto_minimo' => null, 'presupuesto' => null],
         'perfumes' => [],
     ])->and($ai->received)->toBe([]);
 });
@@ -271,7 +316,10 @@ it('R49: answers only valid perfumes of the store to a text with malicious instr
             'id' => $oud,
             'marca' => 'Tom Ford',
             'nombre' => 'Oud Wood',
+            'familia' => 'Amaderada',
+            'foto_url' => null,
             'razon' => 'Amaderado para la noche.',
+            'disponible_para_prueba' => false,
             'presentaciones' => [['ml' => 50, 'precio_venta' => 185000], ['ml' => 100, 'precio_venta' => 295000]],
         ]])
         ->and(recommenderRows())->toEqual($before);

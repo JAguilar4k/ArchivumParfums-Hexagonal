@@ -53,7 +53,7 @@ it('creates a charge from server values and ignores browser overrides', function
     $order = StoredOrders::create($business, withDecant: true)['order'];
     Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['id' => 'session-1', 'mode' => 'test', 'url' => 'https://checkout.onvopay.com/pay/session-1', 'paymentIntentId' => 'intent-1'], 201)]);
 
-    $response = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['monto' => 1, 'proposito' => 'saldo', 'estado' => 'confirmado', 'business_id' => (string) Str::uuid7(), 'pasarela' => 'paypal']);
+    $response = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['monto' => 1, 'proposito' => 'saldo', 'estado' => 'confirmado', 'business_id' => (string) Str::uuid7()]);
 
     $response->assertCreated()->assertJsonPath('data.monto', 8300)->assertJsonPath('data.proposito', 'deposito')
         ->assertJsonPath('data.pasarela', 'onvo')->assertJsonPath('data.estado', 'pendiente')
@@ -304,7 +304,7 @@ it('returns 422 with Spanish validation errors for an unsupported submitted meth
     Http::assertNothingSent();
 });
 
-it('switches providers only through the business configuration', function (): void {
+it('uses the business configuration when the customer omits the gateway', function (): void {
     $business = actingAsCustomer();
     $firstOrder = StoredOrders::create($business)['order'];
     $secondOrder = StoredOrders::create($business)['order'];
@@ -322,6 +322,117 @@ it('switches providers only through the business configuration', function (): vo
     assertDatabaseHas('payments', ['order_id' => $firstOrder->id, 'gateway' => 'onvo']);
     assertDatabaseHas('payments', ['order_id' => $secondOrder->id, 'gateway' => 'paypal', 'charged_amount' => 1500, 'exchange_rate' => '500.000000']);
     Http::assertSentCount(3);
+});
+
+it('R36 and R37: lets a customer choose PayPal in USD at an ONVO store', function (): void {
+    $business = actingAsCustomer();
+    $business->business->update(['settings' => ['default_gateway' => 'onvo', 'usd_exchange_rate' => 500]]);
+    $order = StoredOrders::create($business)['order'];
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response(['id' => 'order-paypal', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-paypal']]], 201),
+    ]);
+
+    $response = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['pasarela' => 'paypal', 'medio' => 'tarjeta'])
+        ->assertCreated()->assertJsonPath('data.pasarela', 'paypal')->assertJsonPath('data.moneda_cobrada', 'USD')->assertJsonPath('data.monto_cobrado', 1500);
+
+    app(BusinessTransaction::class)->scope($business->business->id);
+    assertDatabaseHas('payments', ['id' => $response->json('data.id'), 'gateway' => 'paypal', 'exchange_rate' => '500.000000', 'charged_amount' => 1500]);
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders') &&
+        $request['purchase_units'][0]['amount'] === ['currency_code' => 'USD', 'value' => '15.00']);
+});
+
+it('R36 and R39: confirms the old ONVO outcome before replacing a pending attempt', function (string $providerStatus, string $checkoutStatus, array $choice, ?string $replacementGateway): void {
+    $business = actingAsCustomer();
+    $business->business->update(['settings' => ['default_gateway' => 'onvo', 'usd_exchange_rate' => 500]]);
+    $order = StoredOrders::create($business)['order'];
+    $payment = StoredPayments::create($business, $order);
+    $sessionUrl = 'https://api.onvopay.com/v1/checkout/sessions/'.$payment->provider_reference;
+    $intentUrl = 'https://api.onvopay.com/v1/payment-intents/'.$payment->capture_reference;
+    Http::fake([
+        $sessionUrl.'/expire' => Http::response(status: $providerStatus === 'canceled' ? 200 : 409),
+        $intentUrl.'/cancel' => Http::response(status: $providerStatus === 'canceled' ? 200 : 409),
+        $sessionUrl => Http::response(['id' => $payment->provider_reference, 'status' => $checkoutStatus, 'paymentIntentId' => $payment->capture_reference]),
+        $intentUrl => Http::response(['id' => $payment->capture_reference, 'mode' => 'test', 'amount' => 750_000, 'currency' => 'CRC', 'status' => $providerStatus]),
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response(['id' => 'order-paypal', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-paypal']]], 201),
+        'api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['id' => 'session-sinpe', 'url' => 'https://checkout.onvopay.com/pay/session-sinpe'], 201),
+    ]);
+
+    $response = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', $choice);
+
+    $requests = Http::recorded()->map(fn (array $pair): string => $pair[0]->method().' '.$pair[0]->url())->all();
+    expect(array_slice($requests, 0, 4))->toBe(['POST '.$sessionUrl.'/expire', 'POST '.$intentUrl.'/cancel', 'GET '.$sessionUrl, 'GET '.$intentUrl]);
+    app(BusinessTransaction::class)->scope($business->business->id);
+    if ($replacementGateway !== null) {
+        $response->assertCreated()->assertJsonPath('data.pasarela', $replacementGateway)
+            ->assertJsonPath('data.medio', $choice['medio'] ?? 'tarjeta');
+        assertDatabaseHas('payments', ['id' => $payment->id, 'status' => 'expired']);
+        assertDatabaseHas('payments', ['id' => $response->json('data.id'), 'gateway' => $replacementGateway, 'status' => 'pending']);
+        assertDatabaseCount('payments', 2);
+
+        return;
+    }
+
+    $succeeded = $providerStatus === 'succeeded';
+    $response->assertOk()->assertJsonPath('data.id', $payment->id)->assertJsonPath('data.estado', $succeeded ? 'confirmado' : 'pendiente');
+    assertDatabaseHas('payments', ['id' => $payment->id, 'status' => $succeeded ? 'succeeded' : 'pending']);
+    assertDatabaseHas('orders', ['id' => $order->id, 'status' => $succeeded ? 'confirmed' : 'pending_payment', 'paid' => $succeeded ? 7500 : 0]);
+    assertDatabaseCount('payments', 1);
+    Http::assertSentCount(4);
+})->with([
+    'switches to PayPal after cancellation' => ['canceled', 'expired', ['pasarela' => 'paypal'], 'paypal'],
+    'switches to SINPE within ONVO' => ['canceled', 'expired', ['pasarela' => 'onvo', 'medio' => 'sinpe_movil'], 'onvo'],
+    'settles the old charge when it wins the race' => ['succeeded', 'complete', ['pasarela' => 'paypal'], null],
+    'keeps the old charge while it processes' => ['processing', 'expired', ['pasarela' => 'paypal'], null],
+]);
+
+it('R36: returns the same pending attempt for the same gateway and method', function (): void {
+    $business = actingAsCustomer();
+    $order = StoredOrders::create($business)['order'];
+    $payment = StoredPayments::create($business, $order);
+
+    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['pasarela' => 'onvo', 'medio' => 'tarjeta'])
+        ->assertOk()->assertJsonPath('data.id', $payment->id);
+
+    Http::assertNothingSent();
+});
+
+it('R36: rejects an invalid gateway or PayPal with SINPE under errores.pasarela', function (array $choice, string $message): void {
+    $business = actingAsCustomer();
+    $order = StoredOrders::create($business)['order'];
+
+    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', $choice)->assertUnprocessable()
+        ->assertHeader('Content-Type', 'application/problem+json')->assertJsonPath('errores.pasarela.0', $message);
+
+    Http::assertNothingSent();
+})->with([
+    'unknown gateway' => [['pasarela' => 'bitcoin'], 'El valor seleccionado para pasarela de pago no es válido.'],
+    'PayPal with SINPE' => [['pasarela' => 'paypal', 'medio' => 'sinpe_movil'], 'La pasarela no admite ese medio de pago.'],
+]);
+
+it('R36: abandons a PayPal approval without capturing it', function (): void {
+    $business = actingAsCustomer();
+    $order = StoredOrders::create($business)['order'];
+    $payment = StoredPayments::create($business, $order, gateway: 'paypal');
+    app(BusinessTransaction::class)->scope($business->business->id);
+    $payment->update(['capture_reference' => null]);
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'fake-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders/'.$payment->provider_reference => Http::response([
+            'id' => $payment->provider_reference, 'status' => 'APPROVED',
+            'purchase_units' => [['amount' => ['currency_code' => 'USD', 'value' => '15.00']]],
+        ]),
+        'api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::response(['id' => 'session-onvo', 'url' => 'https://checkout.onvopay.com/pay/session-onvo'], 201),
+    ]);
+
+    postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['pasarela' => 'onvo'])->assertCreated()->assertJsonPath('data.pasarela', 'onvo');
+
+    app(BusinessTransaction::class)->scope($business->business->id);
+    assertDatabaseHas('payments', ['id' => $payment->id, 'status' => 'expired']);
+    assertDatabaseHas('orders', ['id' => $order->id, 'paid' => 0]);
+    Http::assertSentCount(3);
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/capture'));
 });
 
 it('returns 422 for SINPE on PayPal or an unset conversion rate', function (bool $withRate): void {

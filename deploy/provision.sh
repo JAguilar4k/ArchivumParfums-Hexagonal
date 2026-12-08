@@ -46,7 +46,7 @@ curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
 apt-get update
 apt-get install -y \
     php8.4-fpm php8.4-cli php8.4-pgsql php8.4-intl php8.4-mbstring php8.4-xml php8.4-zip php8.4-bcmath php8.4-curl php8.4-gd \
-    postgresql-18 caddy nodejs
+    postgresql-18 caddy nodejs cron rclone
 
 echo "==> Composer"
 EXPECTED="$(curl -fsSL https://composer.github.io/installer.sig)"
@@ -88,14 +88,18 @@ echo "==> Roles y base de datos"
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'archivum_owner'" | grep -q 1; then
     OWNER_PASSWORD="$(openssl rand -hex 24)"
     APP_PASSWORD="$(openssl rand -hex 24)"
+    MAINTENANCE_PASSWORD="$(openssl rand -hex 24)"
     # roles.sql vive en el submódulo de Base de datos; postgres lo lee por la entrada estándar.
-    sudo -u postgres psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PASSWORD" -v app_password="$APP_PASSWORD" < "$API_DIR/database/migrations/roles.sql"
+    sudo -u postgres psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PASSWORD" -v app_password="$APP_PASSWORD" -v maintenance_password="$MAINTENANCE_PASSWORD" < "$API_DIR/database/migrations/roles.sql"
 else
     echo "Los roles ya existen; se conservan las contraseñas del .env."
 fi
 
 echo "==> .env de producción"
 if [[ ! -f "$API_DIR/.env" ]]; then
+    REVERB_ID="$(openssl rand -hex 12)"
+    REVERB_KEY="$(openssl rand -hex 16)"
+    REVERB_SECRET="$(openssl rand -hex 32)"
     cp "$API_DIR/.env.example" "$API_DIR/.env"
     set_env() { sed -i "s|^#\? \?$1=.*|$1=$2|" "$API_DIR/.env"; }
     set_env APP_ENV production
@@ -106,13 +110,21 @@ if [[ ! -f "$API_DIR/.env" ]]; then
     set_env LOG_STACK daily
     set_env DB_PASSWORD "${APP_PASSWORD:?Los roles ya existían: ponga DB_PASSWORD y DB_ADMIN_PASSWORD a mano}"
     set_env DB_ADMIN_PASSWORD "$OWNER_PASSWORD"
+    set_env DB_MAINTENANCE_PASSWORD "$MAINTENANCE_PASSWORD"
     set_env ARCHIVUM_DEMO_PASSWORD ""
     set_env ARCHIVUM_PLATFORM_ADMIN_PASSWORD ""
     set_env ARCHIVUM_WEB_ORIGIN "https://$DOMAIN"
+    set_env REVERB_APP_ID "$REVERB_ID"
+    set_env REVERB_APP_KEY "$REVERB_KEY"
+    set_env REVERB_APP_SECRET "$REVERB_SECRET"
+    set_env REVERB_HOST "$DOMAIN"
+    set_env REVERB_PORT 443
+    set_env REVERB_SCHEME https
     set_env PAYMENTS_RETURN_URL "https://$DOMAIN/pagos/procesando"
     set_env PAYMENTS_CANCEL_URL "https://$DOMAIN/cuenta/pedidos"
     # La SPA se compila con este mismo .env: la API queda en el mismo dominio.
     set_env VITE_API_URL "https://$DOMAIN/api/v1"
+    set_env VITE_REVERB_APP_KEY '"${REVERB_APP_KEY}"'
     chown archivum:archivum "$API_DIR/.env"
     chmod 600 "$API_DIR/.env"
 fi
@@ -120,7 +132,13 @@ fi
 echo "==> Servicios"
 install -m 644 "$REPO_DIR/deploy/php-fpm-archivum.conf" /etc/php/8.4/fpm/pool.d/archivum.conf
 install -m 644 "$REPO_DIR/deploy/archivum-worker.service" /etc/systemd/system/archivum-worker.service
+install -m 644 "$REPO_DIR/deploy/archivum-reverb.service" /etc/systemd/system/archivum-reverb.service
 install -m 644 "$REPO_DIR/deploy/archivum-cron" /etc/cron.d/archivum
+# postgres no puede entrar al directorio privado de archivum.
+install -d -o postgres -g postgres -m 700 /var/backups/archivum
+install -d -o root -g postgres -m 750 /etc/archivum
+install -m 755 "$REPO_DIR/deploy/backup.sh" /usr/local/sbin/archivum-backup
+install -m 644 "$REPO_DIR/deploy/archivum-backup.cron" /etc/cron.d/archivum-backup
 install -m 440 "$REPO_DIR/deploy/sudoers-archivum" /etc/sudoers.d/archivum
 visudo -cf /etc/sudoers.d/archivum
 install -m 644 "$REPO_DIR/deploy/Caddyfile" /etc/caddy/Caddyfile
@@ -129,7 +147,8 @@ printf '[Service]\nEnvironment=ARCHIVUM_DOMAIN=%s\n' "$DOMAIN" > /etc/systemd/sy
 # Caddy lee la SPA y la carpeta public de la API, nada más.
 usermod -aG archivum caddy
 systemctl daemon-reload
-systemctl enable php8.4-fpm archivum-worker caddy
+systemctl enable php8.4-fpm archivum-worker archivum-reverb caddy
+systemctl enable --now cron
 
 echo "==> Primera publicación"
 sudo -u archivum bash "$REPO_DIR/deploy/release.sh" --first

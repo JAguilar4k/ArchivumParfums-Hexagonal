@@ -7,14 +7,19 @@ namespace Src\Scheduling\Appointments\Application\UseCases;
 use DateTimeImmutable;
 use DateTimeZone;
 use Src\Scheduling\Appointments\Application\Contracts\AppointmentCustomers;
+use Src\Scheduling\Appointments\Application\Contracts\AppointmentEvents;
 use Src\Scheduling\Appointments\Application\Contracts\BookingAgenda;
 use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Application\DTOs\BookAppointmentCommand;
 use Src\Scheduling\Appointments\Application\DTOs\BookedAppointment;
 use Src\Scheduling\Appointments\Application\DTOs\PersonOption;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
+use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentSlotTakenException;
+use Src\Scheduling\Appointments\Domain\Exceptions\PerfumesNotTestableException;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\BookingWindow;
 use Src\Scheduling\Appointments\Domain\ValueObjects\CustomerId;
 use Src\Scheduling\Appointments\Domain\ValueObjects\PerfumeId;
@@ -40,12 +45,15 @@ final readonly class BookAppointment
     public function __construct(
         private AppointmentRepository $appointments,
         private BookingCatalog $catalog,
+        private TestablePerfumes $testablePerfumes,
         private BookingAgenda $agenda,
         private AppointmentCustomers $customers,
         private GetAvailability $availability,
         private BusinessContext $business,
         private TransactionRunner $transaction,
         private CustomerNotifier $notifier,
+        private ScheduleAppointmentReminders $reminders,
+        private AppointmentEvents $events,
     ) {}
 
     /**
@@ -60,7 +68,8 @@ final readonly class BookAppointment
     {
         $terms = $this->catalog->terms();
         $zone = new DateTimeZone($terms->timezone);
-        $window = BookingWindow::of(new DateTimeImmutable('now', $zone), $terms->minimumNoticeHours, $terms->bookingHorizonDays, $zone);
+        $now = new DateTimeImmutable('now', $zone);
+        $window = BookingWindow::of($now, $terms->minimumNoticeHours, $terms->bookingHorizonDays, $zone);
         $startsAt = BookingWindow::startFrom($command->startsAt);
         $day = $window->dayOf($startsAt);
 
@@ -85,7 +94,7 @@ final readonly class BookAppointment
         $slot = $this->slot($service->id, $day, $command->memberId, $startsAt);
         $person ??= $this->leastBusy($slot->people, $day);
 
-        $appointment = $this->transaction->run(function () use ($command, $service, $person, $startsAt, $perfumes, $zone): Appointment {
+        $appointment = $this->transaction->run(function () use ($command, $service, $person, $startsAt, $perfumes, $zone, $now): Appointment {
             $appointment = Appointment::book(
                 $this->appointments->nextId(),
                 $this->business->current(),
@@ -100,6 +109,8 @@ final readonly class BookAppointment
             );
 
             $this->appointments->save($appointment);
+            $this->reminders->execute($appointment, $now);
+            $this->events->publish(new AppointmentChanged($appointment->id->value, $appointment->businessId->value, AppointmentChange::Booked));
 
             $this->notifier->schedule(
                 CustomerNotice::AppointmentBooked,
@@ -201,6 +212,7 @@ final readonly class BookAppointment
      * @return array<string, string>
      *
      * @throws InvalidValueException when a perfume is repeated, missing or inactive in the store
+     * @throws PerfumesNotTestableException when a perfume has no ml available in an open bottle of the store (R12)
      */
     private function perfumes(array $ids, int $maxPerfumes): array
     {
@@ -218,6 +230,12 @@ final readonly class BookAppointment
 
         if (count($available) !== count($unique)) {
             throw new InvalidValueException('scheduling.booking.perfume_unavailable');
+        }
+
+        $missing = array_keys(array_diff($unique, $this->testablePerfumes->among($unique)));
+
+        if ($missing !== []) {
+            throw PerfumesNotTestableException::at($missing);
         }
 
         $ordered = [];

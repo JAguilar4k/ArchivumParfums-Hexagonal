@@ -9,6 +9,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Http\Request;
 use LogicException;
+use Src\Accounts\Users\Application\Contracts\CustomerBusinessScope;
 use Src\Accounts\Users\Application\UseCases\FindCustomerResourceBusiness;
 use Src\Accounts\Users\Application\UseCases\ListCustomerBusinesses;
 use Src\Accounts\Users\Domain\Exceptions\CustomerResourceNotFoundException;
@@ -17,13 +18,20 @@ use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 
-final class CustomerBusinessContext implements BusinessContext
+final class CustomerBusinessContext implements BusinessContext, CustomerBusinessScope
 {
     /**
      * Route parameters that name a resource of the customer, with the type fn_customer_resource_business knows it by.
      * Each issue that adds a resource of the customer adds its parameter: {cita} with #59, {pedido} with #78.
      */
-    public const array RESOURCES = ['cliente' => CustomerResourceType::Customer, 'pedido' => CustomerResourceType::Order, 'pago' => CustomerResourceType::Payment, 'cita' => CustomerResourceType::Appointment];
+    public const array RESOURCES = [
+        'cliente' => CustomerResourceType::Customer,
+        'pedido' => CustomerResourceType::Order,
+        'pago' => CustomerResourceType::Payment,
+        'cita' => CustomerResourceType::Appointment,
+        'entrada' => CustomerResourceType::WaitlistEntry,
+        'aviso' => CustomerResourceType::Notice,
+    ];
 
     private ?BusinessId $business = null;
 
@@ -62,17 +70,22 @@ final class CustomerBusinessContext implements BusinessContext
      * @template TResult
      *
      * @param  Closure(BusinessId): TResult  $operation
+     * @param  list<string>|null  $only
      * @return list<TResult>
      *
      * @throws AuthenticationException
      */
-    public function eachBusiness(Closure $operation): array
+    public function eachBusiness(Closure $operation, ?array $only = null): array
     {
         $previous = $this->business;
         $results = [];
 
         try {
             foreach ($this->listBusinesses->execute($this->userId()) as $businessId) {
+                if ($only !== null && ! in_array($businessId->value, $only, true)) {
+                    continue;
+                }
+
                 $this->business = $businessId;
                 $results[] = $this->transaction->run($businessId->value, fn (): mixed => $operation($businessId));
             }

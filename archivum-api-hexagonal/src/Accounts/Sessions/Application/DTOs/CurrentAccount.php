@@ -15,5 +15,6 @@ final readonly class CurrentAccount
         public string $email,
         public AccountRole $role,
         public ?StaffMembership $membership,
+        public ?string $memberId = null,
     ) {}
 }

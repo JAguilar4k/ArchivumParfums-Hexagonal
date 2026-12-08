@@ -6,15 +6,19 @@ namespace Src\Scheduling\Appointments\Application\UseCases;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Src\Scheduling\Appointments\Application\Contracts\AppointmentEvents;
 use Src\Scheduling\Appointments\Application\Contracts\BookingCatalog;
 use Src\Scheduling\Appointments\Application\Contracts\CustomerAppointments;
 use Src\Scheduling\Appointments\Application\DTOs\AppointmentView;
 use Src\Scheduling\Appointments\Application\DTOs\CancelAppointmentCommand;
 use Src\Scheduling\Appointments\Domain\Contracts\AppointmentRepository;
 use Src\Scheduling\Appointments\Domain\Entities\Appointment;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentCancelled;
+use Src\Scheduling\Appointments\Domain\Events\AppointmentChanged;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentChangeNotAllowedException;
 use Src\Scheduling\Appointments\Domain\Exceptions\AppointmentNotFoundException;
 use Src\Scheduling\Appointments\Domain\Exceptions\InvalidAppointmentTransitionException;
+use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentChange;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentId;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 
@@ -29,6 +33,7 @@ final readonly class CancelAppointment
         private AppointmentRepository $appointments,
         private BookingCatalog $catalog,
         private CustomerAppointments $views,
+        private AppointmentEvents $events,
     ) {}
 
     /**
@@ -51,6 +56,9 @@ final readonly class CancelAppointment
         $appointment->cancel(new DateTimeImmutable('now', $zone), $cutoffHours, $command->reason);
 
         $this->appointments->save($appointment);
+
+        $this->events->publish(new AppointmentCancelled($appointment->id->value, $appointment->businessId->value));
+        $this->events->publish(new AppointmentChanged($appointment->id->value, $appointment->businessId->value, AppointmentChange::Cancelled));
 
         return $this->views->viewOf($appointment->id->value) ?? throw AppointmentNotFoundException::create();
     }

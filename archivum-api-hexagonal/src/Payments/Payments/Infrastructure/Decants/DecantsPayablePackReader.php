@@ -32,7 +32,7 @@ final readonly class DecantsPayablePackReader implements PayablePackReader
         private ActivateDecantPack $activate,
     ) {}
 
-    public function findForPayment(string $packId, string $userId): PayablePack
+    public function findForPayment(string $packId, string $userId, ?string $gateway = null): PayablePack
     {
         $pack = $this->lock($packId);
         if (! $this->isCustomerOf($pack, $userId)) {
@@ -42,7 +42,7 @@ final readonly class DecantsPayablePackReader implements PayablePackReader
             throw new InvalidPaymentTransitionException('payments.not_payable');
         }
 
-        return $this->payable($pack, startingPayment: true);
+        return $this->payable($pack, startingPayment: true, gateway: $gateway);
     }
 
     public function findForUpdate(string $packId): PayablePack
@@ -68,13 +68,14 @@ final readonly class DecantsPayablePackReader implements PayablePackReader
     }
 
     /** The price is the one of the stored offer, never one the browser sends; only a new PayPal charge needs the exchange rate. */
-    private function payable(DecantPack $pack, bool $startingPayment): PayablePack
+    private function payable(DecantPack $pack, bool $startingPayment, ?string $gateway = null): PayablePack
     {
         $businessId = $this->business->current();
         $business = $this->businesses->find($businessId) ?? throw new PaymentNotFoundException('payments.not_found');
         $plan = $this->plans->find($pack->planId) ?? throw new PaymentNotFoundException('payments.not_found');
-        $rate = $startingPayment && $business->settings->defaultGateway === 'paypal' ? $this->exchangeRates->current() : null;
+        $gateway ??= $business->settings->defaultGateway;
+        $rate = $startingPayment && $gateway === 'paypal' ? $this->exchangeRates->current() : null;
 
-        return new PayablePack($pack->id->value, $businessId->value, $pack->status->value, $plan->price->amount, $business->settings->defaultGateway, $rate?->value);
+        return new PayablePack($pack->id->value, $businessId->value, $pack->customerId, $pack->status->value, $plan->price->amount, $gateway, $rate?->value);
     }
 }

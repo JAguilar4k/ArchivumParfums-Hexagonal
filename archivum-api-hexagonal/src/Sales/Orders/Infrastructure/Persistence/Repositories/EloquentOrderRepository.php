@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Src\Accounts\Users\Application\Contracts\CustomerBusinessScope;
+use Src\Accounts\Users\Infrastructure\Persistence\Queries\CustomerHistoryPagination;
 use Src\Sales\Orders\Application\Contracts\OrderSearch;
 use Src\Sales\Orders\Application\DTOs\OrderPage;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
@@ -27,7 +29,7 @@ use Src\Shared\Domain\ValueObjects\BusinessId;
 
 final readonly class EloquentOrderRepository implements OrderRepository, OrderSearch
 {
-    public function __construct(private BusinessContext $business) {}
+    public function __construct(private BusinessContext $business, private CustomerHistoryPagination $history) {}
 
     public function nextId(): OrderId
     {
@@ -52,26 +54,42 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         return $model === null ? null : $this->toDomain($model);
     }
 
+    public function ofLinesForUpdate(array $lineIds): array
+    {
+        $models = $this->query()
+            ->whereIn('orders.id', OrderLineModel::query()->select('order_id')->where('business_id', $this->business->current()->value)->whereIn('id', $lineIds))
+            ->orderBy('orders.id')->lock('for update of orders')->get();
+
+        return array_values($models->map($this->toDomain(...))->all());
+    }
+
     public function countPendingPayment(string $customerId): int
     {
         return OrderModel::query()->where('business_id', $this->business->current()->value)
             ->where('customer_id', $customerId)->where('status', OrderStatus::PendingPayment->value)->count();
     }
 
-    /** @return list<Order> */
-    public function all(?string $userId = null, ?OrderStatus $status = null): array
+    public function customerPage(CustomerBusinessScope $scope, string $userId, int $page, int $perPage): OrderPage
     {
-        $query = $this->query()->orderByDesc('orders.created_at')->orderByDesc('orders.id');
+        $result = $this->history->page(
+            $scope,
+            fn (): Builder => $this->query()->where('customers.user_id', $userId),
+            fn (array $models): array => array_map($this->toDomain(...), $models),
+            'created_at',
+            'desc',
+            $page,
+            $perPage,
+        );
 
-        if ($userId !== null) {
-            $query->where('customers.user_id', $userId);
-        }
+        return new OrderPage($result['items'], $result['total'], $page, $perPage);
+    }
 
-        if ($status !== null) {
-            $query->where('orders.status', $status->value);
-        }
+    public function ofAccount(string $userId): array
+    {
+        $models = $this->query()->where('customers.user_id', $userId)
+            ->orderByDesc('orders.created_at')->orderByDesc('orders.id')->get();
 
-        return array_values($query->get()->map(fn (OrderModel $model): Order => $this->toDomain($model))->all());
+        return array_values($models->map($this->toDomain(...))->all());
     }
 
     public function page(?OrderStatus $status, int $page, int $perPage): OrderPage
@@ -129,10 +147,11 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
                     return false;
                 }
 
+                // The purchase orders write purchase_order_line_id: saving it here would undo a draft made meanwhile.
                 foreach ($order->lines as $line) {
                     OrderLineModel::query()->updateOrCreate(['id' => $line->id, 'business_id' => $order->businessId->value], [
                         'order_id' => $order->id->value, 'kind' => $line->kind->value, 'perfume_variant_id' => $line->perfumeVariantId, 'decant_bottle_id' => $line->decantBottleId,
-                        'ml' => $line->ml, 'quantity' => $line->quantity, 'unit_price' => $line->unitPrice->amount, 'status' => $line->status->value, 'decant_pack_id' => $line->decantPackId, 'purchase_order_line_id' => $line->purchaseOrderLineId,
+                        'ml' => $line->ml, 'quantity' => $line->quantity, 'unit_price' => $line->unitPrice->amount, 'status' => $line->status->value, 'decant_pack_id' => $line->decantPackId,
                     ]);
                 }
 

@@ -17,8 +17,10 @@ use Src\Payments\Payments\Domain\Exceptions\GatewayUnavailableException;
 use Src\Payments\Payments\Infrastructure\Persistence\Models\PaymentModel;
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\EloquentPaymentRepository;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Payments\FailPaymentSave;
 use Tests\Support\Payments\OnvoWebhook;
 use Tests\Support\Payments\StoredPayments;
@@ -31,7 +33,7 @@ use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
-// The payments of each test are created at 12:00; the reconciliation asks only for those that waited five minutes.
+// The payments of each test are created at 12:00; the reconciliation asks only for those that waited one minute.
 beforeEach(function (): void {
     config([
         'payments.onvo.secret_key' => 'onvo_test_fake',
@@ -43,9 +45,9 @@ beforeEach(function (): void {
 });
 
 /** Run the reconciliation as the scheduler does. */
-function reconcilePendingPayments(): PendingCommand
+function reconcilePendingPayments(bool $onlyPending = false): PendingCommand
 {
-    $command = artisan('archivum:reconcile-payments');
+    $command = artisan('archivum:reconcile-payments', ['--pending' => $onlyPending]);
     assert($command instanceof PendingCommand);
 
     return $command;
@@ -98,8 +100,10 @@ function reconciledState(StaffedBusiness $business, PaymentModel $payment): arra
 }
 
 it('R39: confirms a paid payment whose notice never arrived, as the notice would, and a second run changes nothing', function (): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = StaffedBusiness::create();
-    $payment = StoredPayments::create($business, StoredOrders::create($business)['order']);
+    $order = StoredOrders::create($business)['order'];
+    $payment = StoredPayments::create($business, $order);
     fakeOnvoStatusFor($payment);
     travelTo('2026-11-02 12:05:00');
 
@@ -110,6 +114,11 @@ it('R39: confirms a paid payment whose notice never arrived, as the notice would
 
     reconcilePendingPayments()->expectsOutputToContain('Ningún pago pendiente cambió de estado.')->assertSuccessful();
 
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::PaymentSucceeded, $business->business->id, $order->customer_id, $payment->id, [
+            'purpose' => 'deposit', 'payable_type' => 'order', 'amount_crc' => '7500',
+        ]],
+    ]);
     expect(reconciledState($business, $payment))->toBe(['payment' => 'succeeded', 'order' => 'confirmed', 'paid' => 7500]);
     Http::assertSentCount(2);
 });
@@ -122,7 +131,7 @@ it('asks nothing about a payment that is still waiting for its notice, has no re
         ->update(['provider_reference' => null, 'checkout_reference' => null, 'capture_reference' => null]));
     travelTo('2026-11-02 12:01:00');
     $recent = StoredPayments::create($business, StoredOrders::create($business)['order']);
-    travelTo('2026-11-02 12:05:59');
+    travelTo('2026-11-02 12:01:59');
 
     reconcilePendingPayments()->expectsOutputToContain('Ningún pago pendiente cambió de estado.')->assertSuccessful();
 
@@ -130,6 +139,20 @@ it('asks nothing about a payment that is still waiting for its notice, has no re
     expect(reconciledState($business, $settled)['payment'])->toBe('succeeded')
         ->and(reconciledState($business, $withoutReference)['payment'])->toBe('pending')
         ->and(reconciledState($business, $recent)['payment'])->toBe('pending');
+});
+
+it('R39: in the run of every minute, confirms a paid payment one minute after it was created and asks nothing about the expired ones', function (): void {
+    $business = StaffedBusiness::create();
+    $payment = StoredPayments::create($business, StoredOrders::create($business)['order']);
+    StoredPayments::create($business, StoredOrders::create($business, 'expired')['order'], 'expired');
+    fakeOnvoStatusFor($payment);
+    travelTo('2026-11-02 12:01:00');
+
+    reconcilePendingPayments(onlyPending: true)->expectsOutputToContain('Cambió de estado 1 pago pendiente.')->assertSuccessful();
+
+    expect(reconciledState($business, $payment))->toBe(['payment' => 'succeeded', 'order' => 'confirmed', 'paid' => 7500]);
+    // Only the session and the intent of the pending payment.
+    Http::assertSentCount(2);
 });
 
 it('R39: leaves as it is a payment the webhook already confirmed, without asking the provider again', function (): void {
@@ -290,23 +313,37 @@ it('captures an approved PayPal order in the query and confirms its payment (#91
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api-m.sandbox.paypal.com/v2/checkout/orders/'.$reference.'/capture');
 });
 
-it('R39: runs every five minutes and never twice at the same time', function (): void {
+it('R39: runs every minute for the pending payments, every five minutes for the rest, and never twice at the same time', function (): void {
     $events = array_values(array_filter(
         app(Schedule::class)->events(),
         fn (Event $event): bool => str_contains((string) $event->command, 'archivum:reconcile-payments'),
     ));
 
-    expect($events)->toHaveCount(1)
-        ->and($events[0]->expression)->toBe('*/5 * * * *')
-        ->and($events[0]->withoutOverlapping)->toBeTrue()
-        ->and($events[0]->expiresAt)->toBe(15);
+    expect($events)->toHaveCount(2)
+        ->and((string) $events[0]->command)->toEndWith('--pending')
+        ->and($events[0]->expression)->toBe('* * * * *')
+        ->and((string) $events[1]->command)->toEndWith('archivum:reconcile-payments')
+        ->and($events[1]->expression)->toBe('*/5 * * * *');
+
+    foreach ($events as $event) {
+        expect($event->withoutOverlapping)->toBeTrue()->and($event->expiresAt)->toBe(15);
+    }
 
     // While a run holds the lock, the scheduler starts no other one.
     travelTo('2026-11-02 12:10:00');
-    $events[0]->mutex->create($events[0]);
+    foreach ($events as $event) {
+        $event->mutex->create($event);
+    }
+
+    $sweep = collect(app(Schedule::class)->events())->sole(fn (Event $event): bool => str_contains((string) $event->command, 'archivum:sweep-expirations'));
+    $sweep->mutex->create($sweep);
     $scheduler = artisan('schedule:run');
     assert($scheduler instanceof PendingCommand);
     // run() runs it now, while the lock is still held.
     $scheduler->expectsOutputToContain('No scheduled commands are ready to run.')->assertSuccessful()->run();
-    $events[0]->mutex->forget($events[0]);
+    foreach ($events as $event) {
+        $event->mutex->forget($event);
+    }
+
+    $sweep->mutex->forget($sweep);
 });

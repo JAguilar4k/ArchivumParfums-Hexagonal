@@ -8,8 +8,11 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
+use Src\Accounts\Users\Application\Contracts\CustomerBusinessScope;
+use Src\Accounts\Users\Infrastructure\Persistence\Queries\CustomerHistoryPagination;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Scheduling\Appointments\Application\Contracts\CustomerAppointments;
+use Src\Scheduling\Appointments\Application\DTOs\AppointmentPage;
 use Src\Scheduling\Appointments\Application\DTOs\AppointmentView;
 use Src\Scheduling\Appointments\Domain\ValueObjects\AppointmentPeriod;
 use Src\Scheduling\Appointments\Infrastructure\Persistence\Models\AppointmentModel;
@@ -22,25 +25,32 @@ use Src\Shared\Domain\Contracts\BusinessContext;
 final readonly class PostgresCustomerAppointments implements CustomerAppointments
 {
     /** Receive the business the queries are limited to. */
-    public function __construct(private BusinessContext $business) {}
+    public function __construct(private BusinessContext $business, private CustomerHistoryPagination $history) {}
 
-    /** @return list<AppointmentView> */
-    public function of(string $userId, AppointmentPeriod $period): array
+    public function page(CustomerBusinessScope $scope, string $userId, AppointmentPeriod $period, int $page, int $perPage): AppointmentPage
     {
-        $query = $this->query()->where('customers.user_id', $userId);
         $now = $this->instant(new DateTimeImmutable('now'));
+        $upcoming = $period === AppointmentPeriod::Upcoming;
 
-        if ($period === AppointmentPeriod::Upcoming) {
-            $query->where('appointments.starts_at', '>=', $now)
-                ->orderBy('appointments.starts_at')
-                ->orderBy('appointments.id');
-        } else {
-            $query->where('appointments.starts_at', '<', $now)
-                ->orderByDesc('appointments.starts_at')
-                ->orderByDesc('appointments.id');
-        }
+        $result = $this->history->page(
+            $scope,
+            fn (): Builder => $this->query()->where('customers.user_id', $userId)->where('appointments.starts_at', $upcoming ? '>=' : '<', $now),
+            $this->views(...),
+            'starts_at',
+            $upcoming ? 'asc' : 'desc',
+            $page,
+            $perPage,
+        );
 
-        return $this->views(array_values($query->get()->all()));
+        return new AppointmentPage($result['items'], $result['total'], $page, $perPage);
+    }
+
+    public function of(string $userId): array
+    {
+        $rows = $this->query()->where('customers.user_id', $userId)
+            ->orderBy('appointments.starts_at')->orderBy('appointments.id')->get();
+
+        return $this->views(array_values($rows->all()));
     }
 
     public function find(string $id, string $userId): ?AppointmentView

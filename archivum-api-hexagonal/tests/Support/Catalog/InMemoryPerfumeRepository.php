@@ -8,7 +8,9 @@ use Src\Catalog\Perfumes\Application\Contracts\PerfumeSearch;
 use Src\Catalog\Perfumes\Application\DTOs\PerfumePage;
 use Src\Catalog\Perfumes\Domain\Contracts\PerfumeRepository;
 use Src\Catalog\Perfumes\Domain\Entities\Perfume;
+use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeName;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
 
 final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearch
@@ -46,6 +48,15 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
     public function findForUpdate(PerfumeId $id): ?Perfume
     {
         return $this->find($id);
+    }
+
+    public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume
+    {
+        $matches = array_filter($this->perfumes, fn (Perfume $perfume): bool => $perfume->brand->value === $brand->value
+            && $perfume->name->value === $name->value);
+        ksort($matches, SORT_STRING);
+
+        return reset($matches) ?: null;
     }
 
     /** Search the stored perfumes by brand and name, ordered like the database does, and page the result. */

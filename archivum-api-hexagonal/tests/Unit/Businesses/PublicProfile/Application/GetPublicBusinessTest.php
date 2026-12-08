@@ -25,8 +25,8 @@ function publicBusinessWiring(): array
         public function find(BusinessId $business): ?PublicBusinessRecord
         {
             return match ($business->value) {
-                PUBLIC_BUSINESS_ID => new PublicBusinessRecord('ArchivumParfums', 'archivumparfums', 'logos/archivum.png', 'Escazú, San Rafael', 'America/Costa_Rica'),
-                OTHER_PUBLIC_BUSINESS_ID => new PublicBusinessRecord('Esencias del Norte', 'esencias-del-norte', null, null, 'America/Costa_Rica'),
+                PUBLIC_BUSINESS_ID => new PublicBusinessRecord('ArchivumParfums', 'archivumparfums', 'logos/archivum.png', 'Escazú, San Rafael', 'America/Costa_Rica', 'onvo'),
+                OTHER_PUBLIC_BUSINESS_ID => new PublicBusinessRecord('Esencias del Norte', 'esencias-del-norte', null, null, 'America/Costa_Rica', 'onvo'),
                 default => null,
             };
         }

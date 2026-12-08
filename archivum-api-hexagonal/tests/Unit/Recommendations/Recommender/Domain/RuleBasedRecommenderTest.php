@@ -168,3 +168,81 @@ it('leaves out of the shortlist the perfumes over the budget', function (): void
 
     expect($shortlist)->toBe([$showcase['amber'], $showcase['citrus']]);
 });
+
+/**
+ * A fictitious perfume with the notes given, for sale at the price given.
+ *
+ * @param  list<string>  $notes
+ */
+function notesPerfume(int $index, array $notes, int $price = 40_000): CatalogPerfume
+{
+    return new CatalogPerfume("019a1f2e-7c3b-7d4e-9a10-2b3c4d5e6fc{$index}", 'Casa Ficticia', "Perfume {$index}", null, null, $notes,
+        ['time_of_day' => [], 'climate' => [], 'occasion' => []], [new CatalogVariant(50, $price)]);
+}
+
+it('R48: reads every family of notes of the text and puts first the perfume that has them all', function (string $text): void {
+    $catalog = [
+        notesPerfume(1, ['Bergamota', 'Limón', 'Notas Cítricas']),
+        notesPerfume(2, ['Vainilla']),
+        notesPerfume(3, ['Notas Marinas']),
+        notesPerfume(4, ['Mandarina', 'Sal Marina']),
+    ];
+
+    $recommendation = (new RuleBasedRecommender(new FakeRuleReasons))->recommend($text, $catalog);
+
+    expect($recommendation->preferences->notes)->toBe(['cítricas', 'marinas'])
+        ->and(array_map(fn (SuggestedPerfume $perfume): string => $perfume->perfumeId, $recommendation->perfumes))
+        ->toBe([$catalog[3]->id, $catalog[0]->id, $catalog[2]->id]);
+})->with(['Cítricas Marinas', 'notas cítricas marinas', 'algo cítrico y marino', 'CITRICOS, ACUATICOS']);
+
+it('does not read the words of a named note as a family', function (): void {
+    $recommendation = (new RuleBasedRecommender(new FakeRuleReasons))->recommend('Con té verde.', [notesPerfume(1, ['Té Verde']), notesPerfume(2, ['Hierbas'])]);
+
+    expect($recommendation->preferences->notes)->toBe(['Té Verde']);
+});
+
+it('finds the perfumes that evoke what the text describes', function (): void {
+    $catalog = [notesPerfume(1, ['Vainilla']), notesPerfume(2, ['Pachulí', 'Musgo De Roble'])];
+
+    $recommendation = (new RuleBasedRecommender(new FakeRuleReasons))->recommend('Como la tierra después de la lluvia', $catalog);
+
+    expect($recommendation->preferences->notes)->toBe(['terrosas'])
+        ->and($recommendation->perfumes)->toHaveCount(1)
+        ->and($recommendation->perfumes[0]->perfumeId)->toBe($catalog[1]->id);
+});
+
+it('reads the range of prices of the text', function (string $text, ?int $min, ?int $max): void {
+    $prices = (new RuleBasedRecommender(new FakeRuleReasons))->prices($text);
+
+    expect([$prices->min, $prices->max])->toBe([$min, $max]);
+})->with([
+    'between two amounts' => ['Entre 20 000 y 40 000 colones.', 20_000, 40_000],
+    'between, with mil only at the end' => ['Entre 20 y 40 mil.', 20_000, 40_000],
+    'between, with four digits' => ['Entre 5000 y 9000.', 5_000, 9_000],
+    'from one to the other' => ['De 20.000 a 40.000.', 20_000, 40_000],
+    'since and until' => ['Desde ₡20 000 hasta ₡40 000.', 20_000, 40_000],
+    'with a dash' => ['20-40 mil', 20_000, 40_000],
+    'the largest first' => ['Entre 40 mil y 20 mil.', 20_000, 40_000],
+    'more than' => ['Que cueste más de 30 mil.', 30_000, null],
+    'or more' => ['De 30 mil o más.', 30_000, null],
+    'more than one and less than the other' => ['Más de 30 mil, pero menos de 50 mil.', 30_000, 50_000],
+    'less than' => ['Menos de 30 mil.', null, 30_000],
+    'not more than' => ['Algo fresco, que no cueste más de ₡60 000.', null, 60_000],
+    'no amount' => ['Algo dulce.', null, null],
+]);
+
+it('suggests only perfumes within the range of prices', function (): void {
+    $catalog = [notesPerfume(1, ['Vainilla'], 10_000), notesPerfume(2, ['Vainilla'], 30_000), notesPerfume(3, ['Vainilla'], 60_000)];
+
+    $recommendation = (new RuleBasedRecommender(new FakeRuleReasons))->recommend('Vainilla entre 20 y 40 mil.', $catalog);
+
+    expect(array_map(fn (SuggestedPerfume $perfume): string => $perfume->perfumeId, $recommendation->perfumes))->toBe([$catalog[1]->id]);
+});
+
+it('decides between perfumes with the same score by the notes the text evokes', function (): void {
+    $catalog = [notesPerfume(1, ['Limón']), notesPerfume(2, ['Limón', 'Menta'])];
+    $rules = new RuleBasedRecommender(new FakeRuleReasons);
+
+    expect($rules->shortlist('Algo con limón, como un mojito', $catalog, 1, ['menta', 'lima']))->toBe([$catalog[1]])
+        ->and($rules->shortlist('Algo con limón, como un mojito', $catalog, 1))->toBe([$catalog[0]]);
+});

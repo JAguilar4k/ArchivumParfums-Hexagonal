@@ -29,8 +29,34 @@ final readonly class PostgresPendingPayments implements PendingPayments
      */
     public function dueAt(DateTimeImmutable $now, int $limit): array
     {
-        $waitedSince = $now->modify('-'.Payment::MINUTES_FOR_THE_NOTICE.' minutes')->format(DATE_ATOM);
+        $waitedSince = $this->waitedSince($now);
         $lateSince = $now->modify('-'.Payment::HOURS_FOR_A_LATE_CHARGE.' hours')->format(DATE_ATOM);
+
+        return $this->read(
+            "((p.status = 'pending' and p.created_at <= ?)
+                      or (p.status = 'expired' and (o.status = 'expired' or dp.status = 'expired') and p.updated_at <= ? and p.updated_at > ?))",
+            [$waitedSince, $waitedSince, $lateSince],
+            $limit,
+        );
+    }
+
+    public function pendingAt(DateTimeImmutable $now, int $limit): array
+    {
+        return $this->read("p.status = 'pending' and p.created_at <= ?", [$this->waitedSince($now)], $limit);
+    }
+
+    private function waitedSince(DateTimeImmutable $now): string
+    {
+        return $now->modify('-'.Payment::MINUTES_FOR_THE_NOTICE.' minutes')->format(DATE_ATOM);
+    }
+
+    /**
+     * @param  literal-string  $condition
+     * @param  list<string>  $bindings
+     * @return list<PaymentReference>
+     */
+    private function read(string $condition, array $bindings, int $limit): array
+    {
         $payments = [];
 
         foreach (DB::table('businesses')->orderBy('id')->pluck('id') as $businessId) {
@@ -48,11 +74,10 @@ final readonly class PostgresPendingPayments implements PendingPayments
                    left join decant_packs dp on dp.id = p.decant_pack_id and dp.business_id = p.business_id
                   where p.business_id = ?
                     and p.provider_reference is not null
-                    and ((p.status = 'pending' and p.created_at <= ?)
-                      or (p.status = 'expired' and (o.status = 'expired' or dp.status = 'expired') and p.updated_at <= ? and p.updated_at > ?))
+                    and {$condition}
                   order by p.created_at
                   limit ?",
-                [$businessId, $waitedSince, $waitedSince, $lateSince, $remaining],
+                [$businessId, ...$bindings, $remaining],
             ));
 
             foreach ($rows as $row) {

@@ -114,12 +114,12 @@ it('publishes the interactive documentation at /docs/api', function () {
     get('/docs/api.json')->assertOk()->assertJsonPath('openapi', fn (string $version) => str_starts_with($version, '3.1'));
 });
 
-it('hides the documentation in production until the monitoring panel decides how to protect it', function () {
-    config(['session.driver' => 'database']);
+it('challenges HTTPS requests to the documentation in production with Basic authentication', function () {
+    config(['session.driver' => 'database', 'archivum.operations.user' => null, 'archivum.operations.password' => null]);
     app()->detectEnvironment(fn () => 'production');
 
-    get('/docs/api')->assertForbidden();
-    get('/docs/api.json')->assertForbidden();
+    get('https://archivum.test/docs/api')->assertUnauthorized();
+    get('https://archivum.test/docs/api.json')->assertUnauthorized();
 });
 
 /**

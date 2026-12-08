@@ -48,7 +48,7 @@ Rutas relativas a `archivum-api-hexagonal/`.
 | `src/Catalog/Perfumes/Application/Contracts/BottleMargin.php` | Puerto del margen de la tienda de la sesión |
 | `src/Catalog/Perfumes/Application/Contracts/PerfumeVariantPrices.php` | Puerto que actualiza en bloque los precios sin precio manual |
 | `src/Catalog/Perfumes/Application/UseCases/RecalculateSalePrices.php` | Caso de uso del recálculo por cambio de margen |
-| `src/Catalog/Perfumes/Infrastructure/Pricing/NoSupplierCost.php` | Adaptador de `VariantCost` que no devuelve costo: hasta la importación (#174) y el costo más barato (#175), el Avance 1 vende con precio manual |
+| `src/Catalog/Perfumes/Infrastructure/Pricing/PostgresSupplierCosts.php` | Adaptador de `VariantCost` que devuelve el costo más barato de los proveedores activos (#175); sin ningún costo, la presentación necesita precio manual |
 | `src/Catalog/Perfumes/Infrastructure/Pricing/BusinessSettingsBottleMargin.php` | Lee el margen por el puerto `BusinessRepository` del módulo `Businesses` |
 | `src/Catalog/Perfumes/Infrastructure/Persistence/Repositories/EloquentPerfumeVariantPrices.php` | Actualiza solo las filas que cambian de precio |
 | `src/Catalog/Perfumes/Infrastructure/Listeners/RecalculateSalePricesOnMarginChange.php` | El oyente del evento |

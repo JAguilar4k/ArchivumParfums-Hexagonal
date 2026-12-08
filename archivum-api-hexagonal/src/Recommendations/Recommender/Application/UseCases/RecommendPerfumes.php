@@ -17,6 +17,9 @@ use Src\Recommendations\Recommender\Domain\Services\SuggestionValidator;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogVariant;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
+use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
+use Src\Scheduling\Appointments\Domain\Contracts\TestablePerfumes;
+use Src\Shared\Domain\Contracts\FileStorage;
 
 final readonly class RecommendPerfumes
 {
@@ -28,7 +31,7 @@ final readonly class RecommendPerfumes
 
     /**
      * Receive the showcase of the store, the mask of the contact data, the AI, the check of what it answers with the
-     * record of what it discards, and the recommender without AI.
+     * record of what it discards, the recommender without AI and the perfumes that can be tried in an appointment.
      */
     public function __construct(
         private RecommendableCatalog $catalog,
@@ -37,6 +40,8 @@ final readonly class RecommendPerfumes
         private SuggestionValidator $validator,
         private DiscardedSuggestions $discarded,
         private RuleBasedRecommender $rules,
+        private TestablePerfumes $testablePerfumes,
+        private FileStorage $storage,
     ) {}
 
     /**
@@ -58,6 +63,11 @@ final readonly class RecommendPerfumes
             $byId[$perfume->id] = $perfume;
         }
 
+        $testable = $this->testablePerfumes->among(array_map(
+            fn (SuggestedPerfume $suggested): string => $suggested->perfumeId,
+            $recommendation->perfumes,
+        ));
+
         $perfumes = [];
         foreach ($recommendation->perfumes as $suggested) {
             // Both recommenders suggest only perfumes of this catalog, so every identifier is found.
@@ -68,6 +78,10 @@ final readonly class RecommendPerfumes
                 $perfume->name,
                 $suggested->reason,
                 array_map(fn (CatalogVariant $variant): RecommendedVariant => new RecommendedVariant($variant->ml, $variant->price), $perfume->variants),
+                in_array($perfume->id, $testable, true),
+                $perfume->family,
+                $perfume->photoPath === null ? null : $this->storage->url($perfume->photoPath),
+                $perfume->photoPath === null ? [] : $this->storage->imageVariants($perfume->photoPath),
             );
         }
 
@@ -81,6 +95,7 @@ final readonly class RecommendPerfumes
             $preferences->occasion,
             $preferences->budget,
             $perfumes,
+            $preferences->minBudget,
         );
     }
 
@@ -96,10 +111,19 @@ final readonly class RecommendPerfumes
             return $this->rules->recommend($text, $catalog);
         }
 
-        $shortlist = $this->rules->shortlist($text, $catalog, self::MAX_AI_CATALOG);
+        $evoked = $this->evokedNotes($text, $catalog);
+        $shortlist = $this->rules->shortlist($text, $catalog, self::MAX_AI_CATALOG, $evoked);
 
         try {
-            $validation = $this->validator->validate($this->ai->recommend($text, $shortlist), $shortlist);
+            $suggestion = $this->ai->recommend($text, $shortlist);
+            $prices = $this->rules->prices($text);
+
+            // The prices written in figures are read by the rules, so the AI cannot lose one end of a range.
+            if (! $prices->isOpen()) {
+                $suggestion = new Recommendation($suggestion->origin, $suggestion->preferences->withPrices($prices), $suggestion->perfumes);
+            }
+
+            $validation = $this->validator->validate($suggestion, $shortlist);
 
             if ($validation->discarded !== []) {
                 $this->discarded->record($validation->discarded);
@@ -112,6 +136,27 @@ final readonly class RecommendPerfumes
             // The adapter already left the cause and the duration in the log, without the text (#120).
         }
 
-        return $this->rules->recommend($text, $catalog);
+        return $this->rules->recommend($text, $catalog, $evoked);
+    }
+
+    /**
+     * The notes the AI finds in what the customer describes, which help to choose the perfumes of a large showcase that
+     * it reads next. Without them, a memory such as "las mañanas en casa de mi abuela" would leave only the first
+     * perfumes of the showcase. A showcase that fits whole needs none.
+     *
+     * @param  list<CatalogPerfume>  $catalog
+     * @return list<string>
+     */
+    private function evokedNotes(string $text, array $catalog): array
+    {
+        if (count($catalog) <= self::MAX_AI_CATALOG) {
+            return [];
+        }
+
+        try {
+            return $this->ai->notesFor($text);
+        } catch (AiUnavailableException) {
+            return [];
+        }
     }
 }

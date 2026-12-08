@@ -8,13 +8,21 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Src\Catalog\Showcase\Application\UseCases\GetShowcase;
+use Src\Catalog\Showcase\Application\UseCases\GetShowcaseNotes;
 use Src\Catalog\Showcase\Application\UseCases\GetShowcasePerfume;
 use Src\Catalog\Showcase\Infrastructure\Http\Requests\IndexShowcase;
+use Src\Catalog\Showcase\Infrastructure\Http\Resources\ShowcaseNotes;
 use Src\Catalog\Showcase\Infrastructure\Http\Resources\ShowcasePerfume;
 use Src\Catalog\Showcase\Infrastructure\Http\Resources\ShowcasePerfumeDetail;
 
 final readonly class ShowcaseController
 {
+    /** List the notes available for filtering the store's showcase. */
+    public function notes(GetShowcaseNotes $getNotes): ShowcaseNotes
+    {
+        return new ShowcaseNotes($getNotes->execute());
+    }
+
     /** Show a perfume of the showcase of the store of the address with its notes, tags and the presentations that can be sold. */
     public function show(Request $request, GetShowcasePerfume $getPerfume): ShowcasePerfumeDetail
     {

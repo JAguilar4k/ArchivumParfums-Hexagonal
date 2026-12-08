@@ -68,6 +68,11 @@ final class HoldLockedOrderForCompetingOperation implements OrderRepository
         return $order;
     }
 
+    public function ofLinesForUpdate(array $lineIds): array
+    {
+        return $this->orders->ofLinesForUpdate($lineIds);
+    }
+
     public function save(Order $order): void
     {
         $this->orders->save($order);

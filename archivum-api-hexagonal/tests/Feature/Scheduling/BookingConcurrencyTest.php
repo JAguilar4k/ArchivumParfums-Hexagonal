@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
+use Src\Scheduling\Waitlist\Application\UseCases\OfferFreedSlot;
+use Src\Scheduling\Waitlist\Infrastructure\Jobs\OfferFreedSlotJob;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ParallelProcesses;
@@ -50,6 +52,9 @@ function committedBookingScenario(int $duration = 60, int $buffer = 15): array
 
         foreach ($perfumeIds as $perfumeId) {
             $owner->table('perfumes')->insert(['id' => $perfumeId, 'business_id' => $businessId, 'brand' => 'Ficticia', 'name' => 'Aroma '.Str::uuid7(), 'is_active' => true, ...$timestamps]);
+            $variantId = (string) Str::uuid7();
+            $owner->table('perfume_variants')->insert(['id' => $variantId, 'business_id' => $businessId, 'perfume_id' => $perfumeId, 'size_ml' => 100, 'sale_price' => 10000, 'is_active' => true, ...$timestamps]);
+            $owner->table('decant_bottles')->insert(['id' => (string) Str::uuid7(), 'business_id' => $businessId, 'perfume_variant_id' => $variantId, 'total_ml' => 100, 'remaining_ml' => 100, 'reserved_ml' => 0, 'status' => 'open', 'opened_at' => now(), ...$timestamps]);
         }
 
         $owner->table('personal_access_tokens')->insert(['tokenable_type' => UserModel::class, 'tokenable_id' => $userId, 'name' => 'concurrency-test', 'token' => hash('sha256', $plainToken), 'abilities' => '["*"]', ...$timestamps]);
@@ -66,7 +71,7 @@ function committedBookingScenario(int $duration = 60, int $buffer = 15): array
         'day' => $day,
         'perfumes' => $perfumeIds,
         'token' => $tokenId.'|'.$plainToken,
-        'tables' => ['appointments', 'appointment_perfumes', 'staff_schedules', 'business_hours', 'services', 'perfumes', 'members', 'customers', 'personal_access_tokens', 'users', 'businesses'],
+        'tables' => ['appointments', 'appointment_perfumes', 'staff_schedules', 'business_hours', 'services', 'decant_bottles', 'perfume_variants', 'perfumes', 'members', 'customers', 'personal_access_tokens', 'users', 'businesses'],
     ];
 }
 
@@ -144,4 +149,120 @@ it('answers a conflict when the booking starts inside the margin of another acti
     app(BusinessTransaction::class)->scope($scenario['business']);
 
     expect(DB::table('appointments')->count())->toBe(1);
+});
+
+it('discards the duplicate offer when two processes try to hold the same freed slot', function (): void {
+    $scenario = committedBookingScenario();
+    $businessId = $scenario['business'];
+    $appointment = (string) Str::uuid7();
+    $owner = DB::connection('pgsql_admin');
+
+    $owner->transaction(function () use ($owner, $scenario, $businessId, $appointment): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+        $start = $scenario['day']->setTime(9, 0);
+        $owner->table('appointments')->insert([
+            'id' => $appointment,
+            'business_id' => $businessId,
+            'service_id' => $scenario['service'],
+            'customer_id' => $scenario['customer'],
+            'member_id' => $scenario['member'],
+            'starts_at' => $start->format(DATE_ATOM),
+            'ends_at' => $start->modify('+60 minutes')->format(DATE_ATOM),
+            'blocked_until' => $start->modify('+75 minutes')->format(DATE_ATOM),
+            'status' => 'cancelled',
+            'cancelled_at' => now(),
+        ]);
+
+        // Even if one worker reads after the other commits, a second candidate makes it try the insert.
+        foreach ([1, 2] as $number) {
+            $user = (string) Str::uuid7();
+            $customer = (string) Str::uuid7();
+            $owner->table('users')->insert(['id' => $user, 'name' => 'Cliente ficticio', 'email' => $user.'@archivum.test', 'password' => 'unused-fictitious-hash']);
+            $owner->table('customers')->insert(['id' => $customer, 'business_id' => $businessId, 'user_id' => $user]);
+            $owner->table('waitlist_entries')->insert([
+                'business_id' => $businessId,
+                'customer_id' => $customer,
+                'service_id' => $scenario['service'],
+                'date' => $start->format('Y-m-d'),
+                'created_at' => now()->addSeconds($number),
+            ]);
+        }
+    });
+
+    $offer = static function () use ($appointment, $businessId): bool {
+        $job = new OfferFreedSlotJob($appointment, $businessId);
+        $job->middleware()[0]->handle($job, fn () => $job->handle(app(OfferFreedSlot::class)));
+
+        return true;
+    };
+
+    expect(inParallel([...$scenario['tables'], 'waitlist_entries'], $offer, $offer))->toBe([true, true]);
+
+    $owner->transaction(function () use ($owner, $businessId, $appointment): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+        $held = $owner->table('appointments')->where('status', 'held')->sole();
+        $entry = $owner->table('waitlist_entries')->orderBy('created_at')->firstOrFail();
+
+        expect($owner->table('appointments')->where('id', $appointment)->value('status'))->toBe('cancelled')
+            ->and($owner->table('waitlist_entries')->where('status', 'waiting')->count())->toBe(1)
+            ->and($entry->status)->toBe('offered')
+            ->and($entry->offered_appointment_id)->toBe($held->id)
+            ->and($held->waitlist_entry_id)->toBe($entry->id);
+    });
+});
+
+it('lets only one of an acceptance and an expiration of the same offer win', function (): void {
+    $scenario = committedBookingScenario();
+    $businessId = $scenario['business'];
+    $entry = (string) Str::uuid7();
+    $appointment = (string) Str::uuid7();
+    $owner = DB::connection('pgsql_admin');
+
+    $owner->transaction(function () use ($owner, $scenario, $businessId, $entry, $appointment): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+        $start = $scenario['day']->setTime(9, 0);
+        $deadline = now()->addHour()->format(DATE_ATOM);
+        $owner->table('appointments')->insert([
+            'id' => $appointment, 'business_id' => $businessId, 'service_id' => $scenario['service'],
+            'customer_id' => $scenario['customer'], 'member_id' => $scenario['member'],
+            'starts_at' => $start->format(DATE_ATOM), 'ends_at' => $start->modify('+60 minutes')->format(DATE_ATOM),
+            'blocked_until' => $start->modify('+75 minutes')->format(DATE_ATOM), 'status' => 'held', 'hold_expires_at' => $deadline,
+        ]);
+        $owner->table('waitlist_entries')->insert([
+            'id' => $entry, 'business_id' => $businessId, 'customer_id' => $scenario['customer'], 'service_id' => $scenario['service'],
+            'date' => $start->format('Y-m-d'), 'status' => 'offered', 'offered_appointment_id' => $appointment, 'offer_expires_at' => $deadline,
+        ]);
+    });
+
+    $accept = function () use ($scenario, $entry): string {
+        $request = Request::create('/api/v1/cuenta/lista-de-espera/'.$entry.'/aceptacion', 'POST', [], [], [], [
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer '.$scenario['token'],
+        ]);
+
+        return app(Kernel::class)->handle($request)->getStatusCode() === 200 ? 'won' : 'lost';
+    };
+
+    // The conditional update of the expiration (#154), without waiting for the deadline to pass.
+    $expire = fn (): string => app(BusinessTransaction::class)->run($businessId, function () use ($entry, $appointment): string {
+        DB::table('waitlist_entries')->where('id', $entry)->lockForUpdate()->first();
+
+        if (DB::table('appointments')->where('id', $appointment)->where('status', 'held')->update(['status' => 'expired']) === 0) {
+            return 'lost';
+        }
+
+        DB::table('waitlist_entries')->where('id', $entry)->update(['status' => 'expired']);
+
+        return 'won';
+    });
+
+    [$accepted, $expired] = inParallel([...$scenario['tables'], 'waitlist_entries'], $accept, $expire);
+
+    expect([$accepted, $expired])->toEqualCanonicalizing(['won', 'lost']);
+
+    $owner->transaction(function () use ($owner, $businessId, $accepted): void {
+        $owner->statement("select set_config('app.business_id', ?, true)", [$businessId]);
+
+        expect($owner->table('waitlist_entries')->sole()->status)->toBe($accepted === 'won' ? 'accepted' : 'expired')
+            ->and($owner->table('appointments')->sole()->status)->toBe($accepted === 'won' ? 'confirmed' : 'expired');
+    });
 });

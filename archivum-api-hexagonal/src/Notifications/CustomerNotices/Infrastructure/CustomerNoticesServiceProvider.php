@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Src\Notifications\CustomerNotices\Infrastructure;
 
 use Illuminate\Support\ServiceProvider;
+use Src\Notifications\CustomerNotices\Application\Contracts\CustomerNotices;
 use Src\Notifications\CustomerNotices\Application\Contracts\NoticeRecipients;
 use Src\Notifications\CustomerNotices\Domain\Contracts\WhatsAppSender;
 use Src\Notifications\CustomerNotices\Infrastructure\Accounts\AccountsNoticeRecipients;
+use Src\Notifications\CustomerNotices\Infrastructure\Persistence\Queries\PostgresCustomerNoticeReader;
+use Src\Notifications\CustomerNotices\Infrastructure\Persistence\Queries\PostgresCustomerNotices;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\NullCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\Queue\QueuedCustomerNotifier;
 use Src\Notifications\CustomerNotices\Infrastructure\WhatsApp\NullWhatsAppSender;
 use Src\Notifications\CustomerNotices\Infrastructure\WhatsApp\TwilioWhatsAppSender;
+use Src\Shared\Domain\Contracts\CustomerNoticeReader;
 use Src\Shared\Domain\Contracts\CustomerNotifier;
 use Src\Shared\Domain\ValueObjects\CustomerNotice;
 
@@ -19,14 +23,18 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        CustomerNotices::class => PostgresCustomerNotices::class,
+        CustomerNoticeReader::class => PostgresCustomerNoticeReader::class,
         NoticeRecipients::class => AccountsNoticeRecipients::class,
     ];
 
     public function register(): void
     {
-        $this->app->bind(CustomerNotifier::class, fn (): CustomerNotifier => $this->twilioSettings() === null
-            ? new NullCustomerNotifier
-            : new QueuedCustomerNotifier);
+        $this->app->bind(CustomerNotifier::class, function (): CustomerNotifier {
+            $channels = $this->channels();
+
+            return $channels === [] ? new NullCustomerNotifier : new QueuedCustomerNotifier($channels);
+        });
 
         $this->app->bind(WhatsAppSender::class, function (): WhatsAppSender {
             $settings = $this->twilioSettings();
@@ -35,6 +43,21 @@ final class CustomerNoticesServiceProvider extends ServiceProvider
                 ? new NullWhatsAppSender
                 : new TwilioWhatsAppSender($settings['sid'], $settings['token'], $settings['from'], $settings['testNumbers'], $settings['contentSids']);
         });
+    }
+
+    /**
+     * The channels of ARCHIVUM_NOTIFICATION_CHANNELS, and WhatsApp when Twilio is configured (#166).
+     *
+     * @return list<'mail'|'app'|'whatsapp'>
+     */
+    private function channels(): array
+    {
+        $configured = array_map(trim(...), explode(',', (string) config('archivum.notifications.channels')));
+
+        return array_values(array_filter(
+            array_keys(QueuedCustomerNotifier::JOBS),
+            fn (string $channel): bool => $channel === 'whatsapp' ? $this->twilioSettings() !== null : in_array($channel, $configured, true),
+        ));
     }
 
     /**

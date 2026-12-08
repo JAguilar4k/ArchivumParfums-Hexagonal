@@ -77,7 +77,7 @@ it('changes only the fields sent and stores only the settings that differ from t
     expect(storedSettingsOf(TwoBusinesses::FIRST))->toBe(['bottle_margin_colones' => 6000]);
 });
 
-it('changes the name, the place and the timezone but never the slug', function () {
+it('R18: changes the name, the place and the timezone but never the slug', function () {
     patchJson(PROFILE_ENDPOINT, [
         'nombre' => 'Archivum Parfums',
         'lugar_cita' => 'Café del parque central de Escazú',

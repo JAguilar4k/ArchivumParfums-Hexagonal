@@ -11,10 +11,9 @@ use Dedoc\Scramble\Support\Generator\SecurityRequirement;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Server;
 use Dedoc\Scramble\Support\RouteInfo;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
-/** Configure how Scramble describes the API: security, errors and who can read the documentation. */
+/** Configure how Scramble describes the API: security and errors. */
 final class ApiContract
 {
     /** Name of the security scheme in the contract. */
@@ -26,16 +25,13 @@ final class ApiContract
     /** Base path of the API, relative so that the contract does not depend on APP_URL. */
     private const string SERVER_URL = '/api/v1';
 
-    /** Register the gate and the transformers of the contract. */
+    /** Register the transformers of the contract. */
     public static function configure(): void
     {
-        // Outside production anyone can read the documentation. In production nobody can
-        // until the monitoring panel (#180) decides how credentials are asked for.
-        Gate::define('viewApiDocs', fn ($user = null): bool => ! app()->isProduction());
-
         Scramble::configure()
             ->withOperationTransformers(self::documentSecurity(...))
             ->withOperationTransformers(OptionalFields::document(...))
+            ->withOperationTransformers(DeleteBody::document(...))
             ->withDocumentTransformers(self::documentContract(...))
             ->withDocumentTransformers(ProblemResponses::class);
     }

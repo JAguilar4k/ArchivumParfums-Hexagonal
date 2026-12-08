@@ -24,6 +24,6 @@ interface UserRepository
     /** Find the account registered with an email address. */
     public function findByEmail(Email $email): ?User;
 
-    /** Find an account by its identity. */
-    public function find(UserId $id): ?User;
+    /** Find an account by its identity, optionally locking it for the rest of the transaction. */
+    public function find(UserId $id, bool $forUpdate = false): ?User;
 }

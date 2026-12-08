@@ -2,7 +2,7 @@
 
 Esta guía prepara y demuestra un depósito de un pedido de ArchivumParfums mediante PayPal. Se usa Postman **sin cuenta, con pestañas manuales en Lightweight**, y el navegador para el checkout hospedado. Los pasos están contrastados con el código del corte y con documentación oficial consultada el **25/10/2026**; la aceptación sandbox se completó el **26/10/2026**.
 
-**Desde #96**, `GET /api/v1/cuenta/pagos/{pago}` solo lee el pago guardado. La consulta a PayPal y la captura que esta guía atribuye a ese GET las hace ahora la conciliación: para repetir el recorrido sin dirección pública, después de aprobar en PayPal espera a que el pago tenga cinco minutos de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. La evidencia del 26/10/2026 se conserva tal como se registró.
+**Desde #96**, `GET /api/v1/cuenta/pagos/{pago}` solo lee el pago guardado. La consulta a PayPal y la captura que esta guía atribuye a ese GET las hace ahora la conciliación: para repetir el recorrido sin dirección pública, después de aprobar en PayPal espera a que el pago tenga un minuto de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. La evidencia del 26/10/2026 se conserva tal como se registró.
 
 **Estado de la evidencia:** se seleccionó la Visa ficticia terminada en **5083**, se aprobó y capturó el depósito de **USD 15,00** y se verificaron pago y pedido mediante HTTP real. Dos consultas del mismo pago conservaron `confirmado`; el proveedor devolvió una sola captura `COMPLETED`. Los resultados están en el paso 10. **Las colecciones nativas de Postman no se han ejecutado**: la evidencia proviene de solicitudes HTTP y del navegador; el recorrido manual de Lightweight se prepara por separado.
 
@@ -253,7 +253,7 @@ Si el checkout solo ofrece saldo o impide usar la tarjeta ficticia, registrar es
 
 ## 9. Consultar, capturar y confirmar desde el servidor
 
-Después de aprobar y regresar a la URL local, espera a que el pago tenga cinco minutos de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. Luego volver a Postman con **Bearer de Mariana**:
+Después de aprobar y regresar a la URL local, espera a que el pago tenga un minuto de creado y corre `php artisan archivum:reconcile-payments` en otra terminal, o deja corriendo `php artisan schedule:work`. Luego volver a Postman con **Bearer de Mariana**:
 
 ```http
 GET http://localhost:8000/api/v1/cuenta/pagos/PEGA_PAGO_ID

@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Src\Decants\Packs\Application\Contracts\PackPayments;
 use Src\Payments\Payments\Application\Contracts\BusinessScope;
+use Src\Payments\Payments\Application\Contracts\CustomerPayments;
 use Src\Payments\Payments\Application\Contracts\OutgoingRefunds;
 use Src\Payments\Payments\Application\Contracts\PayablePackReader;
 use Src\Payments\Payments\Application\Contracts\PayableReader;
+use Src\Payments\Payments\Application\Contracts\PaymentAttemptLock;
 use Src\Payments\Payments\Application\Contracts\PaymentBusinesses;
 use Src\Payments\Payments\Application\Contracts\PaymentRecorders;
 use Src\Payments\Payments\Application\Contracts\PendingPaymentEvents;
@@ -41,6 +43,8 @@ use Src\Payments\Payments\Infrastructure\Gateways\PayPal\PayPalGateway;
 use Src\Payments\Payments\Infrastructure\GatewaySelection\BusinessExchangeRates;
 use Src\Payments\Payments\Infrastructure\GatewaySelection\ConfiguredPaymentGateways;
 use Src\Payments\Payments\Infrastructure\Persistence\PaymentTransactionRunner;
+use Src\Payments\Payments\Infrastructure\Persistence\PostgresPaymentAttemptLock;
+use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresCustomerPayments;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPaymentBusinesses;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPendingPayments;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPendingRefunds;
@@ -62,7 +66,9 @@ final class PaymentsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        CustomerPayments::class => PostgresCustomerPayments::class,
         PaymentRepository::class => EloquentPaymentRepository::class,
+        PaymentAttemptLock::class => PostgresPaymentAttemptLock::class,
         PaymentGateways::class => ConfiguredPaymentGateways::class,
         ExchangeRates::class => BusinessExchangeRates::class,
         PayableReader::class => SalesPayableReader::class,
@@ -112,9 +118,10 @@ final class PaymentsServiceProvider extends ServiceProvider
     }
 
     /**
-     * Let PaymentPolicy decide who reaches a payment (#104). Register the console command of the module and run it
-     * every five minutes, never twice at the same time: the reconciliation is the safety net for a notice of the
-     * provider that never arrived (#96).
+     * Let PaymentPolicy decide who reaches a payment (#104). Register the console command of the module: the
+     * reconciliation is the safety net for a notice of the provider that never arrived (#96). Every minute it asks
+     * about the pending payments, so a customer who waits on "procesando" sees the result within its two minutes, and
+     * every five minutes also about the expired payments and the refunds. No run overlaps the previous one of its kind.
      */
     public function boot(): void
     {
@@ -122,6 +129,9 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->commands([ReconcilePaymentsConsoleCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command(ReconcilePaymentsConsoleCommand::class, ['--pending'])
+                ->everyMinute()
+                ->withoutOverlapping(15);
             $schedule->command(ReconcilePaymentsConsoleCommand::class)
                 ->everyFiveMinutes()
                 ->withoutOverlapping(15);

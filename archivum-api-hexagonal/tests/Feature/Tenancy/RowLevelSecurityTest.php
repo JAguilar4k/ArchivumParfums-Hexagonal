@@ -88,16 +88,16 @@ it('runs these tests with the application role, the one of every request', funct
 
 it('R55: forces row-level security with its isolation policy on every table with business_id', function () {
     $tables = array_column(DB::select(
-        "select table_name from information_schema.columns
-          where table_schema = 'public' and column_name = 'business_id'
+        "select table_name from information_schema.columns join information_schema.tables using (table_schema, table_name)
+          where table_schema = 'public' and column_name = 'business_id' and table_type = 'BASE TABLE'
           order by table_name",
     ), 'table_name');
     $protected = array_keys(protectedTables());
     sort($protected);
     $modelled = array_keys(protectedModels());
     sort($modelled);
-    // Their module tests exercise catalog, stock, packs, orders, payments, scheduling and notices with the application role.
-    $catalog = ['perfume_notes', 'perfume_tags', 'perfume_variants', 'perfumes', 'decant_bottles', 'decant_movements', 'decant_pack_plans', 'decant_packs', 'decant_pack_redemptions', 'orders', 'order_lines', 'payments', 'refunds', 'audit_logs', 'business_hours', 'schedule_blocks', 'services', 'staff_schedules', 'appointments', 'appointment_perfumes', 'customer_notice_attempts'];
+    // Tables whose policy is checked here without a model in the isolation dataset.
+    $catalog = ['perfume_notes', 'perfume_tags', 'perfume_variants', 'perfumes', 'decant_bottles', 'decant_movements', 'decant_pack_plans', 'decant_packs', 'decant_pack_redemptions', 'orders', 'order_lines', 'payments', 'refunds', 'audit_logs', 'business_hours', 'schedule_blocks', 'services', 'staff_schedules', 'appointments', 'appointment_perfumes', 'appointment_reminders', 'customer_notice_attempts', 'customer_notifications', 'waitlist_entries', 'suppliers', 'supplier_prices', 'catalog_imports', 'purchase_orders', 'purchase_order_lines'];
     $withPolicy = [...$protected, ...$catalog];
     sort($withPolicy);
 
@@ -131,6 +131,17 @@ it('R55: forces row-level security with its isolation policy on every table with
     }
 });
 
+it('R55: runs every view with the policies of who asks and not with the ones of its owner', function () {
+    $views = array_column(DB::select("select relname, reloptions::text as options from pg_class
+          where relkind in ('v', 'm') and relnamespace = 'public'::regnamespace order by relname"), 'options', 'relname');
+
+    expect($views)->toBe([
+        'v_daily_revenue' => '{security_invoker=true}',
+        'v_perfume_sales' => '{security_invoker=true}',
+        'v_supplier_purchase_balances' => '{security_invoker=true}',
+    ]);
+});
+
 it('adds no policy but the isolation one and the read of the definer functions', function () {
     $owner = config('database.connections.pgsql_admin.username');
     $others = DB::select(
@@ -141,12 +152,14 @@ it('adds no policy but the isolation one and the read of the definer functions',
 
     expect($others)->toEqual([
         (object) ['tablename' => 'appointments', 'policyname' => 'appointments_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
+        (object) ['tablename' => 'customer_notifications', 'policyname' => 'customer_notifications_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
         (object) ['tablename' => 'customers', 'policyname' => 'customers_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
         (object) ['tablename' => 'decant_movements', 'policyname' => 'decant_movements_business_insert', 'cmd' => 'INSERT', 'roles' => '{public}', 'qual' => null, 'with_check' => POLICY_EXPRESSION],
         (object) ['tablename' => 'decant_movements', 'policyname' => 'decant_movements_business_read', 'cmd' => 'SELECT', 'roles' => '{public}', 'qual' => POLICY_EXPRESSION, 'with_check' => null],
         (object) ['tablename' => 'members', 'policyname' => 'members_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
         (object) ['tablename' => 'orders', 'policyname' => 'orders_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
         (object) ['tablename' => 'payments', 'policyname' => 'payments_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
+        (object) ['tablename' => 'waitlist_entries', 'policyname' => 'waitlist_entries_definer_read', 'cmd' => 'SELECT', 'roles' => "{{$owner}}", 'qual' => 'true', 'with_check' => null],
     ]);
 });
 

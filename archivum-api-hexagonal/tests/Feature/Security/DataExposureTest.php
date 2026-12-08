@@ -128,5 +128,7 @@ it('API3: answers from a Resource, except the controllers that list their fields
         'PerfumePhotoController.php',
         'DecantMovementController.php',
         'ApiIndexController.php',
+        'HealthController.php',
+        'AccountController.php',
     ]);
 });

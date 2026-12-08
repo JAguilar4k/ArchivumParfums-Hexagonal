@@ -20,13 +20,15 @@ abstract class IdempotentJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
+    protected const string RETRY_CONFIG = 'archivum.queue';
+
     /** Key of the work the job does, such as the notice or the refund it applies. */
     abstract public function uniqueId(): string;
 
     /** Attempts before the job is recorded as failed. */
     public function tries(): int
     {
-        return (int) config('archivum.queue.tries');
+        return (int) config(static::RETRY_CONFIG.'.tries');
     }
 
     /**
@@ -36,6 +38,6 @@ abstract class IdempotentJob implements ShouldBeUnique, ShouldQueue
      */
     public function backoff(): array
     {
-        return array_values(array_map(intval(...), (array) config('archivum.queue.backoff')));
+        return array_values(array_map(intval(...), (array) config(static::RETRY_CONFIG.'.backoff')));
     }
 }

@@ -6,12 +6,13 @@ namespace Src\Businesses\PublicProfile\Application\DTOs;
 
 final readonly class PublicBusinessRecord
 {
-    /** The public columns of a business as they are stored: the logo is a path, not yet an address. */
+    /** @param 'onvo'|'paypal' $defaultGateway */
     public function __construct(
         public string $name,
         public string $slug,
         public ?string $logoPath,
         public ?string $appointmentPlace,
         public string $timezone,
+        public string $defaultGateway,
     ) {}
 }

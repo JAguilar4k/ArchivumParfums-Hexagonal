@@ -18,6 +18,19 @@ Route::put('cuenta/contrasena', [PasswordController::class, 'update'])
     ->middleware(['auth:sanctum', 'throttle:'.RateLimitsServiceProvider::PASSWORD_CHANGE])
     ->name('accounts.password.update');
 
+// Only a customer deletes their own account: the owner manages the accounts of the staff. The password is proved like a change of it.
+Route::delete('cuenta', [AccountController::class, 'destroy'])
+    ->middleware(['auth:sanctum', 'abilities:customer:own', 'throttle:'.RateLimitsServiceProvider::PASSWORD_CHANGE])
+    ->name('accounts.users.destroy');
+
+Route::get('cuenta/datos', [AccountController::class, 'export'])
+    ->middleware(['auth:sanctum', 'abilities:customer:own'])
+    ->name('accounts.users.export');
+
+Route::patch('cuenta', [AccountController::class, 'update'])
+    ->middleware(['auth:sanctum', 'abilities:customer:own', 'throttle:'.RateLimitsServiceProvider::PASSWORD_CHANGE])
+    ->name('accounts.users.update');
+
 Route::prefix('recuperaciones-de-contrasena')
     ->name('accounts.password.reset.')
     ->controller(PasswordResetController::class)

@@ -1,6 +1,5 @@
 // Any photo under perfumes/ is public. A photo that must not be shown is deleted from the bucket.
 const photoKey = /^perfumes\/(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9_-]*\.(jpg|jpeg|png|webp)$/i
-const variantWidths = new Set(['320', '640', '960'])
 const imageTypes = new Map([
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
@@ -8,9 +7,9 @@ const imageTypes = new Map([
   ['webp', 'image/webp'],
 ])
 
-function photoRequest(path) {
+function photoRequest(path, imageWidths) {
   const variant = /^\/imagenes\/(\d+)\/(.+)$/.exec(path)
-  if (variant && !variantWidths.has(variant[1])) return null
+  if (variant && !imageWidths?.split(',').includes(variant[1])) return null
   const key = variant ? variant[2] : path.slice(1)
 
   return photoKey.test(key) ? { key, width: variant ? Number(variant[1]) : null } : null
@@ -28,7 +27,7 @@ async function loadPhoto(photo, env) {
   if (!object) return new Response(null, { status: 404 })
 
   if (photo.width === null) {
-    const extension = photo.key.slice(photo.key.lastIndexOf('.') + 1)
+    const extension = photo.key.slice(photo.key.lastIndexOf('.') + 1).toLowerCase()
     return serve(object.body, {
       'Content-Type': imageTypes.get(extension),
       'Content-Length': String(object.size),
@@ -58,7 +57,7 @@ export default {
     }
 
     const url = new URL(request.url)
-    const photo = photoRequest(url.pathname)
+    const photo = photoRequest(url.pathname, env.IMAGE_WIDTHS)
     if (!photo) return new Response(null, { status: 404 })
 
     url.search = ''

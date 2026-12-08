@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\AgendaChannelController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\CustomerAppointmentController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\PanelAppointmentController;
 
@@ -23,6 +24,25 @@ Route::prefix('cuenta/citas')->middleware(['auth:sanctum', 'abilities:customer:o
         Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->middleware('business:account')->name('reschedule');
         Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware('business:account')->name('cancel');
     });
+
+// Echo asks here for the private channels of the live agenda (R47): an owner reads every appointment of the store and a
+// collaborator their own, and each class of routes/channels.php says which channel belongs to whom.
+Route::post('panel/canales/autorizacion', [AgendaChannelController::class, 'authorize'])
+    ->middleware(['auth:sanctum', 'ability:appointments:view-all,appointments:view-own', 'business:staff'])
+    ->name('scheduling.business.agenda-channels.authorize');
+
+// The panel reads the agenda of its own store: the owner sees every person of the staff and a collaborator only its
+// own, so the route accepts either ability of the matrix of #102 and business:staff pins the transaction to the store.
+Route::get('panel/citas', [PanelAppointmentController::class, 'index'])
+    ->middleware(['auth:sanctum', 'ability:appointments:view-all,appointments:view-own', 'business:staff'])
+    ->name('scheduling.business.appointments.index');
+
+// The panel marks the attendance of a confirmed appointment: the owner of any appointment of its store and the staff
+// of the ones it attends, with the ability the matrix of #102 gives to both and the store pinned by business:staff.
+Route::post('panel/citas/{cita}/asistencia', [PanelAppointmentController::class, 'attendance'])
+    ->whereUuid('cita')
+    ->middleware(['auth:sanctum', 'abilities:appointments:attendance', 'business:staff'])
+    ->name('scheduling.business.appointments.attendance');
 
 // The panel books for a customer of its own store: the ability of the owner of the matrix of #102 keeps a collaborator
 // and a customer out, and business:staff pins the transaction to the store of the session.

@@ -76,7 +76,7 @@ it('adds the identifier to every log entry of the request', function () {
 
 it('exposes the header and Retry-After to the web client through cors', function () {
     getJson('/api/v1', ['Origin' => 'http://localhost:5173'])
-        ->assertHeader('Access-Control-Expose-Headers', REQUEST_ID_HEADER.', Retry-After');
+        ->assertHeader('Access-Control-Expose-Headers', REQUEST_ID_HEADER.', Retry-After, Content-Disposition');
 });
 
 it('lets the web client send its own identifier through cors', function () {

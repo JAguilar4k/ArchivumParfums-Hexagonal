@@ -47,6 +47,16 @@ it('lists the active and the inactive perfumes of the business with data, links 
         ->and($response->json('meta.per_page'))->toBe(20);
 });
 
+it('lists every perfume with its presentations, which the contract requires and the panel counts', function () {
+    listScenario();
+
+    $perfumes = array_column(getJson(PANEL_PERFUMES)->assertOk()->json('data'), 'presentaciones', 'nombre');
+
+    expect(array_column($perfumes['Oud Wood'], 'ml'))->toBe([5, 10])
+        ->and($perfumes['Oud Wood'][0])->toHaveKeys(['id', 'ml', 'precio_venta', 'precio_manual', 'activa'])
+        ->and($perfumes['Tobacco Vanille'])->toBeArray();
+});
+
 it('never lists the perfumes of the other business', function () {
     listScenario();
     $names = array_column(getJson(PANEL_PERFUMES)->json('data'), 'nombre');
@@ -128,7 +138,7 @@ it('answers 422 to a page or a size out of range', function (string $query, stri
     'size zero' => ['por_pagina=0', 'por_pagina'],
 ]);
 
-it('shows the detail with the notes by layer, the tags by kind and every presentation', function () {
+it('R5: shows the detail with the notes by layer, the tags by kind and every presentation', function () {
     $oud = listScenario()['oud'];
 
     $response = getJson(PANEL_PERFUMES.'/'.$oud->id->value)
@@ -141,7 +151,7 @@ it('shows the detail with the notes by layer, the tags by kind and every present
     expect(array_column($variants, 'ml'))->toBe([5, 10])
         ->and($variants[0])->toMatchArray(['precio_venta' => 10000, 'precio_manual' => 10000, 'activa' => true])
         ->and($variants[1])->toMatchArray(['precio_venta' => null, 'precio_manual' => null, 'activa' => true])
-        ->and(array_keys($variants[0]))->toBe(['id', 'ml', 'precio_venta', 'precio_manual', 'activa']);
+        ->and(array_keys($variants[0]))->toBe(['id', 'ml', 'precio_venta', 'precio_manual', 'activa', 'costo_base', 'proveedor_mas_barato', 'costos']);
 });
 
 it('shows an inactive perfume to its owner', function () {

@@ -42,6 +42,7 @@ pest()->use(RefreshDatabaseAsOwner::class);
 // provider for a refund is faked, except in the tests that follow the refund until the provider confirms it.
 beforeEach(function (): void {
     config([
+        'archivum.notifications.channels' => '',
         'payments.onvo.secret_key' => 'onvo_test_fake',
         'payments.onvo.webhook_secret' => 'webhook_secret_fictitious',
         'payments.paypal.client_id' => 'fake-client',
@@ -472,7 +473,7 @@ it('R39: asks about the payment the expiry closed for 24 hours, and it stays exp
     runTheLateChargeReconciliation();
     Http::assertNothingSent();
 
-    // Five minutes after the expiry, ONVO answers that nobody paid the checkout: nothing changes.
+    // Once it waited, ONVO answers that nobody paid the checkout: nothing changes.
     reconcileAfterTheLateCharge();
     Http::assertSentCount(1);
 
@@ -701,7 +702,7 @@ it('R39: asks about the payment the expiry of the pack closed for 24 hours, and 
     runTheLateChargeReconciliation();
     Http::assertNothingSent();
 
-    // Five minutes after the expiry, ONVO answers that nobody paid the checkout: nothing changes.
+    // Once it waited, ONVO answers that nobody paid the checkout: nothing changes.
     reconcileAfterTheLateCharge();
     Http::assertSentCount(1);
 

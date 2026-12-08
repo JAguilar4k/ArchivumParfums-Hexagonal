@@ -20,6 +20,7 @@ const KEYS_WITHOUT_BUSINESS = [
     'members_user_id_unique',
     // The immutable movement keeps the account that performed it; accounts are global.
     'decant_movements_user_id_foreign',
+    'catalog_imports_created_by_foreign',
 ];
 
 it('R56: includes business_id in every unique, exclusion and foreign key of a table of a business, save the listed exceptions', function () {

@@ -19,9 +19,9 @@ final readonly class PackPurchaseController
      * The pack waits for its payment and becomes active only when a verified notice of the gateway or the
      * reconciliation confirms it, never with this answer or the return address of the gateway.
      */
-    #[HeaderParameter(StorePackPurchase::IDEMPOTENCY_HEADER, 'Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave responde 200 con el mismo paquete y su pago, sin un segundo cobro; la misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vacía o más larga responde 400.', required: false, type: 'string')]
+    #[HeaderParameter(StorePackPurchase::IDEMPOTENCY_HEADER, 'Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave devuelve el mismo paquete y permite cambiar la pasarela o el medio de un pago pendiente. La misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vacía o más larga responde 400.', required: false, type: 'string')]
     #[Response(201, 'Se compra el paquete y se inicia su pago.', type: PurchasedPackResource::class)]
-    #[Response(200, 'Se repitió la compra con la misma llave: se devuelve el mismo paquete y su pago.', type: PurchasedPackResource::class)]
+    #[Response(200, 'Se devuelve el mismo paquete y el intento de pago vigente.', type: PurchasedPackResource::class)]
     #[Response(202, 'Se compra el paquete, pero todavía no se sabe si la pasarela creó el cobro.', type: PurchasedPackResource::class)]
     public function store(StorePackPurchase $request, PurchaseDecantPack $purchase): JsonResponse
     {

@@ -12,8 +12,10 @@ use Laravel\Sanctum\Sanctum;
 use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
 use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 use Src\Payments\Payments\Infrastructure\Persistence\Models\PaymentModel;
+use Src\Shared\Domain\ValueObjects\CustomerNotice;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\StaffedBusiness;
+use Tests\Support\Notifications\FakeCustomerNotifier;
 use Tests\Support\Payments\StoredPayments;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Sales\StoredOrders;
@@ -49,6 +51,7 @@ function expectNothingRecorded(StaffedBusiness $business, string $orderId): void
 }
 
 it('R29: records the balance paid by SINPE on delivery as a confirmed payment and takes it off the order', function (): void {
+    $notifier = FakeCustomerNotifier::install();
     $business = actingAsOwner();
     $order = StoredOrders::create($business, 'ready')['order'];
 
@@ -72,6 +75,12 @@ it('R29: records the balance paid by SINPE on delivery as a confirmed payment an
     expect($response->json('data.registrado_por.id'))->toBe($ownerMember)
         ->and(CarbonImmutable::parse($response->json('data.registrado_en'))->equalTo(PaymentModel::query()->findOrFail($paymentId)->created_at))->toBeTrue();
     assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'ready', 'paid' => 15000, 'balance' => 0]);
+    recordPaymentOnDelivery($order->id)->assertConflict();
+    expect($notifier->notices)->toBe([
+        [CustomerNotice::PaymentSucceeded, $business->business->id, $order->customer_id, $paymentId, [
+            'purpose' => 'balance', 'payable_type' => 'order', 'amount_crc' => '7500',
+        ]],
+    ]);
     assertDatabaseCount('webhook_events', 0);
     Http::assertNothingSent();
 });

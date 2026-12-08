@@ -33,7 +33,7 @@ enum Ability: string
 
     case ReportsView = 'reports:view';
 
-    /** Appointments, waitlist, orders, payments and packs of the customer. */
+    /** Appointments, waitlist, orders, payments, packs and notices of the customer. */
     case CustomerOwn = 'customer:own';
 
     /** Businesses of the whole platform: list them and register a new one with its owner (#347). */

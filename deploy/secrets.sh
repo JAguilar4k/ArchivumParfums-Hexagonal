@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pone en el .env del servidor las llaves de prueba de las pasarelas, la de Gemini y las contraseñas de las
-# cuentas de demostración y de la cuenta de plataforma (#21, #347). Lo corre el dueño del servidor, por SSH,
+# cuentas de demostración, de la cuenta de plataforma y del panel de monitoreo (#21, #347, #180).
+# Lo corre el dueño del servidor, por SSH,
 # como el usuario archivum:
 #
 #   sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/secrets.sh
@@ -20,7 +21,7 @@ if [[ "$(id -un)" != "archivum" ]]; then
 fi
 
 ask() {
-    local name="$1" label="$2" value
+    local name="$1" label="$2" add_if_missing="${3:-0}" value
     read -rsp "$label ($name, Enter para no cambiarlo): " value
     echo
     if [[ -z "$value" ]]; then return 0; fi
@@ -30,11 +31,14 @@ ask() {
         return 0
     fi
     # awk recibe el valor por el entorno, así que ningún carácter se interpreta como en sed.
-    if ! NAME="$name" VALUE="$value" awk '
+    if ! NAME="$name" VALUE="$value" ADD_IF_MISSING="$add_if_missing" awk '
         BEGIN { name = ENVIRON["NAME"]; value = ENVIRON["VALUE"] }
         index($0, name "=") == 1 { print name "=\047" value "\047"; found = 1; next }
         { print }
-        END { exit found ? 0 : 1 }
+        END {
+            if (!found && ENVIRON["ADD_IF_MISSING"] == "1") { print name "=\047" value "\047"; found = 1 }
+            exit found ? 0 : 1
+        }
     ' "$ENV_FILE" > "$ENV_FILE.tmp"; then
         rm -f "$ENV_FILE.tmp"
         echo "  $name no está en $ENV_FILE; no se cambió." >&2
@@ -55,6 +59,8 @@ ask PAYPAL_WEBHOOK_ID "Webhook ID del sandbox de PayPal"
 ask GEMINI_API_KEY "Llave de Gemini"
 ask ARCHIVUM_DEMO_PASSWORD "Contraseña de las cuentas de demostración"
 ask ARCHIVUM_PLATFORM_ADMIN_PASSWORD "Contraseña de la cuenta de administrador de la plataforma"
+ask OPS_USER "Usuario de operación (Pulse y documentación de la API)" 1
+ask OPS_PASSWORD "Contraseña de operación (Pulse y documentación de la API)" 1
 # Fotos del catálogo en Cloudflare R2 (#355): sin R2_PUBLIC_URL los perfumes se cargan sin foto.
 ask R2_ACCESS_KEY_ID "Access Key ID de Cloudflare R2"
 ask R2_SECRET_ACCESS_KEY "Secret Access Key de Cloudflare R2"
@@ -64,7 +70,7 @@ ask R2_PUBLIC_URL "Dominio público HTTPS del bucket de R2"
 ask R2_IMAGE_VARIANTS "Variantes de imagen de R2 (cloudflare o worker)"
 
 cd "$API_DIR"
-# La API no tiene vistas, así que se guardan en caché solo la configuración, los eventos y las rutas.
+# Actualiza la configuración en caché antes de recargar los servicios.
 php artisan config:cache
 php artisan event:cache
 php artisan route:cache
