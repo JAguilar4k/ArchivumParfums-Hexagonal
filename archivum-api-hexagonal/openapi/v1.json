@@ -12978,6 +12978,12 @@
                     "ml_por_decant": {
                         "type": "integer"
                     },
+                    "precio_maximo_por_ml": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "estado": {
                         "type": "string"
                     },
@@ -12992,6 +12998,7 @@
                     "decants_totales",
                     "decants_restantes",
                     "ml_por_decant",
+                    "precio_maximo_por_ml",
                     "estado",
                     "vence_en"
                 ],
