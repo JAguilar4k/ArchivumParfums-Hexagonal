@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Recommendations\Recommender\Domain\Contracts;
 
 use Src\Recommendations\Recommender\Domain\Exceptions\AiUnavailableException;
+use Src\Recommendations\Recommender\Domain\Exceptions\InvalidRecommendationTextException;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
 
@@ -28,6 +29,7 @@ interface AiRecommender
      * @param  list<CatalogPerfume>  $catalog  The perfumes of the store's showcase.
      *
      * @throws AiUnavailableException when the provider fails, takes longer than the limit or answers something that is not the schema
+     * @throws InvalidRecommendationTextException when the provider marks the request as off topic
      */
     public function recommend(string $text, array $catalog): Recommendation;
 }

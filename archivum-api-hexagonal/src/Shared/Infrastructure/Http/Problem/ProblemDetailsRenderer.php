@@ -12,6 +12,7 @@ use Src\Shared\Domain\Exceptions\AuthenticationFailedException;
 use Src\Shared\Domain\Exceptions\DomainException;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 use Src\Shared\Domain\Exceptions\NotFoundException;
+use Src\Shared\Domain\Exceptions\RejectedTextException;
 use Src\Shared\Infrastructure\Http\Middleware\AssignRequestId;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -47,6 +48,7 @@ final readonly class ProblemDetailsRenderer
     {
         return match (true) {
             $exception instanceof NotFoundException => ProblemType::NotFound,
+            $exception instanceof RejectedTextException => ProblemType::InvalidRecommendationText,
             $exception instanceof InvalidValueException => ProblemType::InvalidData,
             $exception instanceof AuthenticationFailedException => ProblemType::InvalidCredentials,
             default => ProblemType::Conflict,

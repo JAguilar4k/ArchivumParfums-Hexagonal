@@ -85,6 +85,8 @@ function privacyScenario(): array
  */
 function privacyGeminiAnswer(array $output): array
 {
+    $output += ['off_topic' => false];
+
     return [
         'id' => 'interaction-ficticia-1',
         'model' => 'gemini-3.5-flash-lite',

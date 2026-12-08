@@ -12,6 +12,7 @@ use Src\Recommendations\Recommender\Application\DTOs\RecommendedVariant;
 use Src\Recommendations\Recommender\Domain\Contracts\AiRecommender;
 use Src\Recommendations\Recommender\Domain\Exceptions\AiUnavailableException;
 use Src\Recommendations\Recommender\Domain\Services\PersonalDataMask;
+use Src\Recommendations\Recommender\Domain\Services\RecommendationTextFilter;
 use Src\Recommendations\Recommender\Domain\Services\RuleBasedRecommender;
 use Src\Recommendations\Recommender\Domain\Services\SuggestionValidator;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
@@ -30,12 +31,13 @@ final readonly class RecommendPerfumes
     public const int MAX_AI_CATALOG = 50;
 
     /**
-     * Receive the showcase of the store, the mask of the contact data, the AI, the check of what it answers with the
+     * Receive the showcase of the store, the text filters, the AI, the check of what it answers with the
      * record of what it discards, the recommender without AI and the perfumes that can be tried in an appointment.
      */
     public function __construct(
         private RecommendableCatalog $catalog,
         private PersonalDataMask $mask,
+        private RecommendationTextFilter $textFilter,
         private AiRecommender $ai,
         private SuggestionValidator $validator,
         private DiscardedSuggestions $discarded,
@@ -55,6 +57,7 @@ final readonly class RecommendPerfumes
     public function execute(string $text): RecommendationResult
     {
         $text = $this->mask->apply($text);
+        $this->textFilter->validate($text);
         $catalog = $this->catalog->perfumes();
         $recommendation = $this->recommendation($text, $catalog);
 

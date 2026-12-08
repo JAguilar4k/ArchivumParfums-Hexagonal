@@ -210,6 +210,10 @@ El caso de uso `RecommendPerfumes`, en `Application/UseCases`, une esas piezas d
 
 La ruta no pide autenticación y usa `business:route,context`: resuelve la tienda del slug y responde 404 si no existe, pero no abre la transacción de la petición, porque la IA puede tardar hasta su límite. El adaptador del catálogo lee en una transacción corta propia, fijada a la tienda para las políticas de fila, igual que los pagos antes de sus llamadas externas. El texto admite hasta 1000 caracteres (`StoreRecommendation::MAX_TEXT_LENGTH`), el largo que eligió Julián, y la ruta aplica el limitador `recomendaciones` de #108.
 
+`RecommendationTextFilter` valida el texto después de enmascarar los datos de contacto y antes de leer el catálogo, extraer notas con la IA o responder por reglas. Rechaza el idioma si predominan las letras de alfabetos no latinos o si encuentra al menos tres palabras distintas de un mismo idioma detectado y como máximo una señal de español o inglés. La comparación de insultos usa palabras completas en minúsculas y sin tildes. El filtro también busca frases típicas de inyección de instrucciones.
+
+`RecommendationAgent` pide a Gemini que recomiende solo perfumes del catálogo y devuelva el booleano `off_topic`. El adaptador convierte `true` en `InvalidRecommendationTextException`, que produce 422 sin activar el respaldo. Un booleano ausente o inválido se trata como una salida inválida del proveedor (R50).
+
 Antes de que el texto llegue a un recomendador, el servicio de dominio `PersonalDataMask` cambia cada correo y cada teléfono que traiga por `[correo]` o `[teléfono]`, con los mismos patrones con que los registros ocultan esos datos (#110). Así ni el proveedor ni las reglas los ven, y un teléfono de ocho cifras tampoco se lee como presupuesto (R51, #121). Al proveedor solo viajan ese texto, como el mensaje, y en las instrucciones el catálogo con los campos que ya publica la vitrina: identificador, marca, nombre, concentración, familia, notas, etiquetas y presentaciones con su precio de venta. `RecommendationPrivacyTest` lo comprueba con un cliente autenticado, la solicitud simulada al proveedor y el log. Cuando la validación descarta algo de la sugerencia, el puerto `DiscardedSuggestions`, en `Application/Contracts`, con su adaptador `LogDiscardedSuggestions`, deja en el log cuántos valores y perfumes se descartaron, contados por causa, sin el texto ni la sugerencia.
 
 ### El tiempo es un parámetro
@@ -290,6 +294,7 @@ Toda respuesta de error sigue RFC 9457 (`application/problem+json`). `ProblemDet
 | Excepción | Tipo de problema | HTTP |
 | --- | --- | --- |
 | Validación de un Form Request | `datos-invalidos`, con `errores` por campo | 422 |
+| `InvalidRecommendationTextException` | `texto-recomendacion-invalido` | 422 |
 | `InvalidValueException` | `datos-invalidos` | 422 |
 | `NotFoundException`, también para un recurso de otra tienda o de otro cliente | `no-encontrado` | 404 |
 | `AuthenticationFailedException`, como un correo o una contraseña incorrectos | `credenciales-invalidas` | 401 |

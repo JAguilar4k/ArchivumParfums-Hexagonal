@@ -187,9 +187,9 @@ Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron co
 
 ### IA: recomendador de perfumes
 
-- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto (un máximo, un mínimo o un rango), o un recuerdo, un lugar o una sensación. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
+- **R48.** El cliente describe en texto libre de hasta 1000 caracteres lo que busca en español o en inglés. Puede incluir notas, momento del día, clima, ocasión, presupuesto (un máximo, un mínimo o un rango), un recuerdo, un lugar o una sensación. Se aceptan textos cortos, marcas y nombres de perfumes de otros idiomas. Se rechazan los textos claramente escritos en otro idioma, los insultos, los intentos de dirigir al modelo y los pedidos que el proveedor marca como fuera de tema. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
 - **R49.** Antes de usarse, la salida se valida: esquema correcto, perfumes que existen en esa tienda y están activos, y dentro del presupuesto. Lo inválido se descarta.
-- **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). La IA nunca tumba la aplicación.
+- **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). El respaldo aplica los mismos filtros locales. Cuando el proveedor marca el texto como fuera de tema, la API responde 422.
 - **R51.** Al proveedor solo se envían el texto del cliente y datos del catálogo, nunca datos personales.
 - **R52.** Opcional: desde la recomendación, el cliente agenda una cita de prueba con esos perfumes, validada contra la disponibilidad real.
 
@@ -378,6 +378,8 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 ```
 
 Los errores de validación usan el tipo `datos-invalidos` (422) y agregan el miembro `errores` con los mensajes por campo. Títulos y detalles salen de `lang/es`.
+
+El recomendador responde 422 `texto-recomendacion-invalido` cuando rechaza el idioma, un insulto, un intento de inyección o un pedido fuera de tema. El miembro `detail` indica cómo reformular el pedido.
 
 ## 9. Permisos
 

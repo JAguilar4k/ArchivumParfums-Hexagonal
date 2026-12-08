@@ -9787,11 +9787,18 @@
                         }
                     },
                     "422": {
-                        "description": "Datos inv\u00e1lidos",
+                        "description": "Datos inv\u00e1lidos (`datos-invalidos`) o texto rechazado por idioma, abuso o tema (`texto-recomendacion-invalido`).",
                         "content": {
                             "application/problem+json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/Problema"
+                                        }
+                                    ]
                                 }
                             }
                         }
