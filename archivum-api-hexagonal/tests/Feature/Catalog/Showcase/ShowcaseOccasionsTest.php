@@ -18,10 +18,10 @@ it('lists distinct occasions in Spanish order only from the visible perfumes of 
     $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
     StoredPerfumes::create($first, name: 'Primero', variants: [[50, 50000, 50000]], tags: [
         PerfumeTag::occasion('Zarzuela'), PerfumeTag::occasion('Ágape'), PerfumeTag::occasion('Noche de gala'),
-        PerfumeTag::timeOfDay(TimeOfDay::Day),
+        PerfumeTag::timeOfDay(TimeOfDay::Day), PerfumeTag::occasion('Cena'), PerfumeTag::occasion('Aire Libre'),
     ]);
     StoredPerfumes::create($first, name: 'Segundo', variants: [[50, 50000, 50000]], tags: [
-        PerfumeTag::occasion('ágape'), PerfumeTag::occasion('Ñoquis'),
+        PerfumeTag::occasion('ágape'), PerfumeTag::occasion('Ñoquis'), PerfumeTag::occasion('Cenas'), PerfumeTag::occasion('Al Aire Libre'),
     ]);
     $hidden = [PerfumeTag::occasion('Oculta')];
     StoredPerfumes::create($first, name: 'Inactivo', active: false, variants: [[50, 50000, 50000]], tags: $hidden);
@@ -30,9 +30,14 @@ it('lists distinct occasions in Spanish order only from the visible perfumes of 
     StoredPerfumes::create($second, variants: [[50, 50000, 50000]], tags: [PerfumeTag::occasion('Boda')]);
 
     getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/ocasiones')->assertOk()
-        ->assertExactJson(['data' => ['Ágape', 'Noche de gala', 'Ñoquis', 'Zarzuela']]);
+        ->assertExactJson(['data' => ['Ágape', 'Aire Libre', 'Cena', 'Noche de gala', 'Ñoquis', 'Zarzuela']]);
     getJson('/api/v1/tiendas/'.TwoBusinesses::SECOND.'/ocasiones')->assertOk()
         ->assertExactJson(['data' => ['Boda']]);
+
+    getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/perfumes?ocasion=Cena')->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.nombre', 'Primero')
+        ->assertJsonPath('data.1.nombre', 'Segundo');
 });
 
 it('answers a problem response for an unknown store', function () {

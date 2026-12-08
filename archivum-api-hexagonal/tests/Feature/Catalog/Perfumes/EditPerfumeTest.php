@@ -6,6 +6,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
 use Src\Catalog\Perfumes\Domain\Entities\Perfume;
+use Src\Catalog\Perfumes\Domain\ValueObjects\NoteLayer;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\Catalog\StoredPerfumes;
@@ -88,6 +91,32 @@ it('clears a text that may be missing when it is sent as null', function () {
         ->assertOk()
         ->assertJsonPath('data.concentracion', null)
         ->assertJsonPath('data.familia', 'Amaderada');
+});
+
+it('reuses a local occasion and corrects the edited perfume spelling across its submitted and legacy layers', function () {
+    TwoBusinesses::create();
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
+    StoredPerfumes::create($first, notes: [], tags: [PerfumeTag::occasion('Aire Libre')]);
+    StoredPerfumes::create($second, notes: [new PerfumeNote(NoteLayer::Top, 'Neroli')]);
+    $perfume = StoredPerfumes::create($first, name: 'Alba', notes: [
+        new PerfumeNote(NoteLayer::Top, 'Neroli'),
+        new PerfumeNote(NoteLayer::Base, 'Neroli'),
+        new PerfumeNote(NoteLayer::Base, 'Nerolí'),
+    ], tags: []);
+    TwoBusinesses::actAsOwnerOf(TwoBusinesses::FIRST);
+
+    patchJson("/api/v1/panel/perfumes/{$perfume->id->value}", [
+        'notas' => ['salida' => ['Nerolí', 'Neroli']],
+        'etiquetas' => ['ocasion' => ['Al Aire Libre', 'Aire Libre']],
+    ])->assertOk()
+        ->assertJsonPath('data.notas', ['salida' => ['Nerolí'], 'corazon' => [], 'fondo' => ['Nerolí']])
+        ->assertJsonPath('data.etiquetas.ocasion', ['Aire Libre']);
+
+    $this->scopeQueriesTo($first);
+    assertDatabaseCount('perfume_notes', 2);
+    assertDatabaseHas('perfume_notes', ['perfume_id' => $perfume->id->value, 'layer' => 'base', 'note' => 'Nerolí']);
+    assertDatabaseHas('perfume_tags', ['perfume_id' => $perfume->id->value, 'kind' => 'occasion', 'value' => 'Aire Libre']);
 });
 
 it('deactivates the perfume without deleting it and reactivates it', function () {

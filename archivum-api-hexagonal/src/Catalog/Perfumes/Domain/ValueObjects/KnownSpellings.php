@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Catalog\Perfumes\Domain\ValueObjects;
 
 use Closure;
+use Src\Shared\Domain\ValueObjects\WordingKey;
 
 /**
  * The spellings of notes or occasions a store already uses, one per wording key: a perfume that is saved with "Cenas"
@@ -13,18 +14,18 @@ use Closure;
 final readonly class KnownSpellings
 {
     /**
-     * @param  array<string, string>  $byKey
+     * @param  array<array-key, string>  $byKey
      * @param  Closure(string): WordingKey  $keyOf
      */
     private function __construct(private array $byKey, private Closure $keyOf) {}
 
-    /** @param  array<string, int>  $uses  how many perfumes use each spelling of a note */
+    /** @param  array<array-key, int>  $uses  how many perfumes use each spelling of a note */
     public static function ofNotes(array $uses): self
     {
         return self::of($uses, WordingKey::ofNote(...));
     }
 
-    /** @param  array<string, int>  $uses  how many perfumes use each spelling of an occasion */
+    /** @param  array<array-key, int>  $uses  how many perfumes use each spelling of an occasion */
     public static function ofOccasions(array $uses): self
     {
         return self::of($uses, WordingKey::ofOccasion(...));
@@ -37,17 +38,11 @@ final readonly class KnownSpellings
     }
 
     /**
-     * @param  array<string, int>  $uses
+     * @param  array<array-key, int>  $uses
      * @param  Closure(string): WordingKey  $keyOf
      */
     private static function of(array $uses, Closure $keyOf): self
     {
-        $groups = [];
-
-        foreach ($uses as $spelling => $count) {
-            $groups[$keyOf((string) $spelling)->value][(string) $spelling] = $count;
-        }
-
-        return new self(array_map(WordingKey::preferred(...), $groups), $keyOf);
+        return new self(array_map(WordingKey::preferred(...), WordingKey::groups($uses, $keyOf)), $keyOf);
     }
 }

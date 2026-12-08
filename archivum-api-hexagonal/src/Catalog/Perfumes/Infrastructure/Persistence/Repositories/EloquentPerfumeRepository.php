@@ -87,17 +87,30 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
         }
     }
 
-    public function wordingsInUse(): array
+    public function lockWordings(): void
+    {
+        self::lockWordingsOf($this->context->current()->value);
+    }
+
+    /** Serialize wording changes while allowing concurrent foreign key checks against the business. */
+    public static function lockWordingsOf(string $businessId): void
+    {
+        DB::table('businesses')->where('id', $businessId)->lock('for no key update')->first(['id']);
+    }
+
+    public function wordingsInUse(?PerfumeId $except = null): array
     {
         $business = $this->context->current()->value;
         $notes = PerfumeNoteModel::query()
             ->where('business_id', $business)
+            ->when($except !== null, fn (Builder $query) => $query->where('perfume_id', '<>', $except?->value))
             ->select('note')
             ->selectRaw('count(DISTINCT perfume_id) as uses')
             ->groupBy('note')
             ->pluck('uses', 'note');
         $occasions = PerfumeTagModel::query()
             ->where('business_id', $business)
+            ->when($except !== null, fn (Builder $query) => $query->where('perfume_id', '<>', $except?->value))
             ->where('kind', 'occasion')
             ->select('value')
             ->selectRaw('count(DISTINCT perfume_id) as uses')
@@ -109,7 +122,7 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
 
     /**
      * @param  array<array-key, mixed>  $uses
-     * @return array<string, int>
+     * @return array<array-key, int>
      */
     private function counts(array $uses): array
     {

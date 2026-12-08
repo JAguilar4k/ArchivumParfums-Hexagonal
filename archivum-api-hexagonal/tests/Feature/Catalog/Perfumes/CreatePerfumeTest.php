@@ -5,8 +5,12 @@ declare(strict_types=1);
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
+use Src\Catalog\Perfumes\Domain\ValueObjects\NoteLayer;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Tests\Support\Businesses\TwoBusinesses;
+use Tests\Support\Catalog\StoredPerfumes;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToBusiness;
 
@@ -97,6 +101,27 @@ it('creates the perfume inactive when the owner sends activo false', function ()
     postJson(PERFUMES_ENDPOINT, perfumePayload(['activo' => false]))
         ->assertCreated()
         ->assertJsonPath('data.activo', false);
+});
+
+it('reuses a local occasion and keeps one note spelling even when another store writes it differently', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
+    StoredPerfumes::create($first, notes: [], tags: [PerfumeTag::occasion('Aire Libre')]);
+    StoredPerfumes::create($second, notes: [new PerfumeNote(NoteLayer::Top, 'Neroli')], tags: [PerfumeTag::occasion('Al Aire Libre')]);
+
+    $response = postJson(PERFUMES_ENDPOINT, [
+        'marca' => 'Casa Prueba', 'nombre' => 'Alba',
+        'notas' => ['salida' => ['Nerolí', 'Neroli']],
+        'etiquetas' => ['ocasion' => ['Al Aire Libre', 'Aire Libre']],
+    ])->assertCreated()
+        ->assertJsonPath('data.notas.salida', ['Nerolí'])
+        ->assertJsonPath('data.etiquetas.ocasion', ['Aire Libre']);
+
+    $this->scopeQueriesTo($first);
+    assertDatabaseCount('perfume_notes', 1);
+    assertDatabaseCount('perfume_tags', 2);
+    assertDatabaseHas('perfume_notes', ['perfume_id' => $response->json('data.id'), 'note' => 'Nerolí']);
+    assertDatabaseHas('perfume_tags', ['perfume_id' => $response->json('data.id'), 'value' => 'Aire Libre']);
 });
 
 it('answers 422 with the errors by field in Spanish when the brand and the name are missing', function () {

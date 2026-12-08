@@ -52,13 +52,19 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
         return $this->find($id);
     }
 
+    public function lockWordings(): void {}
+
     /** Count, among the stored perfumes, the ones that use each spelling of a note and of an occasion. */
-    public function wordingsInUse(): array
+    public function wordingsInUse(?PerfumeId $except = null): array
     {
         $notes = [];
         $occasions = [];
 
         foreach ($this->perfumes as $perfume) {
+            if ($perfume->id->value === $except?->value) {
+                continue;
+            }
+
             foreach (array_unique(array_map(fn (PerfumeNote $note): string => $note->note, $perfume->notes)) as $note) {
                 $notes[$note] = ($notes[$note] ?? 0) + 1;
             }

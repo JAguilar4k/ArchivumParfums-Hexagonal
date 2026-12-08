@@ -64,6 +64,16 @@ it('lists, without authentication, only the active perfumes that have a presenta
     expect(showcaseNames(TwoBusinesses::FIRST))->toBe(['Sal Marina', 'Alba de Azahar', 'Oud Wood', 'Mixto']);
 });
 
+it('lists one spelling of a note and finds perfumes with either spelling', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    StoredPerfumes::create($first, name: 'Nerolí de prueba', variants: [[50, 50000, 50000]],
+        notes: [new PerfumeNote(NoteLayer::Base, 'Nerolí')]);
+
+    getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/notas')->assertOk()
+        ->assertExactJson(['data' => ['Azahar', 'Cardamomo', 'Limón', 'Neroli', 'Oud']]);
+    expect(showcaseNames(TwoBusinesses::FIRST, '?nota=Neroli'))->toBe(['Alba de Azahar', 'Nerolí de prueba']);
+});
+
 it('shows each perfume with its public fields and only the presentations that can be sold', function () {
     $data = getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/perfumes')->assertOk()->json('data');
     $byName = array_column($data, null, 'nombre');

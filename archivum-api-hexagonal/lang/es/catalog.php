@@ -25,5 +25,11 @@ return [
     'showcase_price_range_invalid' => 'Escribe un precio mínimo menor o igual que el precio máximo.',
     'time_of_day_invalid' => 'El momento del día debe ser día, tarde o noche.',
     'variant_not_found' => 'El perfume no tiene esa presentación.',
+    'unify_wordings_description' => 'Unifica las formas de las notas y ocasiones guardadas en cada tienda.',
+    'unify_wordings_dry_run' => 'Revisa los cambios previstos. Esta ejecución no guarda cambios.',
+    'unify_wordings_no_groups' => 'No hay variantes de notas u ocasiones para unificar.',
+    'unify_wordings_group' => 'Tienda :business · :kind · :spellings → :preferred',
+    'unify_wordings_note' => 'nota',
+    'unify_wordings_occasion' => 'ocasión',
 
 ];

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Src\Catalog\Perfumes\Domain\ValueObjects\WordingKey;
+use Src\Shared\Domain\ValueObjects\WordingKey;
 
 describe('the key of an occasion', function (): void {
     it('joins the spellings the preview store had twice', function (array $spellings): void {
@@ -32,6 +32,7 @@ describe('the key of a note', function (): void {
         expect(WordingKey::ofNote($one)->value)->toBe(WordingKey::ofNote($other)->value);
     })->with([
         ['Neroli', 'Nerolí'],
+        ['Neroli', "Neroli\u{0301}"],
         ['Almendra', 'Almendras'],
         ['Hoja De Violeta', 'Hojas de  violeta'],
         ['Madera flotada', 'Madera Flotada'],

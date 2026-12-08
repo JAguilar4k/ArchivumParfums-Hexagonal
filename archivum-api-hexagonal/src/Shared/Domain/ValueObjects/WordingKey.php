@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Src\Catalog\Perfumes\Domain\ValueObjects;
+namespace Src\Shared\Domain\ValueObjects;
+
+use Normalizer;
 
 /**
  * What a note or an occasion says, without the differences in how it was written: case, accents, spaces, plural and
@@ -35,10 +37,26 @@ final readonly class WordingKey
     }
 
     /**
+     * @param  array<array-key, int>  $uses
+     * @param  callable(string): self  $keyOf
+     * @return array<array-key, non-empty-array<array-key, int>>
+     */
+    public static function groups(array $uses, callable $keyOf): array
+    {
+        $groups = [];
+
+        foreach ($uses as $spelling => $count) {
+            $groups[$keyOf((string) $spelling)->value][$spelling] = $count;
+        }
+
+        return $groups;
+    }
+
+    /**
      * Choose the spelling to keep among the ones that share a key: the one more perfumes use, then the shorter one,
      * then the first in alphabetical order, so the choice is always the same.
      *
-     * @param  array<string, int>  $uses  how many perfumes use each spelling
+     * @param  non-empty-array<array-key, int>  $uses  how many perfumes use each spelling
      */
     public static function preferred(array $uses): string
     {
@@ -52,6 +70,7 @@ final readonly class WordingKey
     /** @return list<string> the lowercase words of the text, without accents */
     private static function words(string $text): array
     {
+        $text = Normalizer::normalize($text) ?: $text;
         $plain = strtr(mb_strtolower(trim($text)), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'à' => 'a', 'è' => 'e', 'ï' => 'i']);
 
         return array_values(array_filter(preg_split('/[\s\-]+/u', $plain) ?: [], fn (string $word): bool => $word !== ''));

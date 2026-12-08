@@ -59,6 +59,22 @@ La migración reversible `2026_12_07_000020_add_listing_indexes.php` crea los ci
 
 La agenda del personal (#137) queda pendiente de cobertura al integrarse su endpoint.
 
+## Unificar notas y ocasiones del catálogo
+
+En producción, ejecuta `archivum:unificar-textos` solo con la aprobación del dueño de cada tienda. Desde `archivum-api-hexagonal/`, corre primero la simulación y revisa las grafías que el comando propone conservar en cada tienda.
+
+```bash
+php artisan archivum:unificar-textos --dry-run
+```
+
+Con la aprobación y la revisión de la simulación, aplica los cambios.
+
+```bash
+php artisan archivum:unificar-textos
+```
+
+El comando usa una transacción por tienda. Conserva la grafía que usan más perfumes y, en caso de empate, la más corta y luego la primera en orden alfabético. Si dos variantes coinciden dentro de un perfume y una capa, conserva una sola nota en esa capa. Hace lo mismo con las ocasiones de cada perfume. Puedes repetirlo después para verificar que ya no quedan grupos por unificar. Ejecútalo manualmente cuando corresponda.
+
 ## Seguridad a nivel de fila
 
 [Políticas de PostgreSQL](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/database.md#seguridad-a-nivel-de-fila).
