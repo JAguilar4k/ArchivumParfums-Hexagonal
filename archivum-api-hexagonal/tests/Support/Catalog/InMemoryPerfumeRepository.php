@@ -11,7 +11,9 @@ use Src\Catalog\Perfumes\Domain\Entities\Perfume;
 use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeName;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
+use Src\Catalog\Perfumes\Domain\ValueObjects\TagKind;
 
 final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearch
 {
@@ -48,6 +50,27 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
     public function findForUpdate(PerfumeId $id): ?Perfume
     {
         return $this->find($id);
+    }
+
+    /** Count, among the stored perfumes, the ones that use each spelling of a note and of an occasion. */
+    public function wordingsInUse(): array
+    {
+        $notes = [];
+        $occasions = [];
+
+        foreach ($this->perfumes as $perfume) {
+            foreach (array_unique(array_map(fn (PerfumeNote $note): string => $note->note, $perfume->notes)) as $note) {
+                $notes[$note] = ($notes[$note] ?? 0) + 1;
+            }
+
+            foreach ($perfume->tags as $tag) {
+                if ($tag->kind === TagKind::Occasion) {
+                    $occasions[$tag->value] = ($occasions[$tag->value] ?? 0) + 1;
+                }
+            }
+        }
+
+        return ['notes' => $notes, 'occasions' => $occasions];
     }
 
     public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume

@@ -87,6 +87,41 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
         }
     }
 
+    public function wordingsInUse(): array
+    {
+        $business = $this->context->current()->value;
+        $notes = PerfumeNoteModel::query()
+            ->where('business_id', $business)
+            ->select('note')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('note')
+            ->pluck('uses', 'note');
+        $occasions = PerfumeTagModel::query()
+            ->where('business_id', $business)
+            ->where('kind', 'occasion')
+            ->select('value')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('value')
+            ->pluck('uses', 'value');
+
+        return ['notes' => $this->counts($notes->all()), 'occasions' => $this->counts($occasions->all())];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $uses
+     * @return array<string, int>
+     */
+    private function counts(array $uses): array
+    {
+        $counts = [];
+
+        foreach ($uses as $spelling => $count) {
+            $counts[(string) $spelling] = is_numeric($count) ? (int) $count : 0;
+        }
+
+        return $counts;
+    }
+
     /** Find a perfume of the current business, with its notes, tags and presentations loaded up front. */
     public function find(PerfumeId $id): ?Perfume
     {

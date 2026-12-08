@@ -37,4 +37,12 @@ interface PerfumeRepository
 
     /** Find the oldest exact brand and name match in the current business. */
     public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume;
+
+    /**
+     * How many perfumes of the current business use each spelling of a note and of an occasion, so a perfume that is
+     * saved reuses the spelling the store already has instead of adding "Cenas" next to "Cena".
+     *
+     * @return array{notes: array<string, int>, occasions: array<string, int>}
+     */
+    public function wordingsInUse(): array;
 }

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Src\Catalog\Showcase\Infrastructure\Persistence;
 
+use Collator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Src\Businesses\Profile\Domain\ValueObjects\BusinessSettings;
+use Src\Catalog\Perfumes\Domain\ValueObjects\WordingKey;
 use Src\Catalog\Showcase\Application\Contracts\ShowcaseReader;
 use Src\Catalog\Showcase\Application\DTOs\ShowcaseDecant;
 use Src\Catalog\Showcase\Application\DTOs\ShowcaseDetail;
@@ -118,31 +120,80 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
     public function notes(): array
     {
         $businessId = $this->context->current()->value;
-        // Keep one stable spelling from the catalog for each case-insensitive note.
-        $notes = ShowcaseNoteModel::query()
+        $uses = ShowcaseNoteModel::query()
             ->where('business_id', $businessId)
             ->whereIn('perfume_id', $this->visiblePerfumes($businessId)->select('id'))
-            ->selectRaw('min(note COLLATE "C") as note')
-            ->groupByRaw('lower(note COLLATE "es-x-icu")')
-            ->orderByRaw('min(note COLLATE "C") COLLATE "es-x-icu"')
-            ->get();
+            ->select('note')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('note')
+            ->pluck('uses', 'note')
+            ->all();
 
-        return array_values($notes->map(fn (ShowcaseNoteModel $note): string => $note->note)->all());
+        return $this->onePerKey($uses, WordingKey::ofNote(...));
     }
 
     public function occasions(): array
     {
         $businessId = $this->context->current()->value;
-        $occasions = ShowcaseTagModel::query()
+
+        return $this->onePerKey($this->occasionUses($businessId), WordingKey::ofOccasion(...));
+    }
+
+    /**
+     * How many visible perfumes use each spelling of an occasion.
+     *
+     * @return array<string, int>
+     */
+    private function occasionUses(string $businessId): array
+    {
+        return ShowcaseTagModel::query()
             ->where('business_id', $businessId)
             ->whereIn('perfume_id', $this->visiblePerfumes($businessId)->select('id'))
             ->where('kind', 'occasion')
-            ->selectRaw('min(value COLLATE "C") as value')
-            ->groupByRaw('lower(value COLLATE "es-x-icu")')
-            ->orderByRaw('min(value COLLATE "C") COLLATE "es-x-icu"')
-            ->get();
+            ->select('value')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('value')
+            ->pluck('uses', 'value')
+            ->all();
+    }
 
-        return array_values($occasions->map(fn (ShowcaseTagModel $tag): string => $tag->value)->all());
+    /**
+     * List each note or occasion once, however many ways the catalog writes it ("Cena" and "Cenas", "Neroli" and
+     * "Nerolí"), with the spelling more perfumes use, in Spanish alphabetical order.
+     *
+     * @param  array<string, int|string>  $uses
+     * @param  callable(string): WordingKey  $keyOf
+     * @return list<string>
+     */
+    private function onePerKey(array $uses, callable $keyOf): array
+    {
+        $groups = [];
+
+        foreach ($uses as $spelling => $count) {
+            $groups[$keyOf((string) $spelling)->value][(string) $spelling] = (int) $count;
+        }
+
+        $names = array_values(array_map(WordingKey::preferred(...), $groups));
+        (new Collator('es'))->sort($names);
+
+        return array_values($names);
+    }
+
+    /**
+     * Every spelling of the store that names the same occasion as the text, so filtering by "Cena" also finds the
+     * perfumes tagged "Cenas".
+     *
+     * @return list<string>
+     */
+    private function occasionSpellings(string $businessId, string $occasion): array
+    {
+        $key = WordingKey::ofOccasion($occasion)->value;
+        $spellings = array_filter(
+            array_map(strval(...), array_keys($this->occasionUses($businessId))),
+            fn (string $spelling): bool => WordingKey::ofOccasion($spelling)->value === $key,
+        );
+
+        return array_values(array_unique([$occasion, ...$spellings]));
     }
 
     /** @return Builder<ShowcasePerfumeModel> */
@@ -214,13 +265,16 @@ final readonly class PostgresShowcaseReader implements ShowcaseReader
 
         foreach (['time_of_day' => $filters->moment, 'climate' => $filters->climate, 'occasion' => $filters->occasion] as $kind => $value) {
             if ($value !== null) {
+                $spellings = array_map(mb_strtolower(...), $kind === 'occasion'
+                    ? $this->occasionSpellings($this->context->current()->value, $value)
+                    : [$value]);
                 $query->whereExists(
                     fn (QueryBuilder $tags) => $tags->selectRaw('1')
                         ->from('perfume_tags as t')
                         ->whereColumn('t.perfume_id', 'perfumes.id')
                         ->whereColumn('t.business_id', 'perfumes.business_id')
                         ->where('t.kind', $kind)
-                        ->whereRaw('lower(t.value) = lower(?)', [$value]),
+                        ->whereIn(DB::raw('lower(t.value)'), $spellings),
                 );
             }
         }
