@@ -14,6 +14,7 @@ use Src\Catalog\Perfumes\Application\Contracts\PerfumeVariantPrices;
 use Src\Catalog\Perfumes\Application\Contracts\SupplierCosts;
 use Src\Catalog\Perfumes\Domain\Contracts\PerfumeRepository;
 use Src\Catalog\Perfumes\Domain\Contracts\VariantCost;
+use Src\Catalog\Perfumes\Infrastructure\Console\RemoveDemoPerfumesConsoleCommand;
 use Src\Catalog\Perfumes\Infrastructure\Console\UnifyWordingsConsoleCommand;
 use Src\Catalog\Perfumes\Infrastructure\Listeners\RecalculateSalePricesOnMarginChange;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumePhotos;
@@ -46,6 +47,6 @@ final class PerfumesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(BusinessMarginChanged::class, RecalculateSalePricesOnMarginChange::class);
-        $this->commands([UnifyWordingsConsoleCommand::class]);
+        $this->commands([UnifyWordingsConsoleCommand::class, RemoveDemoPerfumesConsoleCommand::class]);
     }
 }

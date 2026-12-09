@@ -100,9 +100,36 @@ final class CatalogDemoSeeder extends Seeder
         'Jardín de Orquídeas' => 'jardin-de-orquideas.jpg',
     ];
 
-    /** Seed the sample perfumes of each demo business, in the transaction of that business and without repeating the ones already there. */
+    /**
+     * Brand, name and concentration of every fictitious perfume, so archivum:quitar-perfumes-de-prueba can find them.
+     *
+     * @return list<array{string, string, string}>
+     */
+    public static function fictitiousPerfumes(): array
+    {
+        $perfumes = [];
+
+        foreach (self::CATALOG as $catalog) {
+            foreach ($catalog as [$brand, $name, $concentration]) {
+                $perfumes[] = [$brand, $name, $concentration];
+            }
+        }
+
+        return $perfumes;
+    }
+
+    /**
+     * Seed the sample perfumes of each demo business, in the transaction of that business and without repeating the ones
+     * already there. Production never gets them: its catalog is the real one of the pilot store.
+     */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn(__('catalog.demo_perfumes_skipped'));
+
+            return;
+        }
+
         $storage = app(FileStorage::class);
 
         foreach (self::CATALOG as $businessId => $perfumes) {
