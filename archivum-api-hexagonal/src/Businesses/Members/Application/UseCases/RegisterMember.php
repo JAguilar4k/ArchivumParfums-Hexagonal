@@ -9,10 +9,11 @@ use Src\Businesses\Members\Application\Contracts\StaffAccounts;
 use Src\Businesses\Members\Application\DTOs\AddMemberCommand;
 use Src\Businesses\Members\Application\DTOs\MemberProfile;
 use Src\Businesses\Members\Application\DTOs\RegisterMemberCommand;
-use Src\Businesses\Members\Domain\Entities\Member;
 use Src\Shared\Domain\Contracts\AuditTrail;
+use Src\Shared\Domain\Contracts\BusinessAccessLock;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 use Src\Shared\Domain\ValueObjects\AuditAction;
+use Src\Shared\Domain\ValueObjects\BusinessId;
 
 final readonly class RegisterMember
 {
@@ -22,6 +23,8 @@ final readonly class RegisterMember
         private AddMember $addMember,
         private AuditTrail $audit,
         private TransactionRunner $transaction,
+        private ResolveMemberRole $roles,
+        private BusinessAccessLock $access,
     ) {}
 
     /**
@@ -33,30 +36,34 @@ final readonly class RegisterMember
      */
     public function execute(RegisterMemberCommand $command): MemberProfile
     {
-        $member = $this->transaction->run(function () use ($command): Member {
+        return $this->transaction->run(function () use ($command): MemberProfile {
+            $businessId = new BusinessId($command->businessId);
+            $this->access->lock($businessId);
+            $role = $this->roles->execute($businessId, $command->role, $command->businessRoleId);
             $userId = $this->accounts->open($command->name, $command->email, $command->password);
 
             $member = $this->addMember->execute(
-                new AddMemberCommand($userId->value, $command->businessId, $command->role, $command->attendsAppointments),
+                new AddMemberCommand($userId->value, $command->businessId, $command->role, $command->attendsAppointments, $role?->id),
             );
 
             $this->audit->record($member->businessId, AuditAction::MemberAdded, 'member', $member->id->value, null, [
                 'user_id' => $member->userId->value,
                 'role' => $member->role->value,
+                'business_role_id' => $member->businessRoleId,
                 'attends_appointments' => $member->attendsAppointments,
                 'is_active' => $member->isActive,
             ]);
 
-            return $member;
+            return new MemberProfile(
+                $member->id->value,
+                $command->name,
+                mb_strtolower(trim($command->email)),
+                $member->role,
+                $member->attendsAppointments,
+                $member->isActive,
+                $member->businessRoleId,
+                $role?->name,
+            );
         });
-
-        return new MemberProfile(
-            $member->id->value,
-            $command->name,
-            mb_strtolower(trim($command->email)),
-            $member->role,
-            $member->attendsAppointments,
-            $member->isActive,
-        );
     }
 }

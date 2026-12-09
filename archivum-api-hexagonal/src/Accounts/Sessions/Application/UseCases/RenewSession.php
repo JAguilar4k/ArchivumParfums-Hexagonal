@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Accounts\Sessions\Application\UseCases;
 
 use Src\Accounts\Sessions\Application\Contracts\StaffMemberships;
+use Src\Accounts\Sessions\Application\DTOs\StaffMembership;
 use Src\Accounts\Sessions\Application\DTOs\StartedSession;
 use Src\Accounts\Sessions\Domain\Contracts\ActiveTokens;
 use Src\Accounts\Sessions\Domain\Contracts\TokenIssuer;
@@ -33,16 +34,24 @@ final readonly class RenewSession
      *
      * @throws SessionNotRenewableException
      */
-    public function execute(string $userId, string $tokenId): StartedSession
+    public function execute(string $userId, string $tokenId, bool $canManageStaff): StartedSession
     {
         $id = new UserId($userId);
 
-        return $this->transactions->run(function () use ($id, $tokenId): StartedSession {
-            $deviceName = $this->activeTokens->take($id, $tokenId) ?? throw SessionNotRenewableException::create();
-            $role = AccountRole::resolve($this->platformAdmins->includes($id), $this->memberships->of($id)?->role);
-            $token = $this->tokens->issue($id, $deviceName, Ability::namesGrantedTo($role));
+        return $this->memberships->withLockedMembership($id, function (?StaffMembership $membership) use ($id, $tokenId, $canManageStaff): StartedSession {
+            return $this->transactions->run(function () use ($id, $tokenId, $canManageStaff, $membership): StartedSession {
+                $deviceName = $this->activeTokens->take($id, $tokenId) ?? throw SessionNotRenewableException::create();
+                $role = AccountRole::resolve($this->platformAdmins->includes($id), $membership?->role);
+                $abilities = Ability::namesGrantedTo($role, $membership->abilities ?? []);
 
-            return new StartedSession($token->plainTextToken, $token->expiresAt->format(DATE_ATOM));
+                if (! $canManageStaff) {
+                    $abilities = array_values(array_diff($abilities, [Ability::StaffManage->value]));
+                }
+
+                $token = $this->tokens->issue($id, $deviceName, $abilities);
+
+                return new StartedSession($token->plainTextToken, $token->expiresAt->format(DATE_ATOM));
+            });
         });
     }
 }

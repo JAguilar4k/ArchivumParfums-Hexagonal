@@ -97,6 +97,18 @@ final class ProblemResponses implements DocumentTransformer
             $types[] = ProblemType::Conflict;
         }
 
+        $method = strtolower($operation->method);
+        $route = ltrim($path, '/');
+
+        if ((str_starts_with($route, 'panel/roles') && in_array($method, ['post', 'patch', 'delete'], true))
+            || ($route === 'panel/personal/{persona}' && $method === 'patch')) {
+            $types[] = ProblemType::Conflict;
+        }
+
+        if ($route === 'panel/personal' && $method === 'post') {
+            $types[] = ProblemType::NotFound;
+        }
+
         if ($this->isOrderOrPaymentRoute($path)) {
             $types[] = ProblemType::Forbidden;
             $types[] = ProblemType::Conflict;

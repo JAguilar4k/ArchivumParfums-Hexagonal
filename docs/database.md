@@ -78,3 +78,7 @@ El comando usa una transacción por tienda. Conserva la grafía que usan más pe
 ## Seguridad a nivel de fila
 
 [Políticas de PostgreSQL](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/database.md#seguridad-a-nivel-de-fila).
+
+## Roles de la tienda
+
+Aplica la migración de roles con `php artisan migrate --database=pgsql_admin`. Crea el rol Colaborador en cada tienda existente y asigna su personal colaborador bajo la política de fila. Cada tienda nueva recibe el mismo rol al insertarse. Si eres dueño, cierra sesión y vuelve a iniciar sesión después del despliegue para recibir `staff:manage`.

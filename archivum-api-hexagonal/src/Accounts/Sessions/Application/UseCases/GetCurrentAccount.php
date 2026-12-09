@@ -25,9 +25,11 @@ final readonly class GetCurrentAccount
      * Describe the signed-in account: an administrator of the platform has no business; otherwise its role comes from
      * the staff and, without a membership, it is a customer.
      *
+     * @param  list<string>  $abilities  Permissions from the authenticated token.
+     *
      * @throws AccountNotFoundException
      */
-    public function execute(string $userId): CurrentAccount
+    public function execute(string $userId, array $abilities = []): CurrentAccount
     {
         $id = new UserId($userId);
         $user = $this->users->find($id) ?? throw AccountNotFoundException::create();
@@ -41,6 +43,7 @@ final readonly class GetCurrentAccount
             AccountRole::resolve($isPlatformAdmin, $membership?->role),
             $membership,
             $membership === null ? null : $this->memberships->memberId($id, $membership->businessId),
+            $abilities,
         );
     }
 }

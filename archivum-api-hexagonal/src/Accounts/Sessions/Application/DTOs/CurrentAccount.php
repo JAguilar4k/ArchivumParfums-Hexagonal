@@ -8,7 +8,7 @@ use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 
 final readonly class CurrentAccount
 {
-    /** Carry the data of the signed-in account, with its business when it belongs to a staff. */
+    /** @param list<string> $abilities */
     public function __construct(
         public string $id,
         public string $name,
@@ -16,5 +16,6 @@ final readonly class CurrentAccount
         public AccountRole $role,
         public ?StaffMembership $membership,
         public ?string $memberId = null,
+        public array $abilities = [],
     ) {}
 }

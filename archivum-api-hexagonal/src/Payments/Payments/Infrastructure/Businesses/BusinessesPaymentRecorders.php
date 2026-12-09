@@ -26,6 +26,7 @@ final readonly class BusinessesPaymentRecorders implements PaymentRecorders
             ->where('members.business_id', $this->business->current()->value)
             ->where('members.user_id', $userId)
             ->where('members.role', 'owner')
+            ->where('members.is_active', true)
             ->first(['members.id', 'users.name']);
 
         if ($owner === null) {

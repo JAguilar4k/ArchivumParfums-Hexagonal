@@ -27,9 +27,8 @@ use Src\Shared\Domain\Exceptions\InvalidValueException;
 final readonly class PanelAppointmentController
 {
     /**
-     * List the agenda of the store of the session (#137): the owner sees every appointment and may narrow it to one
-     * person, and a collaborator sees only its own even when the query names another person, because the person comes
-     * from the session and never from the request.
+     * List the agenda of the store of the session (#137). With appointments:view-all, the caller can filter the
+     * whole agenda by person. With appointments:view-own, the person comes from the session.
      */
     public function index(IndexStaffAgenda $request, ListStaffAgenda $agenda): AnonymousResourceCollection
     {
@@ -47,9 +46,9 @@ final readonly class PanelAppointmentController
     }
 
     /**
-     * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The route carries
-     * the ability the matrix of #102 gives to the owner and to the staff, and the use case keeps a collaborator to its
-     * own appointments: one of another person answers as one that does not exist.
+     * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The
+     * appointments:attendance permission allows updating assigned appointments. appointments:view-all extends
+     * this to every person of the store.
      */
     public function attendance(RecordAttendanceRequest $request, string $cita, RecordAttendance $attendance): CustomerAppointmentResource
     {
@@ -64,9 +63,7 @@ final readonly class PanelAppointmentController
     }
 
     /**
-     * Book a trial appointment for a customer of the store of the session. The route carries the ability the matrix of
-     * #102 gives only to the owner, and business:staff pins the transaction to the store of the session, so a store
-     * named in the body never changes the store of the appointment.
+     * Book a trial appointment for a customer of the store of the session with appointments:book-for-customer.
      *
      * @throws ValidationException when a field of the request cannot be booked
      */
@@ -84,8 +81,7 @@ final readonly class PanelAppointmentController
     }
 
     /**
-     * Move a confirmed appointment of the store of the session. The route carries the owner ability of the permission
-     * matrix of #102, so a collaborator never reaches it, and business:staff keeps the appointment of another store out.
+     * Move a confirmed appointment of the store of the session with appointments:book-for-customer.
      *
      * @throws ValidationException when the new start cannot be booked
      */

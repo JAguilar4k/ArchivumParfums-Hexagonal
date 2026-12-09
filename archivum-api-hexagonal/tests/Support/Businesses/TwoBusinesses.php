@@ -82,7 +82,7 @@ final class TwoBusinesses
     {
         $user = UserModel::query()->where('email', $email)->sole();
         $role = app(StaffMemberships::class)->of(new UserId($user->id))->role ?? AccountRole::Customer;
-        Sanctum::actingAs($user, Ability::namesGrantedTo($role));
+        Sanctum::actingAs($user, Ability::namesGrantedTo($role, defaultStaffAbilities()));
 
         return $user;
     }

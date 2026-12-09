@@ -25,34 +25,28 @@ Route::prefix('cuenta/citas')->middleware(['auth:sanctum', 'abilities:customer:o
         Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware('business:account')->name('cancel');
     });
 
-// Echo asks here for the private channels of the live agenda (R47): an owner reads every appointment of the store and a
-// collaborator their own, and each class of routes/channels.php says which channel belongs to whom.
+// Echo asks here for private channels of the live agenda (R47). Each channel also checks its scope.
 Route::post('panel/canales/autorizacion', [AgendaChannelController::class, 'authorize'])
     ->middleware(['auth:sanctum', 'ability:appointments:view-all,appointments:view-own', 'business:staff'])
     ->name('scheduling.business.agenda-channels.authorize');
 
-// The panel reads the agenda of its own store: the owner sees every person of the staff and a collaborator only its
-// own, so the route accepts either ability of the matrix of #102 and business:staff pins the transaction to the store.
+// The panel reads the agenda of its own store with either agenda viewing permission.
 Route::get('panel/citas', [PanelAppointmentController::class, 'index'])
     ->middleware(['auth:sanctum', 'ability:appointments:view-all,appointments:view-own', 'business:staff'])
     ->name('scheduling.business.appointments.index');
 
-// The panel marks the attendance of a confirmed appointment: the owner of any appointment of its store and the staff
-// of the ones it attends, with the ability the matrix of #102 gives to both and the store pinned by business:staff.
+// The panel marks attendance for assigned appointments or for the whole store with appointments:view-all.
 Route::post('panel/citas/{cita}/asistencia', [PanelAppointmentController::class, 'attendance'])
     ->whereUuid('cita')
     ->middleware(['auth:sanctum', 'abilities:appointments:attendance', 'business:staff'])
     ->name('scheduling.business.appointments.attendance');
 
-// The panel books for a customer of its own store: the ability of the owner of the matrix of #102 keeps a collaborator
-// and a customer out, and business:staff pins the transaction to the store of the session.
+// The panel books for a customer of the store of the session.
 Route::post('panel/citas', [PanelAppointmentController::class, 'store'])
     ->middleware(['auth:sanctum', 'abilities:appointments:book-for-customer', 'business:staff'])
     ->name('scheduling.business.appointments.store');
 
-// The panel moves and cancels the appointments of its own store with appointments:book-for-customer, the ability the
-// matrix of section 9 gives to book, move or cancel for a customer: only the owner has it, so a collaborator gets a
-// 403, and business:staff pins the transaction to the store of the session, so another store is a 404.
+// The same booking permission covers moving and cancelling appointments of the store of the session.
 Route::prefix('panel/citas')->middleware(['auth:sanctum', 'abilities:appointments:book-for-customer', 'business:staff'])
     ->name('scheduling.business.appointments.')
     ->controller(PanelAppointmentController::class)

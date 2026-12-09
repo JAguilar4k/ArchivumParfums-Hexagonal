@@ -16,5 +16,7 @@ final readonly class MemberProfile
         public MemberRole $role,
         public bool $attendsAppointments,
         public bool $isActive,
+        public ?string $businessRoleId = null,
+        public ?string $businessRoleName = null,
     ) {}
 }

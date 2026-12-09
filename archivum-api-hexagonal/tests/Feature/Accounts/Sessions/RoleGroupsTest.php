@@ -209,7 +209,7 @@ function declaredAbilities(RouteDefinition $route): array
 
 it('puts every registered route of the owners only group behind an ability only the owner has', function () {
     $violations = [];
-    $notOwner = [...Ability::namesGrantedTo(AccountRole::Staff), ...Ability::namesGrantedTo(AccountRole::Customer)];
+    $notOwner = [...defaultStaffAbilities(), ...Ability::namesGrantedTo(AccountRole::Customer)];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
         $declared = declaredAbilities($route);

@@ -26,7 +26,7 @@ it('issues the token with the abilities of the role of the account', function (?
     $users->save($user);
 
     if ($staffRole !== null) {
-        $memberships->add($user->id->value, new StaffMembership($staffRole, '0192f0c4-0000-7000-9000-000000000102', 'ArchivumParfums', 'archivumparfums'));
+        $memberships->add($user->id->value, new StaffMembership($staffRole, '0192f0c4-0000-7000-9000-000000000102', 'ArchivumParfums', 'archivumparfums', abilities: ['orders:manage']));
     }
 
     if ($platformAdmin) {
@@ -36,7 +36,7 @@ it('issues the token with the abilities of the role of the account', function (?
     new StartSession($users, $passwords, $tokens, $memberships, $admins)
         ->execute(new StartSessionCommand('persona@archivum.test', 'clave-segura', 'Computadora'));
 
-    expect($tokens->abilities)->toBe([Ability::namesGrantedTo($role)]);
+    expect($tokens->abilities)->toBe([Ability::namesGrantedTo($role, ['orders:manage'])]);
 })->with([
     'owner' => [AccountRole::Owner, false, AccountRole::Owner],
     'staff' => [AccountRole::Staff, false, AccountRole::Staff],

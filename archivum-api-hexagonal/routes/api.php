@@ -7,6 +7,7 @@ require base_path('src/Accounts/Sessions/Infrastructure/Http/routes.php');
 require base_path('src/Accounts/Users/Infrastructure/Http/routes.php');
 require base_path('src/Businesses/Profile/Infrastructure/Http/routes.php');
 require base_path('src/Businesses/Members/Infrastructure/Http/routes.php');
+require base_path('src/Businesses/Roles/Infrastructure/Http/routes.php');
 require base_path('src/Catalog/Perfumes/Infrastructure/Http/routes.php');
 require base_path('src/Businesses/Logo/Infrastructure/Http/routes.php');
 require base_path('src/Businesses/PublicProfile/Infrastructure/Http/routes.php');

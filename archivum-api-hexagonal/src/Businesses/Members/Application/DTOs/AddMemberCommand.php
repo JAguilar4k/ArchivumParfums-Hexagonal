@@ -14,5 +14,6 @@ final readonly class AddMemberCommand
         public string $businessId,
         public MemberRole $role,
         public bool $attendsAppointments,
+        public ?string $businessRoleId = null,
     ) {}
 }

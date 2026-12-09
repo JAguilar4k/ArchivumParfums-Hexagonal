@@ -8,11 +8,13 @@ use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 
 final readonly class StaffMembership
 {
-    /** Carry the role of a person of the staff and the business they belong to. */
+    /** @param list<string> $abilities */
     public function __construct(
         public AccountRole $role,
         public string $businessId,
         public string $businessName,
         public string $businessSlug,
+        public ?string $roleName = null,
+        public array $abilities = [],
     ) {}
 }

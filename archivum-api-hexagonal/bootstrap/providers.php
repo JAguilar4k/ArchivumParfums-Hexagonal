@@ -11,6 +11,7 @@ use Src\Businesses\Members\Infrastructure\MembersServiceProvider;
 use Src\Businesses\Profile\Infrastructure\ProfileEventsServiceProvider;
 use Src\Businesses\Profile\Infrastructure\ProfileServiceProvider;
 use Src\Businesses\PublicProfile\Infrastructure\PublicProfileServiceProvider;
+use Src\Businesses\Roles\Infrastructure\RolesServiceProvider;
 use Src\Catalog\Perfumes\Infrastructure\PerfumesServiceProvider;
 use Src\Catalog\Showcase\Infrastructure\ShowcaseServiceProvider;
 use Src\Decants\Bottles\Infrastructure\BottlesServiceProvider;
@@ -41,6 +42,7 @@ return [
     MonitoringServiceProvider::class,
     RateLimitsServiceProvider::class,
     MembersServiceProvider::class,
+    RolesServiceProvider::class,
     ProfileServiceProvider::class,
     ProfileEventsServiceProvider::class,
     LogoServiceProvider::class,

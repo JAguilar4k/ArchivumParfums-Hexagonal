@@ -12,10 +12,10 @@ use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 /**
  * @property-read CurrentAccount $resource
  */
-final class CurrentAccountResource extends JsonResource
+class CurrentAccountResource extends JsonResource
 {
     /** Wrap the data of the signed-in account. */
-    public function __construct(private readonly CurrentAccount $account)
+    public function __construct(protected readonly CurrentAccount $account)
     {
         parent::__construct($account);
     }

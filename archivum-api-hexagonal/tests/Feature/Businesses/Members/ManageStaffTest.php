@@ -53,7 +53,7 @@ function memberRow(StaffedBusiness $business, UserModel $user): MemberModel
 /** Issue a real token for an account, as a sign-in leaves it stored. */
 function tokenOf(UserModel $user, AccountRole $role): string
 {
-    return $user->createToken('Computadora', Ability::namesGrantedTo($role))->plainTextToken;
+    return $user->createToken('Computadora', Ability::namesGrantedTo($role, defaultStaffAbilities()))->plainTextToken;
 }
 
 it('adds a person to the business of the session and points to them with Location', function () {
@@ -81,7 +81,7 @@ it('lets the person added sign in with the role given', function () {
     postJson('/api/v1/sesiones', ['correo' => 'andrea@personal.test', 'contrasena' => STAFF_PASSWORD, 'dispositivo' => 'Teléfono'])
         ->assertCreated();
 
-    expect(PersonalAccessToken::query()->latest('id')->firstOrFail()->abilities)->toBe(Ability::namesGrantedTo(AccountRole::Staff));
+    expect(PersonalAccessToken::query()->latest('id')->firstOrFail()->abilities)->toBe(defaultStaffAbilities());
 });
 
 it('ignores a business sent in the body when it adds a person', function () {
@@ -111,6 +111,8 @@ it('lists and shows the staff of the business with their role, whether they atte
             'nombre' => $business->staff->name,
             'correo' => $business->staff->email,
             'rol' => 'colaborador',
+            'rol_id' => $staff->business_role_id,
+            'rol_nombre' => 'Colaborador',
             'atiende_citas' => true,
             'activo' => true,
         ]]);
@@ -309,7 +311,7 @@ it('validates the fields of a new person and of a change', function () {
 
     postJson('/api/v1/panel/personal', [])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['nombre', 'correo', 'contrasena', 'rol'], 'errores');
+        ->assertJsonValidationErrors(['nombre', 'correo', 'contrasena'], 'errores');
     patchJson("/api/v1/panel/personal/{$staff->id}", ['rol' => 'cliente', 'activo' => 'quizas'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['rol', 'activo'], 'errores');

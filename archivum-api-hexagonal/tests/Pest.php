@@ -43,11 +43,17 @@ function actingAsOwner(?StaffedBusiness $business = null): StaffedBusiness
     return $business;
 }
 
+/** @return list<string> */
+function defaultStaffAbilities(): array
+{
+    return ['appointments:view-own', 'appointments:attendance'];
+}
+
 /** Sign in as the member of the staff of the business. */
 function actingAsStaff(?StaffedBusiness $business = null): StaffedBusiness
 {
     $business ??= StaffedBusiness::create();
-    Sanctum::actingAs($business->staff, Ability::namesGrantedTo(AccountRole::Staff));
+    Sanctum::actingAs($business->staff, defaultStaffAbilities());
 
     return $business;
 }

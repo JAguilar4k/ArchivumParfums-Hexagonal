@@ -17,11 +17,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $business_id
  * @property string $user_id
  * @property string $role
+ * @property string|null $business_role_id
  * @property bool $attends_appointments
  * @property bool $is_active
  */
 #[Table('members')]
-#[Fillable(['id', 'business_id', 'user_id', 'role', 'attends_appointments', 'is_active'])]
+#[Fillable(['id', 'business_id', 'user_id', 'role', 'business_role_id', 'attends_appointments', 'is_active'])]
 #[UseFactory(MemberFactory::class)]
 final class MemberModel extends Model
 {

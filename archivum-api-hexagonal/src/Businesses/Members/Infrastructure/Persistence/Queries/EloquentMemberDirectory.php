@@ -44,8 +44,12 @@ final readonly class EloquentMemberDirectory implements MemberDirectory
     {
         return MemberModel::query()
             ->join('users', 'users.id', '=', 'members.user_id')
+            ->leftJoin('business_roles', function ($join): void {
+                $join->on('business_roles.id', '=', 'members.business_role_id')
+                    ->on('business_roles.business_id', '=', 'members.business_id');
+            })
             ->where('members.business_id', $businessId->value)
-            ->select(['members.*', 'users.name as account_name', 'users.email as account_email']);
+            ->select(['members.*', 'users.name as account_name', 'users.email as account_email', 'business_roles.name as role_name']);
     }
 
     /** Map a row of the staff to what the panel shows. */
@@ -58,6 +62,8 @@ final readonly class EloquentMemberDirectory implements MemberDirectory
             MemberRole::from($row->role),
             $row->attends_appointments,
             $row->is_active,
+            $row->business_role_id,
+            $row->getAttribute('role_name'),
         );
     }
 }

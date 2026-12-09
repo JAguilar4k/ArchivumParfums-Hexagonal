@@ -100,6 +100,14 @@ function permissionMatrixRows(): array
             'editar un bloqueo' => ['PATCH', 'api/v1/panel/bloqueos/{bloqueo}', [], ownerOnly(200)],
             'quitar un bloqueo' => ['DELETE', 'api/v1/panel/bloqueos/{bloqueo}', [], ownerOnly(204)],
         ],
+        'roles propios' => [
+            'listar los roles' => ['GET', 'api/v1/panel/roles', [], ownerOnly(200)],
+            'crear un rol' => ['POST', 'api/v1/panel/roles', ['nombre' => 'Caja', 'permisos' => ['orders:manage']], ownerOnly(201)],
+            'ver un rol' => ['GET', 'api/v1/panel/roles/{rol}', [], ownerOnly(200)],
+            'editar un rol' => ['PATCH', 'api/v1/panel/roles/{rol}', ['permisos' => ['reports:view']], ownerOnly(200)],
+            'borrar un rol asignado' => ['DELETE', 'api/v1/panel/roles/{rol}', [], ownerOnly(409)],
+            'listar los permisos asignables' => ['GET', 'api/v1/panel/permisos', [], ownerOnly(200)],
+        ],
         'catálogo, importación, botellas, proveedores y órdenes de compra' => [
             'listar perfumes' => ['GET', 'api/v1/panel/perfumes', [], ownerOnly(200)],
             'crear un perfume' => ['POST', 'api/v1/panel/perfumes', [], ownerOnly(422)],

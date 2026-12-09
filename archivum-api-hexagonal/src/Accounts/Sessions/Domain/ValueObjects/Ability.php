@@ -4,34 +4,38 @@ declare(strict_types=1);
 
 namespace Src\Accounts\Sessions\Domain\ValueObjects;
 
+use Src\Shared\Domain\ValueObjects\AssignableAbility;
+
 /**
  * Abilities a Sanctum token carries, fixed when it is issued. Each route declares the one it needs with the
  * abilities or ability middleware of Sanctum, so a token without it gets a 403 even when it knows the route.
  */
 enum Ability: string
 {
-    /** Business, business hours, services and staff. */
-    case BusinessConfigure = 'business:configure';
+    /** Business, business hours and services. */
+    case BusinessConfigure = AssignableAbility::BusinessConfigure->value;
+
+    case StaffManage = 'staff:manage';
 
     /** Catalog, import, bottles, suppliers and purchase orders. */
-    case CatalogManage = 'catalog:manage';
+    case CatalogManage = AssignableAbility::CatalogManage->value;
 
-    case AppointmentsViewAll = 'appointments:view-all';
+    case AppointmentsViewAll = AssignableAbility::AppointmentsViewAll->value;
 
-    case AppointmentsViewOwn = 'appointments:view-own';
+    case AppointmentsViewOwn = AssignableAbility::AppointmentsViewOwn->value;
 
-    case AppointmentsAttendance = 'appointments:attendance';
+    case AppointmentsAttendance = AssignableAbility::AppointmentsAttendance->value;
 
-    case AppointmentsBookForCustomer = 'appointments:book-for-customer';
+    case AppointmentsBookForCustomer = AssignableAbility::AppointmentsBookForCustomer->value;
 
-    case OrdersManage = 'orders:manage';
+    case OrdersManage = AssignableAbility::OrdersManage->value;
 
     /** Payments on delivery and refunds. */
-    case PaymentsRecord = 'payments:record';
+    case PaymentsRecord = AssignableAbility::PaymentsRecord->value;
 
-    case PacksManage = 'packs:manage';
+    case PacksManage = AssignableAbility::PacksManage->value;
 
-    case ReportsView = 'reports:view';
+    case ReportsView = AssignableAbility::ReportsView->value;
 
     /** Appointments, waitlist, orders, payments, packs and notices of the customer. */
     case CustomerOwn = 'customer:own';
@@ -40,12 +44,20 @@ enum Ability: string
     case PlatformBusinesses = 'platform:businesses';
 
     /**
-     * The only map from a role to its abilities, after the permission matrix in section 9 of the specification.
-     * Whether a resource belongs to the account is up to the policies, not to these abilities.
+     * Panel permissions that can be given to a business role.
      *
+     * @return list<string>
+     */
+    public static function assignable(): array
+    {
+        return AssignableAbility::names();
+    }
+
+    /**
+     * @param  list<string>  $businessAbilities
      * @return list<self>
      */
-    public static function grantedTo(AccountRole $role): array
+    public static function grantedTo(AccountRole $role, array $businessAbilities = []): array
     {
         return match ($role) {
             AccountRole::Owner => [
@@ -58,11 +70,9 @@ enum Ability: string
                 self::PaymentsRecord,
                 self::PacksManage,
                 self::ReportsView,
+                self::StaffManage,
             ],
-            AccountRole::Staff => [
-                self::AppointmentsViewOwn,
-                self::AppointmentsAttendance,
-            ],
+            AccountRole::Staff => array_map(self::from(...), array_values(array_intersect(self::assignable(), $businessAbilities))),
             AccountRole::Customer => [
                 self::CustomerOwn,
             ],
@@ -75,10 +85,11 @@ enum Ability: string
     /**
      * Names of the abilities of a role, as Sanctum stores them in the token.
      *
+     * @param  list<string>  $businessAbilities
      * @return list<string>
      */
-    public static function namesGrantedTo(AccountRole $role): array
+    public static function namesGrantedTo(AccountRole $role, array $businessAbilities = []): array
     {
-        return array_map(fn (self $ability): string => $ability->value, self::grantedTo($role));
+        return array_map(fn (self $ability): string => $ability->value, self::grantedTo($role, $businessAbilities));
     }
 }

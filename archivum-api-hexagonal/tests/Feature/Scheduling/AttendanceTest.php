@@ -104,7 +104,7 @@ function actingAsAttendanceOwner(UserModel $user): void
 /** Sign in a person of the staff of the store. */
 function actingAsAttendanceAdvisor(UserModel $user): void
 {
-    Sanctum::actingAs($user, Ability::namesGrantedTo(AccountRole::Staff));
+    Sanctum::actingAs($user, defaultStaffAbilities());
 }
 
 /** The URL of the attendance of one appointment. */

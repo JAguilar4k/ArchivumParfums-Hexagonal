@@ -53,6 +53,7 @@ final class MatrixResources
                 ->where('customers.business_id', self::BUSINESS)->where('users.email', self::ACCOUNTS['cliente'])->value('customers.id');
             $person = DB::table('members')->join('users', 'users.id', '=', 'members.user_id')
                 ->where('members.business_id', self::BUSINESS)->where('users.email', self::ACCOUNTS['colaborador'])->value('members.id');
+            $role = DB::table('members')->where('business_id', self::BUSINESS)->where('id', $person)->soleValue('business_role_id');
             $packPlan = DB::table('decant_pack_plans')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             $service = DB::table('services')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
             $supplier = DB::table('suppliers')->where('business_id', self::BUSINESS)->orderBy('id')->value('id');
@@ -119,6 +120,7 @@ final class MatrixResources
                 'linea' => $line->id,
                 'pago' => $payment->id,
                 'persona' => $person,
+                'rol' => $role,
                 'paquete' => $packPlan,
                 'servicio' => $service,
                 'proveedor' => $supplier,

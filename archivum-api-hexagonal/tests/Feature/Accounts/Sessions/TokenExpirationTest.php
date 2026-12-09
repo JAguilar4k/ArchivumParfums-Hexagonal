@@ -177,7 +177,7 @@ it('recalculates the abilities on renewal with the role the account has now', fu
 
     withBearer($token, 'POST', '/api/v1/sesiones/actual/renovacion')->assertCreated();
 
-    expect($customer->tokens()->sole()->abilities)->toEqualCanonicalizing(Ability::namesGrantedTo(AccountRole::Staff));
+    expect($customer->tokens()->sole()->abilities)->toEqualCanonicalizing(defaultStaffAbilities());
 });
 
 it('asks for a token to renew', function () {

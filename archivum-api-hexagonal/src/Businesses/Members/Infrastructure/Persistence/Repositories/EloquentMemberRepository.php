@@ -34,6 +34,7 @@ final readonly class EloquentMemberRepository implements MemberRepository
                     'business_id' => $member->businessId->value,
                     'user_id' => $member->userId->value,
                     'role' => $member->role->value,
+                    'business_role_id' => $member->businessRoleId,
                     'attends_appointments' => $member->attendsAppointments,
                     'is_active' => $member->isActive,
                 ],
@@ -58,6 +59,7 @@ final readonly class EloquentMemberRepository implements MemberRepository
             MemberRole::from($model->role),
             $model->attends_appointments,
             $model->is_active,
+            $model->business_role_id,
         );
     }
 

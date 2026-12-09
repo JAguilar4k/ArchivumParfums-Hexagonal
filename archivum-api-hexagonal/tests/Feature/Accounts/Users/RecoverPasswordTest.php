@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
-use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
-use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 use Src\Accounts\Users\Infrastructure\Mail\PasswordResetMessage;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Accounts\Users\Infrastructure\Queue\SendPasswordResetLink;
@@ -232,7 +230,7 @@ it('lets a person added to the staff set their password and sign in with their r
     confirmRecovery('andrea@personal.test', tokenOfTheMail())->assertNoContent();
 
     postJson('/api/v1/sesiones', ['correo' => 'andrea@personal.test', 'contrasena' => RECOVERED_PASSWORD, 'dispositivo' => 'Prueba'])->assertCreated();
-    expect(PersonalAccessToken::query()->latest('id')->firstOrFail()->abilities)->toBe(Ability::namesGrantedTo(AccountRole::Staff))
+    expect(PersonalAccessToken::query()->latest('id')->firstOrFail()->abilities)->toBe(defaultStaffAbilities())
         ->and($business->business->id)->not->toBeEmpty();
 });
 

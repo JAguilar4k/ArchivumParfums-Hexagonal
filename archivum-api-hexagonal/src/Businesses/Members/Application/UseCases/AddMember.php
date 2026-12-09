@@ -29,6 +29,7 @@ final readonly class AddMember
             new BusinessId($command->businessId),
             $command->role,
             $command->attendsAppointments,
+            $command->businessRoleId,
         );
 
         $this->members->save($member);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
@@ -183,6 +184,16 @@ test('assigns the person with the fewest appointments that day, as the customer 
         ->assertCreated()
         ->assertJsonPath('data.persona.id', $scenario['second'])
         ->assertJsonPath('data.persona.nombre', 'Beto Rojas');
+});
+
+test('lets a collaborator book for a customer only with the booking permission', function (): void {
+    $scenario = panelBookScenario();
+
+    Sanctum::actingAs($scenario['staffed']->staff, ['appointments:view-all']);
+    postJson('/api/v1/panel/citas', panelBookBody($scenario))->assertForbidden();
+
+    Sanctum::actingAs($scenario['staffed']->staff, ['appointments:book-for-customer']);
+    postJson('/api/v1/panel/citas', panelBookBody($scenario))->assertCreated();
 });
 
 test('answers a conflict when the slot of the chosen person is already taken', function (): void {

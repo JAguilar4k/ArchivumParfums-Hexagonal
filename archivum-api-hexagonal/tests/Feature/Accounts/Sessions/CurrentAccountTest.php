@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
+use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
 use Src\Businesses\Profile\Infrastructure\Persistence\Models\BusinessModel;
@@ -31,6 +33,8 @@ it('describes each person of the staff with the role and the business', function
             'rol' => $role,
             'tienda' => ['id' => $business->id, 'nombre' => 'ArchivumParfums', 'slug' => 'archivumparfums'],
             'persona_id' => $member->id,
+            'rol_nombre' => $role === 'dueno' ? 'Dueño' : 'Colaborador',
+            'permisos' => $role === 'dueno' ? Ability::namesGrantedTo(AccountRole::Owner) : defaultStaffAbilities(),
         ]]);
 })->with([
     'owner' => ['duena@archivumparfums.test', 'Valeria Solano Ruiz', 'dueno'],
@@ -64,6 +68,8 @@ it('describes the administrator of the platform without a business', function ()
             'rol' => 'administrador_plataforma',
             'tienda' => null,
             'persona_id' => null,
+            'rol_nombre' => 'Administrador de plataforma',
+            'permisos' => ['platform:businesses'],
         ]]);
 });
 

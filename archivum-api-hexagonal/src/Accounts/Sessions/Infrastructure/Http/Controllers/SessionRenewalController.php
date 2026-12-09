@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Src\Accounts\Sessions\Application\UseCases\RenewSession;
 use Src\Accounts\Sessions\Domain\Exceptions\SessionNotRenewableException;
+use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
 use Src\Accounts\Sessions\Infrastructure\Http\Resources\SessionTokenResource;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 
@@ -27,7 +28,11 @@ final readonly class SessionRenewalController
         $user = $request->user();
 
         try {
-            $session = $renewSession->execute($user->id, (string) $user->currentAccessToken()->getKey());
+            $session = $renewSession->execute(
+                $user->id,
+                (string) $user->currentAccessToken()->getKey(),
+                $user->tokenCan(Ability::StaffManage->value),
+            );
         } catch (SessionNotRenewableException) {
             throw new AuthenticationException;
         }

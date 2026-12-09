@@ -16,5 +16,6 @@ final readonly class UpdateMemberCommand
         public ?MemberRole $role,
         public ?bool $attendsAppointments,
         public ?bool $isActive,
+        public ?string $businessRoleId = null,
     ) {}
 }
