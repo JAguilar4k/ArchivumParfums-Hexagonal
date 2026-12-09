@@ -9997,7 +9997,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Array of `PermissionResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10006,19 +10006,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "clave": {
-                                                        "type": "string"
-                                                    },
-                                                    "descripcion": {
-                                                        "type": "string"
-                                                    }
-                                                },
-                                                "required": [
-                                                    "clave",
-                                                    "descripcion"
-                                                ]
+                                                "$ref": "#/components/schemas/PermissionResource"
                                             }
                                         }
                                     },
@@ -15205,6 +15193,22 @@
                     "ml_decants"
                 ],
                 "title": "PerfumeSalesResource"
+            },
+            "PermissionResource": {
+                "type": "object",
+                "properties": {
+                    "clave": {
+                        "type": "string"
+                    },
+                    "descripcion": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "clave",
+                    "descripcion"
+                ],
+                "title": "PermissionResource"
             },
             "PlatformBusinessResource": {
                 "type": "object",
