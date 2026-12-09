@@ -14,7 +14,7 @@ const PACK_LISTING_AT = '2026-11-20T10:00:00-06:00';
 
 it('R35: lists the packs of the account as the reader reads them at the moment of the request', function () {
     $bought = [new PurchasedPackView('0192f0c4-0000-7000-9000-000000000001', '0192f0c4-eeee-7000-9000-000000000001', 'Perfumería Primera',
-        'perfumeria-primera', '0192f0c4-1111-7000-9000-000000000001', 'Descubrimiento', 5, 3, 5, 'expired', '2026-11-19T10:00:00-06:00', '2026-05-23T10:00:00-06:00')];
+        'perfumeria-primera', '0192f0c4-1111-7000-9000-000000000001', 'Descubrimiento', 5, 3, 5, null, 'expired', '2026-11-19T10:00:00-06:00', '2026-05-23T10:00:00-06:00')];
     $reader = new FakeDecantPackReader($bought);
 
     expect(new ListMyDecantPacks($reader)->execute('0192f0c4-aaaa-7000-9000-000000000001', PACK_LISTING_AT))->toBe($bought)

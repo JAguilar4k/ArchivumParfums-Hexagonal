@@ -7,6 +7,7 @@ namespace Tests\Support\Recommendations;
 use Closure;
 use Src\Recommendations\Recommender\Domain\Contracts\AiRecommender;
 use Src\Recommendations\Recommender\Domain\Exceptions\AiUnavailableException;
+use Src\Recommendations\Recommender\Domain\Exceptions\InvalidRecommendationTextException;
 use Src\Recommendations\Recommender\Domain\Services\SuggestionValidator;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CustomerPreferences;
@@ -45,6 +46,11 @@ final class FakeAiRecommender implements AiRecommender
     public static function failing(): self
     {
         return new self(fn (): Recommendation => throw new AiUnavailableException('recommendations.ai_failed'));
+    }
+
+    public static function rejectingOffTopic(): self
+    {
+        return new self(fn (): Recommendation => throw new InvalidRecommendationTextException('recommendations.off_topic'));
     }
 
     /** Run out of time at once, as the adapter does when the provider takes longer than the limit. */

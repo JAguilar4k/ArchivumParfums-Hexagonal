@@ -18,15 +18,15 @@ function inMemoryLogos(): BusinessLogos
 {
     return new class implements BusinessLogos
     {
-        /** @var array<string, string> */
+        /** @var array<string, ?string> */
         private array $paths = [];
 
-        public function pathOf(BusinessId $business): ?string
+        public function pathForUpdate(BusinessId $business): ?string
         {
             return $this->paths[$business->value] ?? null;
         }
 
-        public function save(BusinessId $business, string $path): void
+        public function save(BusinessId $business, ?string $path): void
         {
             $this->paths[$business->value] = $path;
         }
@@ -56,7 +56,7 @@ it('keeps the file under a generated name with the extension of its real type an
     $url = $upload->execute(new UploadBusinessLogoCommand('/tmp/mi-logo-original.bmp', 'image/jpeg'));
 
     expect($url)->toBe('https://archivos.test/logos/archivo-1.jpg')
-        ->and($logos->pathOf(new BusinessId(LOGO_BUSINESS)))->toBe('logos/archivo-1.jpg')
+        ->and($logos->pathForUpdate(new BusinessId(LOGO_BUSINESS)))->toBe('logos/archivo-1.jpg')
         ->and(array_keys($storage->files))->toBe(['logos/archivo-1.jpg']);
 });
 
@@ -85,12 +85,12 @@ it('refuses a type that is not accepted and stores nothing', function (string $m
 it('discards the new file and keeps the previous one when the logo cannot be saved', function () {
     $failing = new class implements BusinessLogos
     {
-        public function pathOf(BusinessId $business): string
+        public function pathForUpdate(BusinessId $business): string
         {
             return 'logos/vigente.png';
         }
 
-        public function save(BusinessId $business, string $path): void
+        public function save(BusinessId $business, ?string $path): void
         {
             throw new RuntimeException('The database is not answering.');
         }

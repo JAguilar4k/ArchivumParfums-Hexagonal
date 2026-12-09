@@ -223,11 +223,17 @@ Actualización del **09/11/2026** (#97): los reembolsos aplican esta política. 
 
 ### Elección de pasarela al pagar
 
-El perfil público en `GET /api/v1/tiendas/{tienda}` publica `pasarela_por_defecto` para que el cliente web la preseleccione. Al pagar un pedido o comprar un paquete, el cuerpo acepta `pasarela` (`onvo` o `paypal`) y `medio` (`tarjeta` o `sinpe_movil`). Si se omite `pasarela`, se usa la de la tienda. Si se omite `medio`, se usa tarjeta. PayPal cobra en USD con el tipo de cambio configurado en la tienda. Elegir PayPal con SINPE Móvil responde 422 con `errores.pasarela`.
+El perfil público en `GET /api/v1/tiendas/{tienda}` publica `pasarela_por_defecto` para que el cliente web la preseleccione. Al pagar un pedido o comprar un paquete, el cuerpo acepta `pasarela` (`onvo` o `paypal`) y `medio` (`tarjeta` o `sinpe_movil`). Si se omite `pasarela`, se usa la de la tienda. Si se omite `medio`, se usa tarjeta. PayPal cobra en USD. Elegir PayPal con SINPE Móvil responde 422 con `errores.pasarela`.
 
 Al repetir el pago con la misma pasarela y el mismo medio, la API devuelve el intento pendiente. Para cambiar cualquiera de los dos, la API consulta al proveedor antes de abrir otro intento. Con ONVO, expira el checkout y solicita cancelar su intención si existe. Con PayPal, consulta el estado sin capturar una orden aprobada. Si el proveedor confirma el cobro anterior, la API lo acredita y devuelve ese pago. Si sigue procesándose, conserva el intento pendiente. Si el proveedor no puede confirmar el resultado, la API responde 202 y el cliente puede reintentar.
 
 Para cambiar la pasarela o el medio de un paquete pendiente, el cliente repite la compra con el mismo encabezado `Idempotency-Key` que usó al comprarlo.
+
+### Tipo de cambio de PayPal (R37)
+
+El comando `archivum:refresh-exchange-rate` corre cada hora y consulta el indicador del dólar de Hacienda si falta la cotización del día en Costa Rica. Guarda la compra y la venta del BCCR con su fecha, fuente y hora de obtención. El cobro usa la venta del día o la última guardada de menos de tres días calendario. Si ambas faltan, usa `ajustes.tipo_cambio_usd` de la tienda. Sin ninguno de esos valores, conserva el 422 de `payments.invalid_exchange_rate`. Los reembolsos siguen usando el tipo de cambio del cobro original.
+
+El panel devuelve `ajustes.tipo_cambio_vigente` con `valor`, `fecha` y `fuente`, o `null` cuando falta. La fuente es `hacienda` para una cotización oficial y `manual` para el respaldo de la tienda, que lleva `fecha: null`. Muestra el campo editable `tipo_cambio_usd` con la etiqueta «Respaldo si la API no responde». El perfil público devuelve solo `tipo_cambio_vigente` como número o `null` para mostrar el equivalente en USD.
 
 ## 7. Pago dividido y alcance de #100
 

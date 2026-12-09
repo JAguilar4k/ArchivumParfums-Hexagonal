@@ -20,6 +20,7 @@ final readonly class PurchasedPackView
         public int $totalDecants,
         public int $remainingDecants,
         public int $mlPerDecant,
+        public ?int $maxPricePerMl,
         public string $status,
         public string $expiresAt,
         public string $boughtAt,

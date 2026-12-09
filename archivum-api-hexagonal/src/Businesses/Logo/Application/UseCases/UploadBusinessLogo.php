@@ -32,7 +32,7 @@ final readonly class UploadBusinessLogo
         $business = $this->businessContext->current();
 
         return $this->transaction->run(function () use ($command, $type, $business): string {
-            $previous = $this->logos->pathOf($business);
+            $previous = $this->logos->pathForUpdate($business);
             $path = $this->storage->store('logos', $type->extension(), $command->sourcePath);
 
             try {

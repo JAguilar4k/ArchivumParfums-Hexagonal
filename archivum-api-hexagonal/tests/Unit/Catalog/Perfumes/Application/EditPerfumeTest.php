@@ -84,6 +84,25 @@ it('replaces the tags of the kinds sent and keeps the others', function () {
     expect($texts)->toBe(['climate:temperate', 'climate:warm', 'time_of_day:night']);
 });
 
+it('accepts a correction when only the edited perfume uses the old spelling and resolves unsent layers', function () {
+    [$editPerfume, $perfume, $perfumes] = editPerfumeWiring();
+    $legacy = Perfume::reconstitute(
+        $perfume->id, $perfume->businessId, $perfume->brand, $perfume->name, $perfume->details,
+        [new PerfumeNote(NoteLayer::Top, 'Neroli'), new PerfumeNote(NoteLayer::Base, 'Neroli'), new PerfumeNote(NoteLayer::Base, 'NEROLI')],
+        [PerfumeTag::occasion('Cenas')], true, $perfume->variants,
+    );
+    $perfumes->save($legacy);
+
+    $edited = $editPerfume->execute(new EditPerfumeCommand($perfume->id->value, [
+        'notes' => ['top' => ['Nerolí']],
+        'tags' => ['occasion' => ['Cena', 'Cenas']],
+    ]));
+
+    expect(array_map(fn (PerfumeNote $note): string => $note->layer->value.':'.$note->note, $edited->notes))
+        ->toBe(['base:Nerolí', 'top:Nerolí']);
+    expect(array_map(fn (PerfumeTag $tag): string => $tag->value, $edited->tags))->toBe(['Cena']);
+});
+
 it('deactivates and reactivates the perfume without losing its presentations, notes or tags', function () {
     [$editPerfume, $perfume] = editPerfumeWiring();
 

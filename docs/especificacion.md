@@ -93,6 +93,8 @@ Cada regla debería tener al menos una prueba que la nombre, y cada issue cita e
 - **R3.** Precio de un decant = precio de venta de la presentación de la botella ÷ ml de esa presentación × ml del decant, redondeado hacia arriba a ₡100. Ejemplo: botella de 100 ml a ₡10.000 → decant de 10 ml a ₡1.000.
 - **R4.** Tamaños de decant: 2, 5 y 10 ml (**supuesto**, configurable por tienda).
 - **R5.** Cada perfume guarda marca, nombre, concentración, familia olfativa, notas de salida, corazón y fondo, y etiquetas de momento del día (día, tarde, noche), clima (cálido, templado, frío) y ocasión. Las carga el dueño: el sistema no extrae datos de Fragrantica.
+
+  La vitrina publica los perfumes activos con al menos una presentación activa con precio de venta. Para filtrar y ordenar, el precio de un perfume es el de su presentación vendible más barata. Los límites del rango son inclusivos y el mínimo puede ser igual al máximo. El tope de la tienda es el mayor de esos precios entre todos sus perfumes publicados, o ₡0 si la vitrina está vacía. Las listas públicas de notas y ocasiones se obtienen de esos mismos perfumes, sin duplicados por mayúsculas y en orden alfabético español.
 - **R6.** El catálogo del proveedor se importa con el archivo exportado de su hoja (CSV o XLSX, máximo 5 MB). El dueño indica qué columna es marca, nombre, ml y costo, revisa una vista previa con errores por fila y confirma. La importación crea o actualiza perfumes, presentaciones y costos; nunca borra.
 
 ### Botellas para decants
@@ -156,7 +158,7 @@ Estas precisiones de R32–R35 fueron confirmadas por la persona responsable el 
 ### Pagos
 
 - **R36.** Dos pasarelas intercambiables por configuración, detrás de un mismo puerto: ONVO Pay (tarjeta y SINPE Móvil) y PayPal (tarjeta). La tienda define la pasarela preseleccionada y el cliente puede elegir la otra al pagar.
-- **R37.** Los precios están en colones. La API estándar de PayPal no acepta colones (CRC no está en su lista de monedas), así que con PayPal se cobra en USD con un tipo de cambio configurable y se guardan ambos montos. Se redondea al centavo más cercano, con medio centavo hacia arriba; la conversión vive en el adaptador.
+- **R37.** Los precios están en colones. PayPal cobra en USD con el tipo de cambio de venta del BCCR publicado por Hacienda para el día en `America/Costa_Rica`. Si falta el dato del día, se usa el último valor guardado con fecha de hace menos de tres días calendario. Luego se usa el respaldo manual de la tienda. Si tampoco existe, el cobro devuelve el error de tipo de cambio. Se guardan ambos montos y el tipo de cambio aplicado. El adaptador redondea al centavo más cercano, con medio centavo hacia arriba.
 - **R38.** Un pago cambia de estado solo con un webhook cuyo origen se verificó (ONVO: firma del encabezado `X-Onvo-Signature`; PayPal: verificación de firma) y que se procesa una sola vez (id de evento único por pasarela). Al volver del pago, el navegador solo muestra "procesando".
 - **R39.** Una tarea periódica concilia los pagos pendientes con la API de la pasarela, para que el estado del pedido siempre coincida con el del proveedor.
 - **R40.** Los reembolsos se registran ligados al pago original, se piden por la API de la pasarela en sandbox y se confirman por webhook o conciliación.
@@ -165,7 +167,7 @@ Para **Investigación 1**, el enunciado específico exige confirmación por cons
 
 Si se confirma un cobro después de cancelar o vencer el pedido, se registra el importe y se solicita su reembolso completo, sin cambiar el estado del pedido ni volver a reservar ml. Una orden PayPal solamente aprobada todavía no se captura cuando el pedido local ya está cancelado o vencido. Este tratamiento de la carrera de pago fue confirmado el 25/10/2026.
 
-Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron confirmadas por la persona responsable en esta conversación, el 24 y el 25/10/2026. No autorizan dinero real ni la integración de extras.
+La persona responsable confirmó estas precisiones de R7, R10, R24, R29–R31 y de los reembolsos, junto con el redondeo de R37, el 24 y el 25/10/2026. Confirmó el uso de Hacienda y los respaldos de R37 el 08/12/2026. Los cobros se mantienen en modo de prueba.
 
 ### Proveedores
 
@@ -185,9 +187,9 @@ Estas precisiones de R7, R10, R24, R29–R31 y R37 y de los reembolsos fueron co
 
 ### IA: recomendador de perfumes
 
-- **R48.** El cliente describe en texto libre lo que busca: notas, momento del día, clima, ocasión y presupuesto (un máximo, un mínimo o un rango), o un recuerdo, un lugar o una sensación. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
+- **R48.** El cliente describe en texto libre de hasta 1000 caracteres lo que busca en español o en inglés. Puede incluir notas, momento del día, clima, ocasión, presupuesto (un máximo, un mínimo o un rango), un recuerdo, un lugar o una sensación. Se aceptan textos cortos, marcas y nombres de perfumes de otros idiomas. Se rechazan los textos claramente escritos en otro idioma, los insultos, los intentos de dirigir al modelo y los pedidos que el proveedor marca como fuera de tema. Una familia de notas, como cítricas o marinas, incluye todas sus notas, y entre varias van primero los perfumes que las tienen todas. La IA devuelve JSON con las preferencias extraídas y hasta 5 perfumes del catálogo de esa tienda, cada uno con una razón corta.
 - **R49.** Antes de usarse, la salida se valida: esquema correcto, perfumes que existen en esa tienda y están activos, y dentro del presupuesto. Lo inválido se descarta.
-- **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). La IA nunca tumba la aplicación.
+- **R50.** Si el proveedor falla, tarda más de 10 s o su salida no valida, responde un recomendador por reglas (puntaje por etiquetas y notas) y la respuesta lo indica (`origen: "reglas"`). El respaldo aplica los mismos filtros locales. Cuando el proveedor marca el texto como fuera de tema, la API responde 422.
 - **R51.** Al proveedor solo se envían el texto del cliente y datos del catálogo, nunca datos personales.
 - **R52.** Opcional: desde la recomendación, el cliente agenda una cita de prueba con esos perfumes, validada contra la disponibilidad real.
 
@@ -297,9 +299,10 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 |---|---|---|
 | GET | `/tiendas/{tienda}` | Perfil de la tienda |
 | GET | `/tiendas/{tienda}/servicios` | Servicios agendables |
-| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros: texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants |
+| GET | `/tiendas/{tienda}/perfumes` | Vitrina con filtros por texto, familia, nota, momento, clima, ocasión, rango de precios y disponibilidad de decants. Admite orden por precio e incluye el tope de la tienda |
 | GET | `/tiendas/{tienda}/perfumes/{perfume}` | Detalle con presentaciones y decants disponibles |
 | GET | `/tiendas/{tienda}/notas` | Notas de salida, corazón y fondo de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `nota` |
+| GET | `/tiendas/{tienda}/ocasiones` | Ocasiones de los perfumes de la vitrina, sin duplicados por mayúsculas y en orden alfabético español, para el filtro `ocasion` |
 | GET | `/tiendas/{tienda}/disponibilidad` | Franjas libres por servicio, fecha y, opcional, persona |
 | GET | `/tiendas/{tienda}/paquetes` | Paquetes de decants a la venta |
 | POST | `/tiendas/{tienda}/recomendaciones` | Recomendador IA, con límite de peticiones. Incluye familia y foto del catálogo, con sus variantes cuando están disponibles |
@@ -376,6 +379,8 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 
 Los errores de validación usan el tipo `datos-invalidos` (422) y agregan el miembro `errores` con los mensajes por campo. Títulos y detalles salen de `lang/es`.
 
+El recomendador responde 422 `texto-recomendacion-invalido` cuando rechaza el idioma, un insulto, un intento de inyección o un pedido fuera de tema. El miembro `detail` indica cómo reformular el pedido.
+
 ## 9. Permisos
 
 | Acción | Dueño | Colaborador | Cliente |
@@ -424,7 +429,7 @@ Configurables por tienda en `businesses.settings`, salvo los marcados como fijos
 | Tiempo de entrega del proveedor | 21 días (valor fijo por defecto) | Entrevista |
 | Tiempo máximo de la IA | 10 s (fijo) | Supuesto |
 | Pasarela por defecto | ONVO | Supuesto |
-| Tipo de cambio para PayPal | Configurable; opcional tomarlo del BCCR | Supuesto |
+| Tipo de cambio para PayPal | Venta del BCCR publicada por Hacienda, con respaldo guardado y respaldo manual (R37) | Decisión del 08/12/2026 |
 | Horario de ejemplo en seeders | Martes y jueves 17:00–20:00, sábado 9:00–13:00 | Supuesto: hoy no tiene horario fijo |
 
 ## 11. Extras

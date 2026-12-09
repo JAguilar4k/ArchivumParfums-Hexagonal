@@ -7,15 +7,18 @@ namespace Src\Businesses\Profile\Infrastructure\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Src\Businesses\Profile\Domain\Entities\Business;
+use Src\Payments\Payments\Domain\ValueObjects\ExchangeRate;
 
 /**
  * @property-read Business $resource
  */
 final class BusinessProfileResource extends JsonResource
 {
-    /** Wrap a business aggregate. */
-    public function __construct(private readonly Business $business)
-    {
+    /** @param array{rate: ExchangeRate, date: string|null, source: string}|null $exchangeRate */
+    public function __construct(
+        private readonly Business $business,
+        private readonly ?array $exchangeRate,
+    ) {
         parent::__construct($business);
     }
 
@@ -27,6 +30,7 @@ final class BusinessProfileResource extends JsonResource
     public function toArray(Request $request): array
     {
         $settings = $this->business->settings;
+        $exchangeRate = $this->exchangeRate;
 
         return [
             'id' => $this->business->id->value,
@@ -44,7 +48,15 @@ final class BusinessProfileResource extends JsonResource
                 'vencimiento_sin_pago_minutos' => $settings->unpaidExpiryMinutes,
                 'recordatorios_horas' => $settings->reminderHours,
                 'pasarela_por_defecto' => $settings->defaultGateway,
+                /** Respaldo si la API no responde. */
                 'tipo_cambio_usd' => $settings->usdExchangeRate,
+                /** Tipo de cambio de venta aplicado a PayPal. Fecha de publicación en Costa Rica o null si el respaldo es manual. */
+                'tipo_cambio_vigente' => $exchangeRate === null ? null : [
+                    'valor' => (float) $exchangeRate['rate']->value,
+                    /** @format date */
+                    'fecha' => $exchangeRate['date'],
+                    'fuente' => $exchangeRate['source'],
+                ],
             ],
         ];
     }

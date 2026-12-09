@@ -18,6 +18,6 @@ final readonly class ListPerfumes
     {
         $text = $query->text === null ? null : trim($query->text);
 
-        return $this->search->search($text === '' ? null : $text, max(1, $query->page), max(1, $query->perPage));
+        return $this->search->search($text === '' ? null : $text, max(1, $query->page), max(1, $query->perPage), $query->withoutPhoto);
     }
 }

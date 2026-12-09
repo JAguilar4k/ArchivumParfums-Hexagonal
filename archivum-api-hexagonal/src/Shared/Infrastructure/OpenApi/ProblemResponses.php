@@ -6,6 +6,7 @@ namespace Src\Shared\Infrastructure\OpenApi;
 
 use Dedoc\Scramble\Contracts\DocumentTransformer;
 use Dedoc\Scramble\OpenApiContext;
+use Dedoc\Scramble\Support\Generator\Combined\AnyOf;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\Generator\Parameter;
@@ -127,13 +128,27 @@ final class ProblemResponses implements DocumentTransformer
         $types = array_unique($types, SORT_REGULAR);
         usort($types, fn (ProblemType $a, ProblemType $b): int => $a->status() <=> $b->status());
 
-        return array_map(
-            fn (ProblemType $type): Response => $this->response(
-                $type,
-                $type === ProblemType::InvalidData ? $validationProblem : $problem,
-            ),
-            $types,
-        );
+        $isRecommendation = ltrim($path, '/') === 'tiendas/{tienda}/recomendaciones' && strtolower($operation->method) === 'post';
+        $responses = [];
+
+        foreach ($types as $type) {
+            if ($type === ProblemType::InvalidData && $isRecommendation) {
+                $responses[] = $this->recommendationTextResponse($problem, $validationProblem);
+
+                continue;
+            }
+
+            $responses[] = $this->response($type, $type === ProblemType::InvalidData ? $validationProblem : $problem);
+        }
+
+        return $responses;
+    }
+
+    private function recommendationTextResponse(Reference $problem, Reference $validationProblem): Response
+    {
+        return Response::make(ProblemType::InvalidData->status())
+            ->setDescription('Datos inválidos (`datos-invalidos`) o texto rechazado por idioma, abuso o tema (`texto-recomendacion-invalido`).')
+            ->setContent(ProblemDetailsRenderer::CONTENT_TYPE, Schema::fromType(new AnyOf()->setItems([$validationProblem, $problem])));
     }
 
     /** One problem response, with the title of the type as its description. */

@@ -1117,6 +1117,52 @@
                         "sanctum": []
                     }
                 ]
+            },
+            "delete": {
+                "operationId": "businesses.logo.destroy",
+                "tags": [
+                    "BusinessLogo"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
         "/panel/pedidos": {
@@ -7558,6 +7604,16 @@
                         }
                     },
                     {
+                        "name": "sin_foto",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
                         "name": "pagina",
                         "in": "query",
                         "schema": {
@@ -9787,11 +9843,18 @@
                         }
                     },
                     "422": {
-                        "description": "Datos inv\u00e1lidos",
+                        "description": "Datos inv\u00e1lidos (`datos-invalidos`) o texto rechazado por idioma, abuso o tema (`texto-recomendacion-invalido`).",
                         "content": {
                             "application/problem+json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/Problema"
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -10854,6 +10917,17 @@
                         }
                     },
                     {
+                        "name": "precio_minimo",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0
+                        }
+                    },
+                    {
                         "name": "precio_maximo",
                         "in": "query",
                         "schema": {
@@ -10862,6 +10936,21 @@
                                 "null"
                             ],
                             "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "orden",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "precio_asc",
+                                "precio_desc",
+                                null
+                            ]
                         }
                     },
                     {
@@ -11009,6 +11098,9 @@
                                                     "type": "integer",
                                                     "description": "Total number of items being paginated.",
                                                     "minimum": 0
+                                                },
+                                                "precio_tope": {
+                                                    "type": "integer"
                                                 }
                                             },
                                             "required": [
@@ -11019,7 +11111,8 @@
                                                 "path",
                                                 "per_page",
                                                 "to",
-                                                "total"
+                                                "total",
+                                                "precio_tope"
                                             ]
                                         }
                                     },
@@ -11156,6 +11249,57 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ShowcaseNotes"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/tiendas/{tienda}/ocasiones": {
+            "get": {
+                "operationId": "catalog.showcase.occasions",
+                "summary": "List the occasions available for filtering the store's showcase",
+                "tags": [
+                    "Showcase"
+                ],
+                "parameters": [
+                    {
+                        "name": "tienda",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ShowcaseOccasions`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShowcaseOccasions"
                                 }
                             }
                         }
@@ -12295,6 +12439,34 @@
                                 "type": [
                                     "number",
                                     "null"
+                                ],
+                                "description": "Respaldo si la API no responde."
+                            },
+                            "tipo_cambio_vigente": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "Tipo de cambio de venta aplicado a PayPal. Fecha de publicaci\u00f3n en Costa Rica o null si el respaldo es manual.",
+                                "properties": {
+                                    "valor": {
+                                        "type": "number"
+                                    },
+                                    "fecha": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date"
+                                    },
+                                    "fuente": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "valor",
+                                    "fecha",
+                                    "fuente"
                                 ]
                             }
                         },
@@ -12308,7 +12480,8 @@
                             "vencimiento_sin_pago_minutos",
                             "recordatorios_horas",
                             "pasarela_por_defecto",
-                            "tipo_cambio_usd"
+                            "tipo_cambio_usd",
+                            "tipo_cambio_vigente"
                         ]
                     }
                 },
@@ -12861,6 +13034,12 @@
                     "ml_por_decant": {
                         "type": "integer"
                     },
+                    "precio_maximo_por_ml": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
                     "estado": {
                         "type": "string"
                     },
@@ -12875,6 +13054,7 @@
                     "decants_totales",
                     "decants_restantes",
                     "ml_por_decant",
+                    "precio_maximo_por_ml",
                     "estado",
                     "vence_en"
                 ],
@@ -14615,6 +14795,12 @@
                             "onvo",
                             "paypal"
                         ]
+                    },
+                    "tipo_cambio_vigente": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -14623,7 +14809,8 @@
                     "logo_url",
                     "lugar_cita",
                     "zona_horaria",
-                    "pasarela_por_defecto"
+                    "pasarela_por_defecto",
+                    "tipo_cambio_vigente"
                 ],
                 "title": "PublicBusiness"
             },
@@ -15352,6 +15539,21 @@
                     "data"
                 ],
                 "title": "ShowcaseNotes"
+            },
+            "ShowcaseOccasions": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "data"
+                ],
+                "title": "ShowcaseOccasions"
             },
             "ShowcasePerfume": {
                 "type": "object",

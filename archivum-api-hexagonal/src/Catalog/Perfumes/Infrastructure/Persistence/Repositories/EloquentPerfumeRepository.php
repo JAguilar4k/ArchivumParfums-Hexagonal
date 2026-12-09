@@ -87,6 +87,54 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
         }
     }
 
+    public function lockWordings(): void
+    {
+        self::lockWordingsOf($this->context->current()->value);
+    }
+
+    /** Serialize wording changes while allowing concurrent foreign key checks against the business. */
+    public static function lockWordingsOf(string $businessId): void
+    {
+        DB::table('businesses')->where('id', $businessId)->lock('for no key update')->first(['id']);
+    }
+
+    public function wordingsInUse(?PerfumeId $except = null): array
+    {
+        $business = $this->context->current()->value;
+        $notes = PerfumeNoteModel::query()
+            ->where('business_id', $business)
+            ->when($except !== null, fn (Builder $query) => $query->where('perfume_id', '<>', $except?->value))
+            ->select('note')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('note')
+            ->pluck('uses', 'note');
+        $occasions = PerfumeTagModel::query()
+            ->where('business_id', $business)
+            ->when($except !== null, fn (Builder $query) => $query->where('perfume_id', '<>', $except?->value))
+            ->where('kind', 'occasion')
+            ->select('value')
+            ->selectRaw('count(DISTINCT perfume_id) as uses')
+            ->groupBy('value')
+            ->pluck('uses', 'value');
+
+        return ['notes' => $this->counts($notes->all()), 'occasions' => $this->counts($occasions->all())];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $uses
+     * @return array<array-key, int>
+     */
+    private function counts(array $uses): array
+    {
+        $counts = [];
+
+        foreach ($uses as $spelling => $count) {
+            $counts[(string) $spelling] = is_numeric($count) ? (int) $count : 0;
+        }
+
+        return $counts;
+    }
+
     /** Find a perfume of the current business, with its notes, tags and presentations loaded up front. */
     public function find(PerfumeId $id): ?Perfume
     {
@@ -118,9 +166,13 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
     }
 
     /** Look for the text in the brand and the name, order by brand and name and page the result, all in PostgreSQL. */
-    public function search(?string $text, int $page, int $perPage): PerfumePage
+    public function search(?string $text, int $page, int $perPage, bool $withoutPhoto = false): PerfumePage
     {
         $query = $this->ofCurrentBusiness();
+
+        if ($withoutPhoto) {
+            $query->whereNull('image_path');
+        }
 
         if ($text !== null && $text !== '') {
             // The backslash escapes the wildcards of LIKE, so the text is searched as it was typed.

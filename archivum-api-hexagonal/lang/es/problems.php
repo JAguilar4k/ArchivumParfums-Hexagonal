@@ -36,6 +36,10 @@ return [
         'title' => 'Datos inválidos',
         'detail' => 'Los datos enviados no son válidos.',
     ],
+    'texto-recomendacion-invalido' => [
+        'title' => 'Texto de recomendación inválido',
+        'detail' => 'Describe en español o en inglés qué perfumes buscas.',
+    ],
     'demasiadas-solicitudes' => [
         'title' => 'Demasiadas solicitudes',
         'detail' => 'Superó el límite de solicitudes. Intente de nuevo más tarde.',

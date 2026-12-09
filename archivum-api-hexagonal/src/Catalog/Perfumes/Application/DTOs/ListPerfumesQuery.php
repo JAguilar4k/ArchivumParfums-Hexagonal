@@ -15,5 +15,6 @@ final readonly class ListPerfumesQuery
         public ?string $text = null,
         public int $page = 1,
         public int $perPage = self::DEFAULT_PER_PAGE,
+        public bool $withoutPhoto = false,
     ) {}
 }

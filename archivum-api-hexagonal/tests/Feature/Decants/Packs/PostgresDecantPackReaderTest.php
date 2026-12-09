@@ -56,9 +56,9 @@ it('reads the packs an account bought in the business of the context, newest fir
 
     expect(packReaderOf($business->id)->ofAccount($account->id, new DateTimeImmutable(PACK_READER_AT)))->toEqual([
         new PurchasedPackView($newer->id, $business->id, 'Perfumería Primera', 'perfumeria-primera', $plan->id, 'Descubrimiento', 5, 5, 5,
-            'pending_payment', '2026-11-20T10:30:00-06:00', '2026-11-20T09:00:00-06:00'),
+            2500, 'pending_payment', '2026-11-20T10:30:00-06:00', '2026-11-20T09:00:00-06:00'),
         new PurchasedPackView($older->id, $business->id, 'Perfumería Primera', 'perfumeria-primera', $plan->id, 'Descubrimiento', 5, 2, 5,
-            'active', '2027-05-01T10:00:00-06:00', '2026-11-01T09:00:00-06:00'),
+            2500, 'active', '2027-05-01T10:00:00-06:00', '2026-11-01T09:00:00-06:00'),
     ]);
 });
 

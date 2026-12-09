@@ -64,6 +64,16 @@ it('lists, without authentication, only the active perfumes that have a presenta
     expect(showcaseNames(TwoBusinesses::FIRST))->toBe(['Sal Marina', 'Alba de Azahar', 'Oud Wood', 'Mixto']);
 });
 
+it('lists one spelling of a note and finds perfumes with either spelling', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    StoredPerfumes::create($first, name: 'Nerolí de prueba', variants: [[50, 50000, 50000]],
+        notes: [new PerfumeNote(NoteLayer::Base, 'Nerolí')]);
+
+    getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/notas')->assertOk()
+        ->assertExactJson(['data' => ['Azahar', 'Cardamomo', 'Limón', 'Neroli', 'Oud']]);
+    expect(showcaseNames(TwoBusinesses::FIRST, '?nota=Neroli'))->toBe(['Alba de Azahar', 'Nerolí de prueba']);
+});
+
 it('shows each perfume with its public fields and only the presentations that can be sold', function () {
     $data = getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/perfumes')->assertOk()->json('data');
     $byName = array_column($data, null, 'nombre');
@@ -115,6 +125,39 @@ it('does not count the price of a presentation that cannot be sold', function ()
     // The perfume Mixto has a presentation of 90 ml for 70 000, but it is inactive.
     expect(showcaseNames(TwoBusinesses::FIRST, '?precio_maximo=65000&texto=mixto'))->toBe(['Mixto'])
         ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_maximo=59000&texto=mixto'))->toBe([]);
+});
+
+it('filters inclusively by the cheapest sellable presentation when either or both bounds are sent', function () {
+    expect(showcaseNames(TwoBusinesses::FIRST, '?precio_minimo=120000'))->toBe(['Sal Marina', 'Oud Wood'])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_minimo=98000&precio_maximo=98000'))->toBe(['Alba de Azahar'])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_minimo=200000&precio_maximo=300000'))->toBe([])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_minimo=65000&texto=mixto'))->toBe([])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?precio_minimo=0&precio_maximo=9999999999'))->toHaveCount(4);
+});
+
+it('orders by the cheapest sellable presentation with the usual ordering for ties', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    StoredPerfumes::create($first, 'Zeta', 'Empate', variants: [[50, 120000, 120000], [100, 55000, 55000]], inactiveSizes: [100]);
+
+    expect(showcaseNames(TwoBusinesses::FIRST, '?orden=precio_asc'))->toBe(['Mixto', 'Alba de Azahar', 'Sal Marina', 'Empate', 'Oud Wood'])
+        ->and(showcaseNames(TwoBusinesses::FIRST, '?orden=precio_desc'))->toBe(['Oud Wood', 'Sal Marina', 'Empate', 'Alba de Azahar', 'Mixto']);
+});
+
+it('returns the price ceiling of the store regardless of filters and pagination', function () {
+    $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
+    $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
+    StoredPerfumes::create($first, name: 'Oculto caro', active: false, variants: [[50, 500000, 500000]]);
+    StoredPerfumes::create($second, name: 'De otra tienda', variants: [[50, 600000, 600000]]);
+    $url = '/api/v1/tiendas/'.TwoBusinesses::FIRST.'/perfumes';
+
+    getJson($url.'?precio_minimo=60000&precio_maximo=100000&orden=precio_asc&por_pagina=1')
+        ->assertOk()
+        ->assertJsonPath('data.0.nombre', 'Mixto')
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.precio_tope', 185000);
+    getJson($url.'?texto=inexistente')->assertOk()
+        ->assertJsonPath('data', [])
+        ->assertJsonPath('meta.precio_tope', 185000);
 });
 
 it('keeps, with con_decants, only the perfumes with an open bottle whose free ml fit the smallest decant size', function () {
@@ -202,6 +245,10 @@ it('answers 422 to a filter that cannot match anything', function (string $query
     'climate outside the list' => ['?clima=hirviendo', 'clima'],
     'negative price' => ['?precio_maximo=-1', 'precio_maximo'],
     'price that is not a number' => ['?precio_maximo=barato', 'precio_maximo'],
+    'negative minimum price' => ['?precio_minimo=-1', 'precio_minimo'],
+    'fractional minimum price' => ['?precio_minimo=1.5', 'precio_minimo'],
+    'inverted price range' => ['?precio_minimo=1&precio_maximo=0', 'precio_minimo'],
+    'unsupported order' => ['?orden=marca', 'orden'],
     'decants that is not yes or no' => ['?con_decants=quizas', 'con_decants'],
     'page zero' => ['?pagina=0', 'pagina'],
     'size over the maximum' => ['?por_pagina=101', 'por_pagina'],

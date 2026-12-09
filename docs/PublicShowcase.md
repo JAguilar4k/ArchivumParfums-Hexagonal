@@ -1,6 +1,6 @@
 # Vitrina pública de perfumes de una tienda (#48)
 
-`GET /api/v1/tiendas/{tienda}/perfumes` publica, sin autenticación, los perfumes de una tienda, paginados y filtrables por texto, familia, nota, momento, clima, ocasión, precio máximo y solo con decants. Es el segundo módulo de **solo lectura**: `Src\Catalog\Showcase`, sin capa `Domain`. Usa el perfil público y el resolvedor de `{tienda}` de [PublicBusinessProfile.md](PublicBusinessProfile.md) (#47), el precio de venta de [SalePriceCalculation.md](SalePriceCalculation.md) (#43) y las fotos de [LogoAndPerfumePhotoUpload.md](LogoAndPerfumePhotoUpload.md) (#44).
+`GET /api/v1/tiendas/{tienda}/perfumes` publica, sin autenticación, los perfumes de una tienda, paginados y filtrables por texto, familia, nota, momento, clima, ocasión, rango de precios y disponibilidad de decants. El módulo de **solo lectura** `Src\Catalog\Showcase` usa el perfil público y el resolvedor de `{tienda}` de [PublicBusinessProfile.md](PublicBusinessProfile.md) (#47), el precio de venta de [SalePriceCalculation.md](SalePriceCalculation.md) (#43) y las fotos de [LogoAndPerfumePhotoUpload.md](LogoAndPerfumePhotoUpload.md) (#44).
 
 ## Qué se muestra
 
@@ -16,7 +16,7 @@ Cada perfume trae `id`, `marca`, `nombre`, `concentracion`, `familia`, `foto_url
 
 ## Filtros
 
-Todos se combinan, y todos se resuelven **en PostgreSQL**, junto con el orden (marca y nombre) y la paginación, con las etiquetas y presentaciones cargadas por adelantado.
+Los filtros se combinan y se resuelven en PostgreSQL junto con el orden y la paginación. El precio que se usa para filtrar y ordenar es el de la presentación vendible más barata de cada perfume.
 
 | Parámetro | Efecto |
 | --- | --- |
@@ -26,11 +26,19 @@ Todos se combinan, y todos se resuelven **en PostgreSQL**, junto con el orden (m
 | `momento` | `dia`, `tarde` o `noche` |
 | `clima` | `calido`, `templado` o `frio` |
 | `ocasion` | Igual a la ocasión, sin distinguir mayúsculas; texto libre |
-| `precio_maximo` | Entero ≥ 0: el perfume tiene **alguna presentación vendible** de ese precio o menos |
+| `precio_minimo` | Entero ≥ 0. Incluye los perfumes cuyo precio es igual o mayor |
+| `precio_maximo` | Entero ≥ 0. Incluye los perfumes cuyo precio es igual o menor |
+| `orden` | `precio_asc` o `precio_desc`. Por defecto y en caso de empate, se ordena por marca, nombre e identificador |
 | `con_decants` | `1`/`true` o `0`/`false`: con `1`, solo los perfumes con una **botella abierta** de una presentación vendible cuyos ml libres (restantes menos reservados) alcanzan el **tamaño de decant más pequeño** de la tienda; son las mismas botellas que ofrecen decants en el detalle |
 | `pagina`, `por_pagina` | Mínimo 1; hasta 100 por página, 20 por defecto |
 
-Un filtro inválido (`momento=madrugada`, `clima=hirviendo`, `precio_maximo=-1`, `con_decants=quizas`, `por_pagina=101`) responde 422 `datos-invalidos` con `errores`. Una tienda inexistente responde 404 `no-encontrado`.
+Un filtro inválido responde 422 `datos-invalidos` con `errores`. Si `precio_minimo` supera `precio_maximo`, el error se incluye en `errores.precio_minimo`. Una tienda inexistente responde 404 `no-encontrado`.
+
+`meta.precio_tope` contiene el mayor precio de los perfumes publicados de la tienda, en colones enteros. Se calcula antes de aplicar los filtros y paginar. Una vitrina vacía devuelve `0`.
+
+## Opciones de los filtros
+
+`GET /api/v1/tiendas/{tienda}/notas` incluye notas de las tres capas y `GET /api/v1/tiendas/{tienda}/ocasiones` incluye etiquetas de ocasión. Ambas rutas son públicas y responden con `data`, una lista de textos de los perfumes visibles de la tienda. Las opciones se ordenan por colación española y, cuando solo difieren en mayúsculas, se devuelve una de las grafías guardadas. Si no hay opciones, `data` es una lista vacía.
 
 ## Flujo
 

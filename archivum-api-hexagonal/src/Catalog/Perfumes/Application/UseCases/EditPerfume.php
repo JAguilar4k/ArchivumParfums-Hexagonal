@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Catalog\Perfumes\Application\UseCases;
 
 use Src\Catalog\Perfumes\Application\DTOs\EditPerfumeCommand;
+use Src\Catalog\Perfumes\Application\Services\PerfumeWordings;
 use Src\Catalog\Perfumes\Domain\Contracts\PerfumeRepository;
 use Src\Catalog\Perfumes\Domain\Entities\Perfume;
 use Src\Catalog\Perfumes\Domain\Exceptions\PerfumeNotFoundException;
@@ -12,8 +13,6 @@ use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeDetails;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeName;
-use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
-use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 
@@ -33,10 +32,12 @@ final readonly class EditPerfume
     public function execute(EditPerfumeCommand $command): Perfume
     {
         return $this->transaction->run(function () use ($command): Perfume {
+            $this->perfumes->lockWordings();
             $perfume = $this->perfumes->findForUpdate($this->idOf($command->perfumeId))
                 ?? throw PerfumeNotFoundException::create();
 
             $changes = $command->changes;
+            $wordings = new PerfumeWordings($this->perfumes->wordingsInUse($perfume->id));
 
             $perfume->revise(
                 isset($changes['brand']) ? new Brand($changes['brand']) : $perfume->brand,
@@ -47,8 +48,8 @@ final readonly class EditPerfume
                     array_key_exists('family', $changes) ? $changes['family'] : $perfume->details->family,
                     array_key_exists('description', $changes) ? $changes['description'] : $perfume->details->description,
                 ),
-                $this->notes($perfume, $changes['notes'] ?? []),
-                $this->tags($perfume, $changes['tags'] ?? []),
+                $wordings->notes($changes['notes'] ?? [], $perfume->notes),
+                $wordings->tags($changes['tags'] ?? [], $perfume->tags),
             );
 
             if (isset($changes['active'])) {
@@ -69,49 +70,5 @@ final readonly class EditPerfume
         } catch (InvalidValueException) {
             throw PerfumeNotFoundException::create();
         }
-    }
-
-    /**
-     * Keep the notes of the layers that were not sent and replace the ones of the layers that were.
-     *
-     * @param  array<string, list<string>>  $replaced
-     * @return list<PerfumeNote>
-     */
-    private function notes(Perfume $perfume, array $replaced): array
-    {
-        $notes = array_values(array_filter(
-            $perfume->notes,
-            fn (PerfumeNote $note): bool => ! array_key_exists($note->layer->value, $replaced),
-        ));
-
-        foreach ($replaced as $layer => $texts) {
-            foreach ($texts as $text) {
-                $notes[] = PerfumeNote::fromStored($layer, $text);
-            }
-        }
-
-        return $notes;
-    }
-
-    /**
-     * Keep the tags of the kinds that were not sent and replace the ones of the kinds that were.
-     *
-     * @param  array<string, list<string>>  $replaced
-     * @return list<PerfumeTag>
-     */
-    private function tags(Perfume $perfume, array $replaced): array
-    {
-        $tags = array_values(array_filter(
-            $perfume->tags,
-            fn (PerfumeTag $tag): bool => ! array_key_exists($tag->kind->value, $replaced),
-        ));
-
-        foreach ($replaced as $kind => $values) {
-            foreach ($values as $value) {
-                $tags[] = PerfumeTag::fromStored($kind, $value);
-            }
-        }
-
-        return $tags;
     }
 }

@@ -8,6 +8,7 @@ use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeNoteModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeTagModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeVariantModel;
+use Src\Shared\Domain\ValueObjects\WordingKey;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToBusiness;
 
@@ -121,4 +122,26 @@ it('ships a real catalog file with presentations and no photo origin', function 
                 ->and($variant['price'])->toBeGreaterThan(0);
         }
     }
+});
+
+it('uses one spelling of each note and occasion in the real catalog file', function () {
+    $catalog = json_decode((string) file_get_contents(PilotCatalogSeeder::CATALOG_FILE), true, flags: JSON_THROW_ON_ERROR);
+    $notes = [];
+    $occasions = [];
+
+    foreach ($catalog as $perfume) {
+        foreach ($perfume['notes'] as $layer) {
+            expect(array_unique($layer))->toHaveCount(count($layer));
+            foreach ($layer as $note) {
+                $notes[$note] = 1;
+            }
+        }
+        expect(array_unique($perfume['tags']['occasion']))->toHaveCount(count($perfume['tags']['occasion']));
+        foreach ($perfume['tags']['occasion'] as $occasion) {
+            $occasions[$occasion] = 1;
+        }
+    }
+
+    expect(WordingKey::groups($notes, WordingKey::ofNote(...)))->toHaveCount(count($notes));
+    expect(WordingKey::groups($occasions, WordingKey::ofOccasion(...)))->toHaveCount(count($occasions));
 });

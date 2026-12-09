@@ -15,4 +15,5 @@ Route::prefix('tiendas/{tienda}')
         Route::get('/perfumes', 'index')->name('index');
         Route::get('/perfumes/{perfume}', 'show')->whereUuid('perfume')->name('show');
         Route::get('/notas', 'notes')->name('notes');
+        Route::get('/ocasiones', 'occasions')->name('occasions');
     });

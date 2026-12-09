@@ -8,6 +8,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Src\Recommendations\Recommender\Domain\Contracts\AiRecommender;
 use Src\Recommendations\Recommender\Domain\Exceptions\AiUnavailableException;
+use Src\Recommendations\Recommender\Domain\Exceptions\InvalidRecommendationTextException;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CustomerPreferences;
 use Src\Recommendations\Recommender\Domain\ValueObjects\Recommendation;
@@ -102,13 +103,23 @@ final class LaravelAiRecommender implements AiRecommender
 
     /**
      * Translate the answer to the domain, when it has the shape and the types of the schema: an object with the
-     * preferences and a list of at most five perfumes. Anything else is discarded whole, before any value is used.
+     * topic decision, preferences and a list of at most five perfumes.
      * The values themselves, such as an identifier that is not in the catalog, are checked by SuggestionValidator.
      *
      * @param  array<mixed>  $answer
      */
     private function recommendation(array $answer): Recommendation
     {
+        $offTopic = $answer['off_topic'] ?? null;
+
+        if (! is_bool($offTopic)) {
+            throw new AiUnavailableException('recommendations.ai_invalid_output');
+        }
+
+        if ($offTopic) {
+            throw new InvalidRecommendationTextException('recommendations.off_topic');
+        }
+
         $preferences = $answer['preferences'] ?? null;
         $perfumes = $answer['perfumes'] ?? null;
 

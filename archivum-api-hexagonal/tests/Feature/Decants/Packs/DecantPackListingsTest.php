@@ -61,6 +61,7 @@ it('R35: lists the packs the customer bought in every store, newest first, with 
             'decants_totales' => 5,
             'decants_restantes' => 2,
             'ml_por_decant' => 5,
+            'precio_maximo_por_ml' => 2500,
             'estado' => 'activo',
             'vence_en' => '2027-05-01T10:00:00-06:00',
         ])

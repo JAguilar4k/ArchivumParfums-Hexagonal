@@ -74,6 +74,22 @@ it('finds a note in plural, a note of several words and the plain form of a note
     expect($recommendation->preferences->notes)->toBe(['rosa', 'limón', 'haba tonka']);
 });
 
+it('scores every spelling of a requested note and occasion', function (): void {
+    $catalog = [
+        new CatalogPerfume(RULES_AMBER_ID, 'Casa Ficticia', 'Primero', null, null, ['Neroli'],
+            ['time_of_day' => [], 'climate' => [], 'occasion' => ['Cena']], [new CatalogVariant(50, 50_000)]),
+        new CatalogPerfume(RULES_CITRUS_ID, 'Casa Ficticia', 'Segundo', null, null, ['Nerolí', 'Neroli'],
+            ['time_of_day' => [], 'climate' => [], 'occasion' => ['Cenas']], [new CatalogVariant(50, 50_000)]),
+    ];
+
+    $recommendation = (new RuleBasedRecommender(new FakeRuleReasons))->recommend('Neroli para la cena', $catalog);
+
+    expect($recommendation->perfumes)->toEqual([
+        new SuggestedPerfume(RULES_AMBER_ID, 'notes: Neroli; occasion: Cena'),
+        new SuggestedPerfume(RULES_CITRUS_ID, 'notes: Nerolí; occasion: Cena'),
+    ]);
+});
+
 it('reads the budget from the largest amount of money in the text', function (string $text, ?int $budget): void {
     expect(rulesRecommend($text)->preferences->budget)->toBe($budget);
 })->with([
