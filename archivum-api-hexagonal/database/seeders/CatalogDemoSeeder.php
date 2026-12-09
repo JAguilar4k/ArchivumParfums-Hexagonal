@@ -16,9 +16,11 @@ use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeRepository;
 use Src\Catalog\Perfumes\Infrastructure\Pricing\BusinessSettingsBottleMargin;
 use Src\Catalog\Perfumes\Infrastructure\Pricing\PostgresSupplierCosts;
+use Src\Shared\Domain\Contracts\FileStorage;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Infrastructure\Persistence\DatabaseTransactionRunner;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
+use Throwable;
 
 final class CatalogDemoSeeder extends Seeder
 {
@@ -71,7 +73,7 @@ final class CatalogDemoSeeder extends Seeder
                 'Casa Volcán', 'Café y Vainilla', 'EDP', 'unisex', 'Gourmand',
                 ['top' => ['Café'], 'heart' => ['Caramelo'], 'base' => ['Vainilla']],
                 ['time_of_day' => ['afternoon'], 'climate' => ['temperate'], 'occasion' => ['Tarde de lluvia']],
-                [[50, 30000]],
+                [[50, 36000]],
             ],
             [
                 'Flora Quesada', 'Jardín de Orquídeas', 'EDT', 'femenino', 'Floral',
@@ -82,11 +84,29 @@ final class CatalogDemoSeeder extends Seeder
         ],
     ];
 
+    /**
+     * Product photo of each fictitious perfume, in database/seeders/data/photos. They are renders made with AI of
+     * brands that do not exist, so the demo never shows the product of a real brand under an invented name.
+     *
+     * @var array<string, string>
+     */
+    private const array PHOTOS = [
+        'Oud Nocturno' => 'oud-nocturno.jpg',
+        'Alba de Azahar' => 'alba-de-azahar.jpg',
+        'Sal Marina' => 'sal-marina.jpg',
+        'Tabaco Dulce' => 'tabaco-dulce.jpg',
+        'Cedro y Bruma' => 'cedro-y-bruma.jpg',
+        'Café y Vainilla' => 'cafe-y-vainilla.jpg',
+        'Jardín de Orquídeas' => 'jardin-de-orquideas.jpg',
+    ];
+
     /** Seed the sample perfumes of each demo business, in the transaction of that business and without repeating the ones already there. */
     public function run(): void
     {
+        $storage = app(FileStorage::class);
+
         foreach (self::CATALOG as $businessId => $perfumes) {
-            new BusinessTransaction()->run($businessId, function () use ($businessId, $perfumes): void {
+            new BusinessTransaction()->run($businessId, function () use ($businessId, $perfumes, $storage): void {
                 $context = new SeededBusinessContext(new BusinessId($businessId));
                 $repository = new EloquentPerfumeRepository($context);
                 $transaction = new DatabaseTransactionRunner;
@@ -99,7 +119,13 @@ final class CatalogDemoSeeder extends Seeder
                 );
 
                 foreach ($perfumes as [$brand, $name, $concentration, $gender, $family, $notes, $tags, $variants]) {
-                    if (PerfumeModel::query()->where('brand', $brand)->where('name', $name)->where('concentration', $concentration)->exists()) {
+                    $existing = PerfumeModel::query()->where('brand', $brand)->where('name', $name)->where('concentration', $concentration)->first();
+
+                    if ($existing !== null) {
+                        if ($existing->image_path === null) {
+                            $this->attachPhoto($storage, $existing->id, $name);
+                        }
+
                         continue;
                     }
 
@@ -110,8 +136,30 @@ final class CatalogDemoSeeder extends Seeder
                     foreach ($variants as [$ml, $manualPrice]) {
                         $addVariant->execute(new AddPerfumeVariantCommand($perfume->id->value, $ml, $manualPrice));
                     }
+
+                    $this->attachPhoto($storage, $perfume->id->value, $name);
                 }
             });
+        }
+    }
+
+    /** Keep the photo of a fictitious perfume in the file storage, R2 when it is configured, and point the perfume to it. */
+    private function attachPhoto(FileStorage $storage, string $perfumeId, string $name): void
+    {
+        $file = self::PHOTOS[$name] ?? null;
+
+        if ($file === null) {
+            return;
+        }
+
+        $path = $storage->store('perfumes', 'jpg', database_path('seeders/data/photos/'.$file));
+
+        try {
+            PerfumeModel::query()->whereKey($perfumeId)->update(['image_path' => $path]);
+        } catch (Throwable $exception) {
+            $storage->discard($path);
+
+            throw $exception;
         }
     }
 }
