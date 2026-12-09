@@ -205,7 +205,7 @@ it('hides every technical detail of an unexpected failure', function () {
     $response->assertInternalServerError()
         ->assertHeader('Content-Type', PROBLEM_CONTENT_TYPE)
         ->assertJsonPath('type', 'https://api.example.test:9443/problemas/error-interno')
-        ->assertJsonPath('detail', 'Ocurrió un error inesperado. Intente de nuevo más tarde.');
+        ->assertJsonPath('detail', 'Ocurrió un error inesperado. Inténtalo de nuevo más tarde.');
 
     expect(array_keys($response->json()))->toBe(['type', 'title', 'status', 'detail', 'instance']);
 

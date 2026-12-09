@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Sales\Orders\Infrastructure\Persistence\Repositories;
 
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -63,10 +64,11 @@ final readonly class EloquentOrderRepository implements OrderRepository, OrderSe
         return array_values($models->map($this->toDomain(...))->all());
     }
 
-    public function countPendingPayment(string $customerId): int
+    public function countPendingPayment(string $customerId, DateTimeImmutable $at): int
     {
         return OrderModel::query()->where('business_id', $this->business->current()->value)
-            ->where('customer_id', $customerId)->where('status', OrderStatus::PendingPayment->value)->count();
+            ->where('customer_id', $customerId)->where('status', OrderStatus::PendingPayment->value)
+            ->where('expires_at', '>', $at->format('Y-m-d H:i:s.uP'))->count();
     }
 
     public function customerPage(CustomerBusinessScope $scope, string $userId, int $page, int $perPage): OrderPage

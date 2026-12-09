@@ -56,7 +56,7 @@ final readonly class PlaceOrder
             if ($order->status === OrderStatus::PendingPayment) {
                 $this->customers->lock($order->customerId);
 
-                if ($this->orders->countPendingPayment($order->customerId) >= Order::MAX_PENDING_PAYMENT) {
+                if ($this->orders->countPendingPayment($order->customerId, $at) >= Order::MAX_PENDING_PAYMENT) {
                     throw new OrderConflictException('orders.too_many_pending', ['max' => Order::MAX_PENDING_PAYMENT]);
                 }
             }

@@ -17,7 +17,7 @@ return [
 
     'reset' => 'Su contraseña fue restablecida.',
     'sent' => 'Le enviamos por correo el enlace para reestablecer su contraseña',
-    'throttled' => 'Espere antes de intentarlo de nuevo',
+    'throttled' => 'Espera un momento antes de intentarlo de nuevo.',
     'token' => 'El enlace para restablecer la contraseña no es válido',
     'user' => 'No encontramos una cuenta con ese correo electrónico',
 
