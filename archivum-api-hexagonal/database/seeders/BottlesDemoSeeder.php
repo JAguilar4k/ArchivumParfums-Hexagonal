@@ -10,9 +10,18 @@ use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 
 final class BottlesDemoSeeder extends Seeder
 {
-    /** Seed one fictitious open bottle per presentation, without overwriting stock when the seeder runs again. */
+    /**
+     * Seed one fictitious open bottle per presentation, without overwriting stock when the seeder runs again. Production
+     * never gets them, or every perfume of the real catalog would show decants the store does not have.
+     */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn(__('catalog.demo_bottles_skipped'));
+
+            return;
+        }
+
         foreach ([BusinessesSeeder::DEMO_ARCHIVUMPARFUMS_ID, BusinessesSeeder::DEMO_ESENCIAS_DEL_NORTE_ID] as $businessId) {
             new BusinessTransaction()->run($businessId, function () use ($businessId): void {
                 $variants = DB::table('perfume_variants')->where('business_id', $businessId)->where('is_active', true)->whereNotNull('sale_price')->orderBy('id')->get(['id', 'size_ml']);
