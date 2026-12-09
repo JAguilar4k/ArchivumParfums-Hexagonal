@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Database\Seeders\BusinessesSeeder;
 use Database\Seeders\CatalogDemoSeeder;
+use Illuminate\Support\Facades\Storage;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeNoteModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeTagModel;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeVariantModel;
-use Illuminate\Support\Facades\Storage;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Shared\ScopesQueriesToBusiness;
 
