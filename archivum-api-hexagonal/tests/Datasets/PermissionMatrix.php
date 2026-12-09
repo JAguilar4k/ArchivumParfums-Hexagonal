@@ -82,6 +82,7 @@ function permissionMatrixRows(): array
             'ver el perfil' => ['GET', 'api/v1/panel/tienda', [], ownerOnly(200)],
             'editar el perfil' => ['PATCH', 'api/v1/panel/tienda', [], ownerOnly(200)],
             'subir el logo' => ['POST', 'api/v1/panel/tienda/logo', [], ownerOnly(422)],
+            'quitar el logo' => ['DELETE', 'api/v1/panel/tienda/logo', [], ownerOnly(204)],
             'ver el horario de la tienda' => ['GET', 'api/v1/panel/horario', [], ownerOnly(200)],
             'reemplazar el horario de la tienda' => ['PUT', 'api/v1/panel/horario', [], ownerOnly(422)],
             'listar el personal' => ['GET', 'api/v1/panel/personal', [], ownerOnly(200)],
