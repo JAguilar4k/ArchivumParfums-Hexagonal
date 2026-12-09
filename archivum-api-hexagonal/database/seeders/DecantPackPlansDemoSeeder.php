@@ -43,7 +43,7 @@ final class DecantPackPlansDemoSeeder extends Seeder
                     new DatabaseTransactionRunner,
                 );
 
-                $createPlan->execute(new CreateDecantPackPlanCommand(self::NAME, 5, 5, 40000, 180, 2500, true));
+                $createPlan->execute(new CreateDecantPackPlanCommand(self::NAME, 5, 5, 9000, 180, 700, true));
             });
         }
     }
