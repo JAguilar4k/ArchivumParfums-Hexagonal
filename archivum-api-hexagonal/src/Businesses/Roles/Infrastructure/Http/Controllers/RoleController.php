@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Src\Businesses\Roles\Infrastructure\Http\Controllers;
 
-use Dedoc\Scramble\Attributes\Response as ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -16,6 +15,7 @@ use Src\Businesses\Roles\Application\UseCases\ListRoles;
 use Src\Businesses\Roles\Application\UseCases\ShowRole;
 use Src\Businesses\Roles\Infrastructure\Http\Requests\SaveRoleRequest;
 use Src\Businesses\Roles\Infrastructure\Http\Requests\StoreRoleRequest;
+use Src\Businesses\Roles\Infrastructure\Http\Resources\PermissionResource;
 use Src\Businesses\Roles\Infrastructure\Http\Resources\RoleResource;
 
 final readonly class RoleController
@@ -57,14 +57,8 @@ final readonly class RoleController
     }
 
     /** List the keys and descriptions of the assignable permissions. */
-    #[ApiResponse(type: 'array{data: list<array{clave: string, descripcion: string}>}')]
-    public function permissions(): JsonResponse
+    public function permissions(): AnonymousResourceCollection
     {
-        $permissions = array_map(fn (string $ability): array => [
-            'clave' => $ability,
-            'descripcion' => __("roles.abilities.{$ability}"),
-        ], Ability::assignable());
-
-        return response()->json(['data' => $permissions]);
+        return PermissionResource::collection(Ability::assignable());
     }
 }
