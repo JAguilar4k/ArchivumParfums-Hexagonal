@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Src\Businesses\Members\Infrastructure\Http\Controllers\MemberController;
+use Src\Businesses\Members\Infrastructure\Http\Middleware\RequireStaffOwner;
 
 Route::prefix('panel/personal')
-    ->middleware(['auth:sanctum', 'abilities:business:configure', 'business:staff'])
+    ->middleware(['auth:sanctum', 'abilities:staff:manage', 'business:staff', RequireStaffOwner::class])
     ->name('businesses.members.')
     ->controller(MemberController::class)
     ->group(function (): void {

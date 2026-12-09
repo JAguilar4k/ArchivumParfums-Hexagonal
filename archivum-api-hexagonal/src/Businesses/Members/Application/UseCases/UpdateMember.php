@@ -13,6 +13,7 @@ use Src\Businesses\Members\Domain\Entities\Member;
 use Src\Businesses\Members\Domain\Exceptions\LastActiveOwnerException;
 use Src\Businesses\Members\Domain\Exceptions\MemberNotFoundException;
 use Src\Shared\Domain\Contracts\AuditTrail;
+use Src\Shared\Domain\Contracts\BusinessAccessLock;
 use Src\Shared\Domain\Contracts\TransactionRunner;
 use Src\Shared\Domain\ValueObjects\AuditAction;
 use Src\Shared\Domain\ValueObjects\BusinessId;
@@ -27,6 +28,8 @@ final readonly class UpdateMember
         private StaffAccounts $accounts,
         private AuditTrail $audit,
         private TransactionRunner $transaction,
+        private ResolveMemberRole $roles,
+        private BusinessAccessLock $access,
     ) {}
 
     /**
@@ -43,8 +46,10 @@ final readonly class UpdateMember
         $businessId = new BusinessId($command->businessId);
 
         return $this->transaction->run(function () use ($command, $id, $businessId): MemberProfile {
+            $this->access->lock($businessId);
             $member = $this->members->find($id, $businessId) ?? throw MemberNotFoundException::create();
-            $updated = $member->update($command->role, $command->attendsAppointments, $command->isActive);
+            $role = $command->role === null ? null : $this->roles->execute($businessId, $command->role, $command->businessRoleId);
+            $updated = $member->update($command->role, $command->attendsAppointments, $command->isActive, $role?->id);
 
             if ($member->isActiveOwner() && ! $updated->isActiveOwner() && $this->members->countActiveOwners($businessId) <= 1) {
                 throw LastActiveOwnerException::create();
@@ -57,7 +62,7 @@ final readonly class UpdateMember
                 $this->accounts->rename($member->userId, $command->name);
             }
 
-            if ($updated->role !== $member->role || ($member->isActive && ! $updated->isActive)) {
+            if ($this->roleChanged($member, $updated) || ($member->isActive && ! $updated->isActive)) {
                 $this->accounts->revokeSessions($member->userId);
             }
 
@@ -71,7 +76,7 @@ final readonly class UpdateMember
         $action = match (true) {
             $member->isActive && ! $updated->isActive => AuditAction::MemberDeactivated,
             ! $member->isActive && $updated->isActive => AuditAction::MemberActivated,
-            $member->role !== $updated->role => AuditAction::MemberRoleChanged,
+            $this->roleChanged($member, $updated) => AuditAction::MemberRoleChanged,
             default => null,
         };
 
@@ -81,9 +86,14 @@ final readonly class UpdateMember
                 $action,
                 'member',
                 $member->id->value,
-                ['role' => $member->role->value, 'is_active' => $member->isActive],
-                ['role' => $updated->role->value, 'is_active' => $updated->isActive],
+                ['role' => $member->role->value, 'business_role_id' => $member->businessRoleId, 'is_active' => $member->isActive],
+                ['role' => $updated->role->value, 'business_role_id' => $updated->businessRoleId, 'is_active' => $updated->isActive],
             );
         }
+    }
+
+    private function roleChanged(Member $member, Member $updated): bool
+    {
+        return $member->role !== $updated->role || $member->businessRoleId !== $updated->businessRoleId;
     }
 }

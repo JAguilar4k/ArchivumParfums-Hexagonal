@@ -223,7 +223,7 @@ test('refuses the listing without a session and to the staff of a store', functi
 
     getJson('/api/v1/cuenta/citas')->assertUnauthorized();
 
-    Sanctum::actingAs($user, Ability::namesGrantedTo(AccountRole::Staff));
+    Sanctum::actingAs($user, defaultStaffAbilities());
 
     getJson('/api/v1/cuenta/citas')->assertForbidden();
 });

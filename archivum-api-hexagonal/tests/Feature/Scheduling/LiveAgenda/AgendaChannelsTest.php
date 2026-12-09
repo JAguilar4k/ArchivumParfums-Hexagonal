@@ -36,7 +36,7 @@ beforeEach(function (): void {
 function askForChannel(string $channel, ?UserModel $user = null, AccountRole $role = AccountRole::Owner): TestResponse
 {
     if ($user !== null) {
-        Sanctum::actingAs($user, Ability::namesGrantedTo($role));
+        Sanctum::actingAs($user, Ability::namesGrantedTo($role, defaultStaffAbilities()));
     }
 
     return postJson('/api/v1/panel/canales/autorizacion', ['socket_id' => '1234.5678', 'channel_name' => "private-{$channel}"]);
@@ -83,6 +83,24 @@ it('R47: forbids the channel of the store to a collaborator and every channel to
             ->assertForbidden()
             ->assertHeader('Content-Type', 'application/problem+json');
     }
+});
+
+it('R47: grants private channel access with the agenda permission of a custom role', function (): void {
+    $store = StaffedBusiness::create();
+    $businessChannel = "business.{$store->business->id}.agenda";
+    $memberChannel = 'member.'.memberOfStaff($store, $store->staff).'.agenda';
+
+    Sanctum::actingAs($store->staff, ['appointments:view-all']);
+    askForChannel($businessChannel)->assertOk();
+    expectChannelNotFound(askForChannel('business.'.StaffedBusiness::create()->business->id.'.agenda'));
+
+    Sanctum::actingAs($store->staff, ['appointments:view-own']);
+    askForChannel($memberChannel)->assertOk();
+    askForChannel($businessChannel)->assertForbidden();
+
+    Sanctum::actingAs($store->staff, ['appointments:book-for-customer']);
+    askForChannel($memberChannel)->assertForbidden();
+    askForChannel($businessChannel)->assertForbidden();
 });
 
 it('R47: does not find the channel of another person, of another store or one that does not exist', function (): void {

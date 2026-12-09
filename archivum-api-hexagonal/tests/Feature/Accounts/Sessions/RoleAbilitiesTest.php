@@ -83,7 +83,7 @@ it('issues from POST /sesiones a token with the abilities of the role of the acc
 
     $token = UserModel::query()->where('email', ABILITIES_ACCOUNTS[$role])->sole()->tokens()->sole();
 
-    expect($token->abilities)->toEqualCanonicalizing(Ability::namesGrantedTo($accountRole));
+    expect($token->abilities)->toEqualCanonicalizing(Ability::namesGrantedTo($accountRole, defaultStaffAbilities()));
 })->with([
     'owner' => ['owner', AccountRole::Owner],
     'staff' => ['staff', AccountRole::Staff],

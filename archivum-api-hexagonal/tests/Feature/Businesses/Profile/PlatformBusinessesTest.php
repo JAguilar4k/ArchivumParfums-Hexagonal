@@ -102,7 +102,12 @@ it('lets the new owner sign in and see only the new business in the panel', func
     getJson('/api/v1/panel/tienda', $headers)->assertOk()->assertJsonPath('data.slug', 'aromas-del-valle');
     getJson('/api/v1/panel/personal', $headers)->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.correo', 'laura@aromasdelvalle.test');
+        ->assertJsonPath('data.0.correo', 'laura@aromasdelvalle.test')
+        ->assertJsonPath('data.0.rol_id', null);
+    getJson('/api/v1/panel/roles', $headers)->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.nombre', 'Colaborador')
+        ->assertJsonPath('data.0.permisos', ['appointments:view-own', 'appointments:attendance']);
     getJson('/api/v1/panel/perfumes', $headers)->assertOk()->assertJsonCount(0, 'data');
 });
 

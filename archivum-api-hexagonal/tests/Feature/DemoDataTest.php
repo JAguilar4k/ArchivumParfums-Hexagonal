@@ -140,6 +140,9 @@ it('keeps the same rows when it is seeded again', function () {
         $this->scopeQueriesTo($businessId);
         assertDatabaseCount('members', $members);
         assertDatabaseCount('customers', $customers);
+        $role = DB::table('business_roles')->sole();
+        expect($role->name)->toBe('Colaborador')
+            ->and($role->abilities)->toBe('{appointments:view-own,appointments:attendance}');
     }
 });
 

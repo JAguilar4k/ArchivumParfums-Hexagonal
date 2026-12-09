@@ -34,7 +34,7 @@ function renewSessionWiring(): array
 it('swaps a valid token for a new one on the same device, with its expiration, in one transaction', function () {
     [$renewSession, $tokens, , $transactions] = renewSessionWiring();
 
-    $session = $renewSession->execute(RENEWING_ACCOUNT, '7');
+    $session = $renewSession->execute(RENEWING_ACCOUNT, '7', true);
 
     expect($session->plainTextToken)->toBe('token-1')
         ->and($session->expiresAt)->toBe(FakeTokenIssuer::EXPIRES_AT)
@@ -46,12 +46,12 @@ it('gives the new token the abilities of the role the account has now', function
     [$renewSession, $tokens, $memberships] = renewSessionWiring();
 
     if ($staffRole !== null) {
-        $memberships->add(RENEWING_ACCOUNT, new StaffMembership($staffRole, '0192f0c4-0000-7000-9000-000000000103', 'ArchivumParfums', 'archivumparfums'));
+        $memberships->add(RENEWING_ACCOUNT, new StaffMembership($staffRole, '0192f0c4-0000-7000-9000-000000000103', 'ArchivumParfums', 'archivumparfums', abilities: ['orders:manage']));
     }
 
-    $renewSession->execute(RENEWING_ACCOUNT, '7');
+    $renewSession->execute(RENEWING_ACCOUNT, '7', true);
 
-    expect($tokens->abilities)->toBe([Ability::namesGrantedTo($role)]);
+    expect($tokens->abilities)->toBe([Ability::namesGrantedTo($role, ['orders:manage'])]);
 })->with([
     'owner' => [AccountRole::Owner, AccountRole::Owner],
     'staff' => [AccountRole::Staff, AccountRole::Staff],
@@ -60,9 +60,9 @@ it('gives the new token the abilities of the role the account has now', function
 
 it('refuses a token that is no longer valid, also the one just renewed, and issues nothing', function () {
     [$renewSession, $tokens, , $transactions] = renewSessionWiring();
-    $renewSession->execute(RENEWING_ACCOUNT, '7');
+    $renewSession->execute(RENEWING_ACCOUNT, '7', true);
 
-    expect(fn () => $renewSession->execute(RENEWING_ACCOUNT, '7'))
+    expect(fn () => $renewSession->execute(RENEWING_ACCOUNT, '7', true))
         ->toThrow(SessionNotRenewableException::class, 'accounts.session_not_renewable');
 
     expect($tokens->issued)->toHaveCount(1)
@@ -72,7 +72,7 @@ it('refuses a token that is no longer valid, also the one just renewed, and issu
 it('refuses the token of another account', function () {
     [$renewSession, $tokens] = renewSessionWiring();
 
-    expect(fn () => $renewSession->execute('0192f0c4-0000-7000-8000-000000000999', '7'))
+    expect(fn () => $renewSession->execute('0192f0c4-0000-7000-8000-000000000999', '7', false))
         ->toThrow(SessionNotRenewableException::class);
 
     expect($tokens->issued)->toBe([]);

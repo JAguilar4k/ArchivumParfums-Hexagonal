@@ -45,7 +45,8 @@ function committedBookingScenario(int $duration = 60, int $buffer = 15): array
 
         $owner->table('users')->insert(['id' => $userId, 'name' => 'Cliente ficticio', 'email' => $slug.'@archivum.test', 'password' => 'unused-fictitious-hash', ...$timestamps]);
         $owner->table('customers')->insert(['id' => $customerId, 'business_id' => $businessId, 'user_id' => $userId, ...$timestamps]);
-        $owner->table('members')->insert(['id' => $memberId, 'business_id' => $businessId, 'user_id' => $userId, 'role' => 'staff', 'attends_appointments' => true, ...$timestamps]);
+        $roleId = $owner->table('business_roles')->where('business_id', $businessId)->soleValue('id');
+        $owner->table('members')->insert(['id' => $memberId, 'business_id' => $businessId, 'user_id' => $userId, 'role' => 'staff', 'business_role_id' => $roleId, 'attends_appointments' => true, ...$timestamps]);
         $owner->table('services')->insert(['id' => $serviceId, 'business_id' => $businessId, 'name' => 'Prueba concurrente', 'duration_minutes' => $duration, 'price' => 5000, 'buffer_minutes' => $buffer, 'max_perfumes' => 3, 'is_active' => true, ...$timestamps]);
         $owner->table('business_hours')->insert(['id' => (string) Str::uuid7(), 'business_id' => $businessId, 'weekday' => $weekday, 'opens_at' => '09:00', 'closes_at' => '12:00', ...$timestamps]);
         $owner->table('staff_schedules')->insert(['id' => (string) Str::uuid7(), 'business_id' => $businessId, 'member_id' => $memberId, 'weekday' => $weekday, 'starts_at' => '09:00', 'ends_at' => '12:00', ...$timestamps]);

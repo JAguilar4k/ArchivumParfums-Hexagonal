@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Accounts\Sessions\Application\UseCases;
 
 use Src\Accounts\Sessions\Application\Contracts\StaffMemberships;
+use Src\Accounts\Sessions\Application\DTOs\StaffMembership;
 use Src\Accounts\Sessions\Application\DTOs\StartedSession;
 use Src\Accounts\Sessions\Application\DTOs\StartSessionCommand;
 use Src\Accounts\Sessions\Domain\Contracts\TokenIssuer;
@@ -43,11 +44,11 @@ final readonly class StartSession
             throw InvalidCredentialsException::create();
         }
 
-        // Fixed for the life of the token: changing the role or deactivating a person revokes their tokens (#106).
-        $role = AccountRole::resolve($this->platformAdmins->includes($user->id), $this->memberships->of($user->id)?->role);
+        return $this->memberships->withLockedMembership($user->id, function (?StaffMembership $membership) use ($user, $command): StartedSession {
+            $role = AccountRole::resolve($this->platformAdmins->includes($user->id), $membership?->role);
+            $token = $this->tokens->issue($user->id, $command->deviceName, Ability::namesGrantedTo($role, $membership->abilities ?? []));
 
-        $token = $this->tokens->issue($user->id, $command->deviceName, Ability::namesGrantedTo($role));
-
-        return new StartedSession($token->plainTextToken, $token->expiresAt->format(DATE_ATOM));
+            return new StartedSession($token->plainTextToken, $token->expiresAt->format(DATE_ATOM));
+        });
     }
 }

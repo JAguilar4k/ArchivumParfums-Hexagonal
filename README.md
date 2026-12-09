@@ -238,6 +238,7 @@ El enunciado permite usar asistentes de IA con una condición: cada integrante d
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 | --- | --- | --- | --- |
+| Roles de la tienda (#396) | Codex | Migración y aislamiento por tienda, API de roles y permisos, asignación de personal, emisión y revocación de sesiones, pruebas y contrato OpenAPI. | Revisión del equipo pendiente. |
 | Fotos y precios de los perfumes ficticios de la demo (#395) | Claude Code | Las 7 fotos de producto de `database/seeders/data/photos/`, renders generados con IA de marcas que no existen; el seeder que las guarda con el almacenamiento de archivos y los precios de la demo alineados con el catálogo. | Pest, Pint y Larastan en CI. Falta la revisión del equipo |
 | Pagos, logo y perfumes sin foto (#395) | Codex | Validación de monto para PayPal, caché cifrada y registro de tiempos, manejo de rechazos de ONVO, eliminación del logo, filtro de perfumes sin foto, pruebas y contrato OpenAPI. | Revisión del equipo pendiente. |
 | Unificación de notas y ocasiones (#395) | Codex | Reutilización de grafías por tienda, filtros de la vitrina, coincidencias del recomendador, comando manual, ajustes a las semillas y pruebas. | Revisión del equipo pendiente. |

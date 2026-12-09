@@ -17,5 +17,6 @@ final readonly class RegisterMemberCommand
         #[SensitiveParameter] public string $password,
         public MemberRole $role,
         public bool $attendsAppointments,
+        public ?string $businessRoleId = null,
     ) {}
 }

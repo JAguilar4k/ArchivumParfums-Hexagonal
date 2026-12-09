@@ -19,6 +19,7 @@ final readonly class Member
         public MemberRole $role,
         public bool $attendsAppointments,
         public bool $isActive = true,
+        public ?string $businessRoleId = null,
     ) {}
 
     /** Link an account to one business with a role; owners and staff can both attend appointments. */
@@ -28,8 +29,9 @@ final readonly class Member
         BusinessId $businessId,
         MemberRole $role,
         bool $attendsAppointments = false,
+        ?string $businessRoleId = null,
     ): self {
-        return new self($id, $userId, $businessId, $role, $attendsAppointments);
+        return new self($id, $userId, $businessId, $role, $attendsAppointments, businessRoleId: $businessRoleId);
     }
 
     /** Rebuild a member already stored. */
@@ -40,12 +42,13 @@ final readonly class Member
         MemberRole $role,
         bool $attendsAppointments,
         bool $isActive = true,
+        ?string $businessRoleId = null,
     ): self {
-        return new self($id, $userId, $businessId, $role, $attendsAppointments, $isActive);
+        return new self($id, $userId, $businessId, $role, $attendsAppointments, $isActive, $businessRoleId);
     }
 
     /** The same member with the changes given; null keeps the current value. */
-    public function update(?MemberRole $role, ?bool $attendsAppointments, ?bool $isActive): self
+    public function update(?MemberRole $role, ?bool $attendsAppointments, ?bool $isActive, ?string $businessRoleId = null): self
     {
         return new self(
             $this->id,
@@ -54,6 +57,7 @@ final readonly class Member
             $role ?? $this->role,
             $attendsAppointments ?? $this->attendsAppointments,
             $isActive ?? $this->isActive,
+            $role === null ? $this->businessRoleId : $businessRoleId,
         );
     }
 

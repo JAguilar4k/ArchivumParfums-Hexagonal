@@ -183,7 +183,7 @@ La persona responsable confirmó estas precisiones de R7, R10, R24, R29–R31 y 
 
 ### Agenda en vivo
 
-- **R47.** Al crear, reprogramar o cancelar una cita, la agenda se actualiza sin recargar. Canal privado de la tienda para los dueños, y canal privado de cada colaborador solo con sus citas.
+- **R47.** Al crear, reprogramar o cancelar una cita, la agenda se actualiza sin recargar. El permiso `appointments:view-all` da acceso al canal privado de la tienda. `appointments:view-own` da acceso al canal de las citas asignadas a la persona.
 
 ### IA: recomendador de perfumes
 
@@ -257,7 +257,8 @@ Convenciones del repo guía (`docs/database.md`): llave primaria `id` `uuid` v7 
 |---|---|---|
 | `businesses` | name, slug único, logo_path, timezone, location_text, settings (jsonb) | Ajustes: sección 10 |
 | `users` | name, email, password, is_platform_admin | Datos ficticios en seeders |
-| `members` | business_id, user_id, role (`owner` o `staff`), attends_appointments | Una tienda por persona del personal |
+| `business_roles` | business_id, name, abilities | Nombre único por tienda, permisos asignables |
+| `members` | business_id, user_id, role (`owner` o `staff`), business_role_id, attends_appointments | Una tienda por persona del personal. Los colaboradores llevan un rol de su tienda |
 | `customers` | business_id, user_id, phone | Se crea cuando el cliente opera en una tienda |
 | `services` | name, duration_minutes, price, buffer_minutes, max_perfumes, is_active | |
 | `business_hours` | weekday, opens_at, closes_at | Varios tramos por día |
@@ -354,11 +355,12 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | `/panel/servicios` | CRUD |
 | `/panel/horario` | Ver y reemplazar el horario de la tienda |
 | `/panel/personal`, `/panel/personal/{persona}/horario` | CRUD del personal; horario de atención |
+| `/panel/roles`, `/panel/roles/{rol}`, `/panel/permisos` | Administrar roles propios y consultar los permisos asignables |
 | `/panel/bloqueos` | CRUD |
-| `/panel/citas` | Listar (el colaborador solo ve las suyas) y crear en nombre de un cliente; `{cita}/asistencia` y `{cita}/cancelacion` |
+| `/panel/citas` | Consultar la agenda propia o la de la tienda según el permiso; reservar, reprogramar, cancelar y marcar asistencia según el permiso de cada operación |
 | `/panel/perfumes`, `/panel/perfumes/{perfume}/presentaciones` | CRUD |
 | `/panel/botellas` | CRUD, `{botella}/ajustes` y `{botella}/movimientos` |
-| `/panel/proveedores` | Listar, ver, registrar, editar y desactivar (solo el dueño) |
+| `/panel/proveedores` | Listar, ver, registrar, editar y desactivar con `catalog:manage` |
 | `/panel/importaciones` | Subir, ver la vista previa y `{importacion}/confirmacion` |
 | `/panel/ordenes-de-compra` | CRUD, `{orden}/envio`, `{orden}/pago`, `{orden}/recepcion` y `{orden}/cancelacion` |
 | `/panel/pedidos` | Listar y ver; `{pedido}/lineas/{linea}/no-disponible`, `{pedido}/listo`, `{pedido}/entrega`, `{pedido}/pagos-manuales` y `{pedido}/reembolsos` |
@@ -385,7 +387,9 @@ El recomendador responde 422 `texto-recomendacion-invalido` cuando rechaza el id
 
 | Acción | Dueño | Colaborador | Cliente |
 |---|---|---|---|
-| Configurar tienda, horarios, servicios y personal | Sí | No | No |
+| Configurar tienda, horarios y servicios | Sí | No | No |
+| Administrar el personal | Sí | No | No |
+| Roles propios | Crear, consultar, editar, borrar y asignar | No | No |
 | Catálogo, importación, botellas, proveedores y órdenes de compra | Sí | No | No |
 | Ver citas | Todas las de la tienda | Solo las suyas | Solo las suyas |
 | Marcar atendida o no asistió | Sí | Solo las suyas | No |
@@ -398,6 +402,12 @@ El recomendador responde 422 `texto-recomendacion-invalido` cuando rechaza el id
 | Recomendador IA | Sí | Sí | Sí, también el visitante |
 
 Quien administra la plataforma no tiene ninguna de esas acciones, salvo el recomendador: solo lista las tiendas y registra una nueva con su dueño (#347). Ningún otro rol llega a esas dos acciones.
+
+La columna Colaborador describe el rol inicial de cada tienda. El dueño puede editarlo y crear otros roles con permisos del panel. Dueño es fijo y conserva `staff:manage` para administrar personal y roles. `staff:manage`, `customer:own` y `platform:businesses` quedan fuera de los permisos asignables. Cada ruta sigue comprobando sus permisos y sus reglas de acceso. Por ejemplo, R29 exige un dueño activo para registrar el pago en la entrega.
+
+Al dar de alta a una persona, el campo `rol` es obligatorio. Acepta `dueno` o el identificador de un rol de la tienda. Con `colaborador`, la API busca el rol Colaborador de la tienda y pide elegir otro rol si ya no existe con ese nombre. Las respuestas incluyen `rol`, `rol_id` y `rol_nombre`. `GET /cuenta` incluye `rol_nombre` y los `permisos` del token.
+
+El token recibe los permisos al iniciar sesión. Cambiar el rol de una persona o los permisos de su rol cierra las sesiones afectadas. Después del despliegue, cada dueño debe cerrar sesión y volver a entrar para recibir `staff:manage`. La renovación de un token anterior conserva la ausencia de ese permiso.
 
 Cada fila necesita pruebas del caso permitido y de los prohibidos, incluido el intento desde otra tienda.
 

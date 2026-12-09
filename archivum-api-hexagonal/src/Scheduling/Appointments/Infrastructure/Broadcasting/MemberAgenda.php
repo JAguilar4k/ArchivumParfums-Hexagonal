@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Scheduling\Appointments\Infrastructure\Broadcasting;
 
+use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Businesses\Members\Application\UseCases\FindMemberId;
 use Src\Shared\Domain\Contracts\BusinessContext;
@@ -25,6 +26,6 @@ final readonly class MemberAgenda
             throw new NotFoundHttpException;
         }
 
-        return true;
+        return $user->tokenCan(Ability::AppointmentsViewOwn->value) || $user->tokenCan(Ability::AppointmentsViewAll->value);
     }
 }

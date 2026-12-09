@@ -111,7 +111,7 @@ function actingAsStaffAgendaOwner(UserModel $user): void
 /** Sign in a person of the staff of the store. */
 function actingAsStaffAgendaAdvisor(UserModel $user): void
 {
-    Sanctum::actingAs($user, Ability::namesGrantedTo(AccountRole::Staff));
+    Sanctum::actingAs($user, defaultStaffAbilities());
 }
 
 /** The day of the store that many days from now, as the panel sends it. */
@@ -157,6 +157,26 @@ it('narrows the agenda of the owner to one person and to one state', function ()
         ->and(getJson('/api/v1/panel/citas?fecha='.staffAgendaDay(1).'&estado=atendida')->json('data.0.persona.nombre'))
         ->toBe('Beto Vargas');
 });
+
+it('applies the agenda scope of a custom role', function (string $ability, int $count) {
+    $store = staffAgendaStore();
+    staffAgendaAppointment($store, $store['advisor_member'], 1, '10:00');
+    staffAgendaAppointment($store, $store['other_member'], 1, '12:00');
+
+    Sanctum::actingAs($store['advisor'], [$ability]);
+    $response = getJson('/api/v1/panel/citas?fecha='.staffAgendaDay(1));
+
+    if ($count === 0) {
+        $response->assertForbidden();
+    } else {
+        $response->assertOk()->assertJsonCount($count, 'data');
+    }
+})->with([
+    'whole store' => ['appointments:view-all', 2],
+    'own appointments' => ['appointments:view-own', 1],
+    'another panel permission' => ['business:configure', 0],
+    'booking without agenda access' => ['appointments:book-for-customer', 0],
+]);
 
 it('shows a collaborator only its own appointments even when the query names another person', function () {
     $store = staffAgendaStore();
