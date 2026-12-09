@@ -52,6 +52,8 @@ sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-ap
 sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan db:seed --class="Database\Seeders\PilotCatalogSeeder" --force'
 ```
 
+Con `APP_ENV=production`, `CatalogDemoSeeder` y `BottlesDemoSeeder` no cargan nada: producción solo tiene el catálogo real de la tienda piloto, sin los siete perfumes ficticios de la demostración ni sus botellas.
+
 ## 4. Registrar los webhooks
 
 **ONVO** (panel de ONVO, modo de prueba, *Desarrolladores > Webhooks*):
@@ -133,6 +135,22 @@ sudo -u archivum bash /srv/archivum/ArchivumParfums-Hexagonal/deploy/release.sh
 Se actualizan la rama clonada de Backend, su submódulo de Base de datos y `main` de Web con la tienda abierta. Si falla Composer o la migración, se restauran los commits de inicio y las dependencias de Backend antes de terminar con error, sin regenerar cachés ni reiniciar servicios.
 
 Al comprobar `/up` tras regenerar las cachés, compilar Web y reiniciar los servicios, se registra el cambio en `/srv/archivum/last-release`. La primera línea guarda la versión publicada y la segunda, la anterior. Cada línea contiene el SHA de Backend seguido del de Web.
+
+### Quitar los perfumes de prueba
+
+Un servidor que cargó los sembradores antes de este cambio tiene los perfumes ficticios de la demostración (Oud Nocturno, Alba de Azahar, Sal Marina, Tabaco Dulce, Cedro y Bruma, Café y Vainilla y Jardín de Orquídeas). Después de publicar, se revisa primero la simulación, que no guarda nada:
+
+```bash
+sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan archivum:quitar-perfumes-de-prueba --dry-run'
+```
+
+Si la lista es la esperada, se aplica:
+
+```bash
+sudo -u archivum bash -c 'cd /srv/archivum/ArchivumParfums-Hexagonal/archivum-api-hexagonal && php artisan archivum:quitar-perfumes-de-prueba'
+```
+
+Cada tienda va en su propia transacción. Un perfume que nada usa se borra con sus presentaciones, notas, etiquetas, precios de proveedor y botellas. Uno que usa un pedido, una cita, una orden de compra o un movimiento de decants se desactiva con sus presentaciones: el historial se conserva y la vitrina, el recomendador y las citas dejan de ofrecerlo. Se puede repetir; la segunda vez avisa que ya no hay perfumes de prueba. El comando no toca el catálogo real.
 
 ## Despliegue automático
 
