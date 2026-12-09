@@ -157,7 +157,7 @@ it('R25: returns 409 to a third unpaid order of the customer and stores nothing 
 
     postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
         ->assertConflict()->assertJsonPath('type', rtrim((string) config('app.url'), '/').'/problemas/conflicto')
-        ->assertJsonPath('detail', 'Ya tiene 2 pedidos pendientes de pago en esta tienda. Pague o cancele uno antes de hacer otro.');
+        ->assertJsonPath('detail', 'Ya tienes 2 pedidos pendientes de pago en esta tienda. Paga o cancela uno antes de hacer otro.');
 
     $this->scopeQueriesTo($business->business->id);
     assertDatabaseCount('orders', 2);
@@ -174,6 +174,18 @@ it('R25: counts only the unpaid orders of the customer in that store', function 
     postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
         ->assertCreated()->assertJsonPath('data.estado', 'pendiente_de_pago');
 })->with(['confirmed', 'cancelled', 'expired', 'delivered']);
+
+it('R25: leaves out an unpaid order whose time to pay ended, even before the expiry marks it', function () {
+    $business = actingAsCustomer();
+    StoredOrders::create($business);
+    $late = StoredOrders::create($business)['order'];
+    $this->scopeQueriesTo($business->business->id);
+    OrderModel::query()->whereKey($late->id)->update(['expires_at' => now()->subMinute()]);
+    $bottle = DecantBottleModel::factory()->create(['business_id' => $business->business->id]);
+
+    postJson('/api/v1/tiendas/'.$business->business->slug.'/pedidos', ['lineas' => [['botella_id' => $bottle->id, 'ml' => 5]]])
+        ->assertCreated()->assertJsonPath('data.estado', 'pendiente_de_pago');
+});
 
 it('R25: still accepts a free order and orders of other customers or other stores when the limit is reached', function () {
     $business = actingAsCustomer();

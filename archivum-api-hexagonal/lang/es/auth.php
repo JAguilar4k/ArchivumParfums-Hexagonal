@@ -17,6 +17,6 @@ return [
 
     'failed' => 'Las credenciales no coinciden con nuestros recursos',
     'password' => 'La contraseña es incorrecta',
-    'throttle' => 'Demasiados intentos de ingreso, Intente de nuveo en :seconds segundos',
+    'throttle' => 'Demasiados intentos de ingreso. Inténtalo de nuevo en :seconds segundos.',
 
 ];
