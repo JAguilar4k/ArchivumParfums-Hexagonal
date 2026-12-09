@@ -42,11 +42,11 @@ return [
     ],
     'demasiadas-solicitudes' => [
         'title' => 'Demasiadas solicitudes',
-        'detail' => 'Superó el límite de solicitudes. Intente de nuevo más tarde.',
+        'detail' => 'Superaste el límite de solicitudes. Inténtalo de nuevo más tarde.',
     ],
     'error-interno' => [
         'title' => 'Error interno',
-        'detail' => 'Ocurrió un error inesperado. Intente de nuevo más tarde.',
+        'detail' => 'Ocurrió un error inesperado. Inténtalo de nuevo más tarde.',
     ],
     'servicio-no-disponible' => [
         'title' => 'Servicio no disponible',

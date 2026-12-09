@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Sales\Orders\Domain\Contracts;
 
+use DateTimeImmutable;
 use Src\Sales\Orders\Domain\Entities\Order;
 use Src\Sales\Orders\Domain\ValueObjects\OrderId;
 use Src\Sales\Orders\Domain\ValueObjects\OrderStatus;
@@ -26,8 +27,11 @@ interface OrderRepository
 
     public function save(Order $order): void;
 
-    /** Count the orders of a customer of the current store that still wait for their payment. */
-    public function countPendingPayment(string $customerId): int;
+    /**
+     * Count the orders of a customer of the current store that still wait for their payment at that moment: one whose
+     * time to pay ended no longer takes a payment, even before the expiry marks it (R25).
+     */
+    public function countPendingPayment(string $customerId, DateTimeImmutable $at): int;
 
     /** Store the aggregate only while its row still has the status it was read with; answer whether it did. */
     public function saveIfStatus(Order $order, OrderStatus $expected): bool;

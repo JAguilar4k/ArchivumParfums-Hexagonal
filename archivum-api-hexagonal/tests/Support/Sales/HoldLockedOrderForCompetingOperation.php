@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support\Sales;
 
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Src\Sales\Orders\Domain\Contracts\OrderRepository;
@@ -48,9 +49,9 @@ final class HoldLockedOrderForCompetingOperation implements OrderRepository
         return $this->orders->nextLineId();
     }
 
-    public function countPendingPayment(string $customerId): int
+    public function countPendingPayment(string $customerId, DateTimeImmutable $at): int
     {
-        return $this->orders->countPendingPayment($customerId);
+        return $this->orders->countPendingPayment($customerId, $at);
     }
 
     public function find(OrderId $id, bool $forUpdate = false): ?Order
