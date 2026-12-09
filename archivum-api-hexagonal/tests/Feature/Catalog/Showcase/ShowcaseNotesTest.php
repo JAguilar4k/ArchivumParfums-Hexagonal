@@ -12,7 +12,7 @@ use function Pest\Laravel\getJson;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
-it('lists stored notes from all layers once, in Spanish alphabetical order, for the requested store', function () {
+it('lists stored notes from all layers once whatever their accents, in Spanish alphabetical order, for the requested store', function () {
     TwoBusinesses::create();
     $first = TwoBusinesses::idOf(TwoBusinesses::FIRST);
     $second = TwoBusinesses::idOf(TwoBusinesses::SECOND);
@@ -32,7 +32,7 @@ it('lists stored notes from all layers once, in Spanish alphabetical order, for 
     StoredPerfumes::create($second, variants: [[50, 50000, 50000]], notes: [new PerfumeNote(NoteLayer::Base, 'Sándalo')]);
 
     getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST.'/notas')->assertOk()
-        ->assertExactJson(['data' => ['almizcle', 'Ambar', 'Ámbar', 'Nuez', 'Ñame', 'Vetiver']]);
+        ->assertExactJson(['data' => ['almizcle', 'Ambar', 'Nuez', 'Ñame', 'Vetiver']]);
     getJson('/api/v1/tiendas/'.TwoBusinesses::SECOND.'/notas')->assertOk()
         ->assertExactJson(['data' => ['Sándalo']]);
 });

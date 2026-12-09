@@ -62,10 +62,20 @@ final readonly class OnvoGateway implements PaymentGateway
             'metadata' => ['paymentId' => $request->paymentId, 'businessId' => $request->businessId],
             'redirectUrl' => $this->returnUrl,
             'cancelUrl' => $this->cancelUrl,
-        ]));
+        ]), answersRefusals: true);
 
-        if ($response->status() === 402) {
-            return new ChargeResult($request->paymentId, PaymentStatus::Failed, 'CRC', $request->amount);
+        if (! $response->successful()) {
+            $code = $response->json('code');
+            Log::warning('ONVO refused checkout creation.', [
+                'http_status' => $response->status(),
+                'error_code' => is_string($code) && preg_match('/\A(?!onvo_(?:test|live)_)[a-z][a-z0-9._-]{0,79}\z/i', $code) === 1 ? $code : null,
+            ]);
+
+            if (in_array($response->status(), [400, 402, 422], true)) {
+                return new ChargeResult($request->paymentId, PaymentStatus::Failed, 'CRC', $request->amount);
+            }
+
+            throw new GatewayUnavailableException('payments.unavailable');
         }
 
         $reference = $this->string($response->json('id'));

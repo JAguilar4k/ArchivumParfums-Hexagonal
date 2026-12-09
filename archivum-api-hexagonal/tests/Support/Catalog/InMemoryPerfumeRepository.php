@@ -11,7 +11,9 @@ use Src\Catalog\Perfumes\Domain\Entities\Perfume;
 use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeName;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
+use Src\Catalog\Perfumes\Domain\ValueObjects\TagKind;
 
 final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearch
 {
@@ -50,6 +52,33 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
         return $this->find($id);
     }
 
+    public function lockWordings(): void {}
+
+    /** Count, among the stored perfumes, the ones that use each spelling of a note and of an occasion. */
+    public function wordingsInUse(?PerfumeId $except = null): array
+    {
+        $notes = [];
+        $occasions = [];
+
+        foreach ($this->perfumes as $perfume) {
+            if ($perfume->id->value === $except?->value) {
+                continue;
+            }
+
+            foreach (array_unique(array_map(fn (PerfumeNote $note): string => $note->note, $perfume->notes)) as $note) {
+                $notes[$note] = ($notes[$note] ?? 0) + 1;
+            }
+
+            foreach ($perfume->tags as $tag) {
+                if ($tag->kind === TagKind::Occasion) {
+                    $occasions[$tag->value] = ($occasions[$tag->value] ?? 0) + 1;
+                }
+            }
+        }
+
+        return ['notes' => $notes, 'occasions' => $occasions];
+    }
+
     public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume
     {
         $matches = array_filter($this->perfumes, fn (Perfume $perfume): bool => $perfume->brand->value === $brand->value
@@ -59,8 +88,8 @@ final class InMemoryPerfumeRepository implements PerfumeRepository, PerfumeSearc
         return reset($matches) ?: null;
     }
 
-    /** Search the stored perfumes by brand and name, ordered like the database does, and page the result. */
-    public function search(?string $text, int $page, int $perPage): PerfumePage
+    /** Search the stored perfumes by brand and name and page the result. This fake stores no photos. */
+    public function search(?string $text, int $page, int $perPage, bool $withoutPhoto = false): PerfumePage
     {
         $found = array_values(array_filter(
             $this->perfumes,

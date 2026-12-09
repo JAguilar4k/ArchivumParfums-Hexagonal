@@ -5,7 +5,7 @@ Este documento relaciona cada riesgo del [OWASP API Security Top 10 (2023)](http
 | Riesgo | Defensa | Prueba |
 | --- | --- | --- |
 | **API1** Broken Object Level Authorization | Dos barreras por tienda (ADR 0005): el puerto `BusinessContext` y los repositorios, y la seguridad a nivel de fila de PostgreSQL. Las policies `OrderPolicy` y `PaymentPolicy` verifican la propiedad del recurso (#104). Un recurso ajeno responde 404, igual que uno inexistente. | `Security/BrokenObjectLevelAuthorizationTest.php`, `Tenancy/CustomerIsolationTest.php` |
-| **API2** Broken Authentication | Sanctum con tokens guardados como hash, contraseñas con bcrypt, la misma respuesta para un correo inexistente y para una contraseña incorrecta, revocación al cerrar sesión y vencimiento de tokens (#103). El límite de intentos por IP y por correo llega con #108. | `Accounts/Sessions/StartSessionTest.php`, `Accounts/Sessions/EndSessionTest.php` |
+| **API2** Broken Authentication | Sanctum con tokens guardados como hash, contraseñas con bcrypt, la misma respuesta para un correo inexistente y para una contraseña incorrecta, revocación al cerrar sesión y vencimiento de tokens (#103). Desde el 08/12/2026 el token vence a los 7 días (`SANCTUM_EXPIRATION=10080`) y el cliente web lo guarda en `localStorage`, para que la sesión siga al recargar y en otras pestañas. Un XSS en el cliente podría leerlo: el cliente no inserta HTML sin escapar (no usa `v-html` ni `innerHTML`) y cerrar sesión revoca el token en la API. El límite de intentos por IP y por correo llega con #108. | `Accounts/Sessions/StartSessionTest.php`, `Accounts/Sessions/EndSessionTest.php` |
 | **API3** Broken Object Property Level Authorization | Cada Form Request deja pasar solo lo que valida y los DTO no tienen campos de tienda, estado ni montos que lleguen del cliente. Las respuestas salen de una lista blanca de campos. | `Security/MassAssignmentTest.php`, `Security/DataExposureTest.php` |
 | **API4** Unrestricted Resource Consumption | Listas paginadas, límites de tamaño y de tipo real en los archivos (R53) y el límite de peticiones de #108. | `Businesses/Logo/UploadBusinessLogoTest.php`; los límites, en #108 |
 | **API5** Broken Function Level Authorization | Cada ruta declara la ability que exige y el token lleva las de su rol (#102). | `Security/BrokenFunctionLevelAuthorizationTest.php`, `PermissionMatrixTest.php` |
@@ -20,6 +20,18 @@ Las rutas de las pruebas son relativas a `archivum-api-hexagonal/tests/Feature`,
 ## Cómo distinguir 404 de 422
 
 Un identificador de la **URL** que apunta a otra tienda o a otro cliente responde 404, sin decir si el recurso existe. Un identificador del **cuerpo** que apunta a otra tienda responde 422 `datos-invalidos` en ese campo (#46). `BrokenObjectLevelAuthorizationTest` prueba los dos casos.
+
+## Entrada del recomendador
+
+El dominio filtra cada pedido antes de usar Gemini o el respaldo por reglas. El filtro reconoce señales claras de otros idiomas, compara insultos en español e inglés por palabra completa y detecta frases típicas de inyección. La detección local admite textos ambiguos, marcas y nombres de perfumes. Gemini trata el mensaje como una descripción, recomienda solo perfumes de la lista que recibe y señala los pedidos claramente fuera de tema.
+
+Los rechazos devuelven 422 `texto-recomendacion-invalido` y un mensaje para reformular la solicitud, sin reproducir el texto del cliente. La API sigue comprobando los identificadores sugeridos contra el catálogo de la tienda. `RecommendationTextFilterTest`, `RecommendPerfumesTest`, `LaravelAiRecommenderTest` y `RecommendationEndpointTest` cubren estas decisiones.
+
+## Salida HTTP a Hacienda
+
+El comando `archivum:refresh-exchange-rate` consulta por HTTPS únicamente `api.hacienda.go.cr/indicadores/tc/dolar`. La dirección es fija, la solicitud no lleva credenciales ni datos de tiendas y el cliente rechaza redirecciones. La conexión tiene un límite de dos segundos y cada intento, de tres segundos. Se permite un reintento.
+
+El comando guarda únicamente una cotización de la fecha de Costa Rica de hoy o de los dos días anteriores, con compra y venta numéricas, positivas y representables con seis decimales. Si Hacienda falla o devuelve datos inválidos, el cobro usa los respaldos de R37. Los pagos y los perfiles consultan la base local. `Payments/RefreshExchangeRateTest.php` simula la salida HTTP y verifica que se descarte la respuesta inválida.
 
 ## Lo que falta
 

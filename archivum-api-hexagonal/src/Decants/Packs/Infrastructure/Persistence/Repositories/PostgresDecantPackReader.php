@@ -41,7 +41,8 @@ final readonly class PostgresDecantPackReader implements DecantPackReader
         return array_values($rows->map(fn (stdClass $row): PurchasedPackView => new PurchasedPackView(
             (string) $row->id, (string) $row->business_id, (string) $row->business_name, (string) $row->business_slug,
             (string) $row->plan_id, (string) $row->plan_name, (int) $row->total_decants, (int) $row->remaining_decants,
-            (int) $row->ml_per_decant, (string) $row->status_at, $this->atom($row->expires_at), $this->atom($row->created_at),
+            (int) $row->ml_per_decant, $row->max_price_per_ml === null ? null : (int) $row->max_price_per_ml,
+            (string) $row->status_at, $this->atom($row->expires_at), $this->atom($row->created_at),
         ))->all());
     }
 
@@ -72,7 +73,7 @@ final readonly class PostgresDecantPackReader implements DecantPackReader
             ->join('decant_pack_plans as pl', fn ($join) => $join->on('pl.id', '=', 'p.decant_pack_plan_id')->on('pl.business_id', '=', 'p.business_id'))
             ->join('customers as c', fn ($join) => $join->on('c.id', '=', 'p.customer_id')->on('c.business_id', '=', 'p.business_id'))
             ->where('p.business_id', $this->context->current()->value)
-            ->select(['p.id', 'p.total_decants', 'p.remaining_decants', 'p.ml_per_decant', 'p.expires_at', 'p.created_at', 'pl.id as plan_id', 'pl.name as plan_name'])
+            ->select(['p.id', 'p.total_decants', 'p.remaining_decants', 'p.ml_per_decant', 'p.max_price_per_ml', 'p.expires_at', 'p.created_at', 'pl.id as plan_id', 'pl.name as plan_name'])
             ->selectRaw(self::STATUS_AT.' AS status_at', [$at->format(DATE_ATOM)]);
     }
 

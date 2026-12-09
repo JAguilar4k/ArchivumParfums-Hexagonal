@@ -11,6 +11,8 @@ use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\Catalog\FakeImages;
 use Tests\Support\RefreshDatabaseAsOwner;
 
+use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 
 pest()->use(RefreshDatabaseAsOwner::class);
@@ -71,6 +73,32 @@ it('deletes the previous logo when it is replaced', function () {
     Storage::disk('public')->assertExists($secondPath);
 });
 
+it('answers 204 and removes only the logo of the signed-in business', function () {
+    sendLogo(['logo' => FakeImages::png()])->assertOk();
+    $path = logoPathOf(TwoBusinesses::FIRST);
+
+    deleteJson(LOGO_ENDPOINT)->assertNoContent();
+
+    expect(storedLogoOf(TwoBusinesses::FIRST))->toBeNull()
+        ->and(storedLogoOf(TwoBusinesses::SECOND))->toBe('logos/de-la-otra-tienda.png');
+    Storage::disk('public')->assertMissing($path);
+    Storage::disk('public')->assertExists('logos/de-la-otra-tienda.png');
+    getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST)->assertOk()->assertJsonPath('data.logo_url', null);
+
+    deleteJson(LOGO_ENDPOINT)->assertNoContent();
+});
+
+it('answers 403 when a staff member tries to remove the logo', function () {
+    sendLogo(['logo' => FakeImages::png()])->assertOk();
+    $path = logoPathOf(TwoBusinesses::FIRST);
+    TwoBusinesses::actAs(TwoBusinesses::ADVISOR);
+
+    deleteJson(LOGO_ENDPOINT)->assertForbidden();
+
+    expect(storedLogoOf(TwoBusinesses::FIRST))->toBe($path);
+    Storage::disk('public')->assertExists($path);
+});
+
 it('refuses the files that are not an image of an accepted type, whatever their name says, and keeps the logo it had', function (Closure $file) {
     sendLogo(['logo' => FakeImages::png()])->assertOk();
     $current = logoPathOf(TwoBusinesses::FIRST);
@@ -125,4 +153,5 @@ it('answers 401 when the request has no token', function () {
     Auth::forgetGuards();
 
     sendLogo(['logo' => FakeImages::png()])->assertUnauthorized()->assertHeader('Content-Type', 'application/problem+json');
+    deleteJson(LOGO_ENDPOINT)->assertUnauthorized()->assertHeader('Content-Type', 'application/problem+json');
 });

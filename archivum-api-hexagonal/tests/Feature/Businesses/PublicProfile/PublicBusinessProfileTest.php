@@ -9,6 +9,7 @@ use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\RefreshDatabaseAsOwner;
 
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
@@ -30,6 +31,7 @@ it('shows the public profile of a business by its slug without authentication', 
             'lugar_cita' => 'Escazú, frente al parque',
             'zona_horaria' => 'America/Costa_Rica',
             'pasarela_por_defecto' => 'onvo',
+            'tipo_cambio_vigente' => null,
         ]]);
 });
 
@@ -43,7 +45,7 @@ it('answers null for the logo and the place of a business that has none', functi
 it('exposes only the fields of the resource: no settings, no staff and no identifiers', function () {
     $fields = array_keys(getJson('/api/v1/tiendas/'.TwoBusinesses::FIRST)->assertOk()->json('data'));
 
-    expect($fields)->toBe(['nombre', 'slug', 'logo_url', 'lugar_cita', 'zona_horaria', 'pasarela_por_defecto']);
+    expect($fields)->toBe(['nombre', 'slug', 'logo_url', 'lugar_cita', 'zona_horaria', 'pasarela_por_defecto', 'tipo_cambio_vigente']);
 });
 
 it('gives each slug only the data of its own business', function () {
@@ -54,7 +56,21 @@ it('gives each slug only the data of its own business', function () {
             ->assertOk()
             ->assertJsonPath('data.slug', $slug)
             ->assertJsonPath('data.nombre', TwoBusinesses::NAMES[$slug])
-            ->assertJsonPath('data.pasarela_por_defecto', $gateway);
+            ->assertJsonPath('data.pasarela_por_defecto', $gateway)
+            ->assertJsonPath('data.tipo_cambio_vigente', $slug === TwoBusinesses::SECOND ? 500 : null);
+    }
+});
+
+it('shows the same recent Hacienda sale rate for each store', function () {
+    travelTo(new DateTimeImmutable('2026-12-08T18:00:00Z'));
+    DB::table('daily_exchange_rates')->insert([
+        ['date' => '2026-12-05', 'sell' => '450', 'buy' => '440', 'source' => 'hacienda'],
+        ['date' => '2026-12-06', 'sell' => '445.79', 'buy' => '440.36', 'source' => 'hacienda'],
+        ['date' => '2026-12-09', 'sell' => '460', 'buy' => '455', 'source' => 'hacienda'],
+    ]);
+
+    foreach ([TwoBusinesses::FIRST, TwoBusinesses::SECOND] as $slug) {
+        getJson("/api/v1/tiendas/{$slug}")->assertOk()->assertJsonPath('data.tipo_cambio_vigente', 445.79);
     }
 });
 

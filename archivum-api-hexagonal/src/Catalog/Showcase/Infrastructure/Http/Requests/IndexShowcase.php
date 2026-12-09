@@ -6,6 +6,7 @@ namespace Src\Catalog\Showcase\Infrastructure\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 use Src\Catalog\Perfumes\Domain\ValueObjects\Brand;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeDetails;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
@@ -30,7 +31,9 @@ final class IndexShowcase extends FormRequest
             'momento' => ['sometimes', 'nullable', 'string', Rule::in(array_keys(PerfumeVocabulary::MOMENTS))],
             'clima' => ['sometimes', 'nullable', 'string', Rule::in(array_keys(PerfumeVocabulary::CLIMATES))],
             'ocasion' => ['sometimes', 'nullable', 'string', 'max:'.PerfumeTag::MAX_OCCASION_LENGTH],
+            'precio_minimo' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'precio_maximo' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'orden' => ['sometimes', 'nullable', 'string', Rule::in([ShowcaseFilters::PRICE_ASC, ShowcaseFilters::PRICE_DESC])],
             'con_decants' => ['sometimes', 'nullable', 'boolean'],
             'pagina' => ['sometimes', 'integer', 'min:1'],
             'por_pagina' => ['sometimes', 'integer', 'min:1', 'max:'.ShowcaseFilters::MAX_PER_PAGE],
@@ -49,6 +52,22 @@ final class IndexShowcase extends FormRequest
         }
     }
 
+    /** @return list<callable> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->hasAny(['precio_minimo', 'precio_maximo'])) {
+                return;
+            }
+
+            $data = $validator->getData();
+
+            if (isset($data['precio_minimo'], $data['precio_maximo']) && (int) $data['precio_minimo'] > (int) $data['precio_maximo']) {
+                $validator->errors()->add('precio_minimo', __('catalog.showcase_price_range_invalid'));
+            }
+        }];
+    }
+
     /**
      * Messages in Spanish for the values that the rules of Laravel cannot name.
      *
@@ -59,6 +78,7 @@ final class IndexShowcase extends FormRequest
         return [
             'momento.in' => __('catalog.time_of_day_invalid'),
             'clima.in' => __('catalog.climate_invalid'),
+            'orden.in' => __('catalog.showcase_order_invalid'),
         ];
     }
 
@@ -76,7 +96,9 @@ final class IndexShowcase extends FormRequest
             'momento' => 'momento del día',
             'clima' => 'clima',
             'ocasion' => 'ocasión',
+            'precio_minimo' => 'precio mínimo',
             'precio_maximo' => 'precio máximo',
+            'orden' => 'orden',
             'con_decants' => 'solo con decants',
             'pagina' => 'página',
             'por_pagina' => 'resultados por página',
@@ -99,6 +121,8 @@ final class IndexShowcase extends FormRequest
             withDecants: $this->boolean('con_decants'),
             page: (int) ($validated['pagina'] ?? 1),
             perPage: (int) ($validated['por_pagina'] ?? ShowcaseFilters::DEFAULT_PER_PAGE),
+            minPrice: isset($validated['precio_minimo']) ? (int) $validated['precio_minimo'] : null,
+            order: $this->text($validated, 'orden'),
         );
     }
 

@@ -3,8 +3,14 @@
 declare(strict_types=1);
 
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Src\Payments\Payments\Domain\Exceptions\GatewayUnavailableException;
 use Src\Payments\Payments\Domain\ValueObjects\ChargeReference;
 use Src\Payments\Payments\Domain\ValueObjects\ChargeRequest;
@@ -34,7 +40,99 @@ it('R37: creates a USD order with a stable idempotency key', function (int $colo
         && $request['purchase_units'][0]['custom_id'] === 'business-1:payment-1'
         && preg_match('/^[a-f0-9]{32}$/D', $request->header('PayPal-Request-Id')[0] ?? '') === 1);
     Http::assertSentCount(2);
-})->with([[15_000, '500.000000', 3_000, '30.00'], [10_000, '640', 1_563, '15.63'], [1, '200', 1, '0.01']]);
+})->with([[15_000, '500.000000', 3_000, '30.00'], [10_000, '640', 1_563, '15.63'], [1, '200', 1, '0.01'], [999_999_999, '100', 999_999_999, '9999999.99']]);
+
+it('rejects amounts above the Orders v2 limit without contacting PayPal', function (string $rate): void {
+    Http::fake();
+    $gateway = new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c');
+
+    expect(fn () => $gateway->create(new ChargeRequest('payment-1', 'business-1', 1_000_000_000, exchangeRate: $rate)))
+        ->toThrow(InvalidValueException::class, 'payments.paypal_amount_above_limit');
+
+    Http::assertNothingSent();
+})->with(['100', '1']);
+
+it('caches PayPal tokens encrypted and renews them before expiry', function (): void {
+    app()->instance('encrypter', new Encrypter(random_bytes(32), 'aes-256-cbc'));
+    $logged = [];
+    Log::listen(function (MessageLogged $message) use (&$logged): void {
+        if ($message->message === 'PayPal request duration.') {
+            $logged[] = $message->context;
+        }
+    });
+    Carbon::setTestNow('2026-12-08 12:00:00');
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::sequence()
+            ->push(['access_token' => 'first-token', 'expires_in' => 3600])
+            ->push(['access_token' => 'second-token', 'expires_in' => 3600]),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response(['id' => 'order-1', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-1']]], 201),
+    ]);
+    $request = new ChargeRequest('payment-1', 'business-1', 15_000, exchangeRate: '500');
+    $gateway = new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c');
+    $gateway->create($request);
+
+    $cacheKey = 'payments:paypal:token:'.hash('sha256', config('app.env')."\nhttps://api-m.sandbox.paypal.com\nfake-client");
+    $stored = Cache::get($cacheKey);
+    expect(is_string($stored) && ! str_contains($stored, 'first-token') ? Crypt::decryptString($stored) : null)->toBe('first-token');
+
+    Carbon::setTestNow('2026-12-08 12:58:59');
+    (new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c'))->create($request);
+    Carbon::setTestNow('2026-12-08 12:59:00');
+    $gateway->create($request);
+
+    $orders = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders'))->values();
+    expect($orders->map(fn (array $record): string => $record[0]->header('Authorization')[0])->all())
+        ->toBe(['Bearer first-token', 'Bearer first-token', 'Bearer second-token']);
+    Http::assertSentCount(5);
+    expect(array_column($logged, 'operation'))->toBe(['oauth_token', 'create_order', 'create_order', 'oauth_token', 'create_order'])
+        ->and(array_unique(array_map(fn (array $context): string => implode(',', array_keys($context)), $logged)))->toBe(['operation,duration_ms']);
+    Carbon::setTestNow();
+});
+
+it('isolates PayPal tokens by client and application environment', function (): void {
+    app()->instance('encrypter', new Encrypter(random_bytes(32), 'aes-256-cbc'));
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::sequence()
+            ->push(['access_token' => 'first-token', 'expires_in' => 3600])
+            ->push(['access_token' => 'second-client-token', 'expires_in' => 3600])
+            ->push(['access_token' => 'other-environment-token', 'expires_in' => 3600]),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response(['id' => 'order-1', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-1']]], 201),
+    ]);
+    $request = new ChargeRequest('payment-1', 'business-1', 15_000, exchangeRate: '500');
+    $gateway = new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c');
+
+    $gateway->create($request);
+    (new PayPalGateway('other-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c'))->create($request);
+    config(['app.env' => 'other-environment']);
+    $gateway->create($request);
+
+    $orders = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders'))->values();
+    expect($orders->map(fn (array $record): string => $record[0]->header('Authorization')[0])->all())
+        ->toBe(['Bearer first-token', 'Bearer second-client-token', 'Bearer other-environment-token']);
+});
+
+it('refreshes a rejected PayPal token and retries creation once with the same key', function (): void {
+    app()->instance('encrypter', new Encrypter(random_bytes(32), 'aes-256-cbc'));
+    $checkout = ['id' => 'order-1', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=order-1']]];
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::sequence()
+            ->push(['access_token' => 'revoked-token', 'expires_in' => 3600])
+            ->push(['access_token' => 'replacement-token', 'expires_in' => 3600]),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::sequence()->push($checkout, 201)->push([], 401)->push($checkout, 201)->push($checkout, 201),
+    ]);
+    $request = new ChargeRequest('payment-1', 'business-1', 15_000, exchangeRate: '500');
+    $gateway = new PayPalGateway('fake-client', 'fake-secret', 'https://example.test/r', 'https://example.test/c');
+
+    $gateway->create($request);
+    expect($gateway->create($request)->status)->toBe(PaymentStatus::Pending);
+    $gateway->create($request);
+
+    $orders = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/v2/checkout/orders'))->values();
+    expect($orders->map(fn (array $record): string => $record[0]->header('Authorization')[0])->all())
+        ->toBe(['Bearer revoked-token', 'Bearer revoked-token', 'Bearer replacement-token', 'Bearer replacement-token']);
+    expect($orders[1][0]->header('PayPal-Request-Id'))->toBe($orders[2][0]->header('PayPal-Request-Id'));
+    Http::assertSentCount(6);
+});
 
 it('reports an explicit PayPal instrument decline as failed', function (): void {
     Http::fake([

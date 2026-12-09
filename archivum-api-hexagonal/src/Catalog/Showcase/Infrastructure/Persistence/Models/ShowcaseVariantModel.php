@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Catalog\Showcase\Infrastructure\Persistence\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -22,6 +23,12 @@ final class ShowcaseVariantModel extends Model
     protected $keyType = 'string';
 
     public $incrementing = false;
+
+    /** @param Builder<ShowcaseVariantModel> $query */
+    public function scopeSellable(Builder $query): void
+    {
+        $query->where('is_active', true)->whereNotNull('sale_price');
+    }
 
     /**
      * Cast the columns to native types.

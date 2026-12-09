@@ -57,7 +57,7 @@ final class CatalogDemoSeeder extends Seeder
             ],
             [
                 'Maison Noctis', 'Tabaco Dulce', 'EDP', 'masculino', 'Oriental',
-                ['top' => ['Pimienta rosa'], 'heart' => ['Tabaco'], 'base' => ['Vainilla', 'Haba tonka']],
+                ['top' => ['Pimienta Rosa'], 'heart' => ['Tabaco'], 'base' => ['Vainilla', 'Haba Tonka']],
                 ['time_of_day' => ['night'], 'climate' => ['temperate'], 'occasion' => ['Cita']],
                 [[50, 38000]],
             ],

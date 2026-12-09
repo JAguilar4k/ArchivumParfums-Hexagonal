@@ -24,4 +24,7 @@ interface ShowcaseReader
 
     /** @return list<string> The unique notes of the visible perfumes in the store, in alphabetical order. */
     public function notes(): array;
+
+    /** @return list<string> The unique occasions of the visible perfumes in the store, in alphabetical order. */
+    public function occasions(): array;
 }

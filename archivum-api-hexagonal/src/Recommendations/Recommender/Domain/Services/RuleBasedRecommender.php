@@ -15,6 +15,7 @@ use Src\Recommendations\Recommender\Domain\ValueObjects\RuleMatch;
 use Src\Recommendations\Recommender\Domain\ValueObjects\ScentFamily;
 use Src\Recommendations\Recommender\Domain\ValueObjects\SuggestedPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\TimeOfDay;
+use Src\Shared\Domain\ValueObjects\WordingKey;
 
 /**
  * The recommender without AI that answers when the AI fails, runs out of time or its suggestion does not validate
@@ -130,7 +131,7 @@ final readonly class RuleBasedRecommender
             $notes === [] ? $this->evokedNotes($evoked, $catalog) : $notes,
             $this->mentionedValue($text, TimeOfDay::cases(), $this->tags($catalog, 'time_of_day')),
             $this->mentionedValue($text, Climate::cases(), $this->tags($catalog, 'climate')),
-            $this->mentioned($text, $this->tags($catalog, 'occasion'))[0] ?? null,
+            $this->mentioned($text, $this->tags($catalog, 'occasion'), WordingKey::ofOccasion(...))[0] ?? null,
             $prices->max,
             $prices->min,
         );
@@ -169,14 +170,17 @@ final readonly class RuleBasedRecommender
     /** What the perfume shares with the preferences. */
     private function match(CatalogPerfume $perfume, CustomerPreferences $preferences): RuleMatch
     {
-        $occasions = array_map($this->plain(...), $perfume->tags['occasion']);
+        $occasion = $preferences->occasion;
+        $occasionKey = $occasion === null ? null : WordingKey::ofOccasion($this->plain($occasion))->value;
+        $matchesOccasion = array_any($perfume->tags['occasion'],
+            fn (string $tag): bool => WordingKey::ofOccasion($this->plain($tag))->value === $occasionKey);
 
         return new RuleMatch(
             $perfume->id,
             $this->sharedNotes($perfume, $preferences->notes),
             in_array($preferences->timeOfDay, $perfume->tags['time_of_day'], true) ? $preferences->timeOfDay : null,
             in_array($preferences->climate, $perfume->tags['climate'], true) ? $preferences->climate : null,
-            $preferences->occasion !== null && in_array($this->plain($preferences->occasion), $occasions, true) ? $preferences->occasion : null,
+            $matchesOccasion ? $occasion : null,
             $preferences->budget !== null || $preferences->minBudget !== null,
         );
     }
@@ -192,7 +196,7 @@ final readonly class RuleBasedRecommender
     {
         // A generic note of the catalog, such as "Notas Cítricas", is read as its family and not as a note of its own.
         $named = array_values(array_filter(
-            $this->mentioned($text, $notes),
+            $this->mentioned($text, $notes, WordingKey::ofNote(...)),
             fn (string $note): bool => ScentFamily::ofGenericNote($this->plain($note)) === null,
         ));
 
@@ -229,38 +233,39 @@ final readonly class RuleBasedRecommender
         $shared = [];
         foreach ($wanted as $wantedNote) {
             $family = ScentFamily::tryFrom($wantedNote);
+            $wantedKey = WordingKey::ofNote($this->plain($wantedNote))->value;
 
             foreach ($perfume->notes as $note) {
                 $plain = $this->plain($note);
+                $key = WordingKey::ofNote($plain)->value;
 
-                if ($family === null ? $plain === $this->plain($wantedNote) : $family->includes($plain)) {
-                    $shared[] = $note;
-
-                    if ($family !== null) {
-                        break;
-                    }
+                if ($family === null ? $key === $wantedKey : $family->includes($plain)) {
+                    $shared[$key] ??= $note;
+                    break;
                 }
             }
         }
 
-        return array_values(array_unique($shared));
+        return array_values($shared);
     }
 
     /**
      * The phrases the text mentions, as the catalog writes them, each once and in the order the text mentions them.
      *
      * @param  list<string>  $phrases
+     * @param  callable(string): WordingKey  $keyOf
      * @return list<string>
      */
-    private function mentioned(string $text, array $phrases): array
+    private function mentioned(string $text, array $phrases, callable $keyOf): array
     {
         $found = [];
         foreach ($phrases as $phrase) {
             $plain = $this->plain($phrase);
-            $position = $this->position($text, $plain);
+            $key = $keyOf($plain)->value;
+            $position = $this->position($text, $plain) ?? $this->position($text, $key);
 
-            if ($position !== null && ! isset($found[$plain])) {
-                $found[$plain] = ['phrase' => $phrase, 'position' => $position];
+            if ($position !== null && (! isset($found[$key]) || $position < $found[$key]['position'])) {
+                $found[$key] = ['phrase' => $phrase, 'position' => $position];
             }
         }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Src\Catalog\Perfumes\Application\DTOs\CreatePerfumeCommand;
 use Src\Catalog\Perfumes\Application\UseCases\CreatePerfume;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
+use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Tests\Support\Catalog\FixedBusinessContext;
@@ -66,6 +68,33 @@ it('creates the perfume inactive when the owner asks for it', function () {
     [$createPerfume] = createPerfumeWiring();
 
     expect($createPerfume->execute(createPerfumeCommand(isActive: false))->isActive)->toBeFalse();
+});
+
+it('keeps one spelling across layers and one occurrence per layer and occasion when the store has no spelling', function () {
+    [$createPerfume] = createPerfumeWiring();
+    $perfume = $createPerfume->execute(new CreatePerfumeCommand(
+        'Casa Prueba', 'Alba', null, null, null, null,
+        ['top' => ['Nerolí', 'Neroli'], 'heart' => ['Neroli'], 'base' => []],
+        ['occasion' => ['Cena', 'Cenas'], 'climate' => ['warm', 'cold'], 'time_of_day' => ['night']], true,
+    ));
+
+    expect(array_map(fn (PerfumeNote $note): string => $note->layer->value.':'.$note->note, $perfume->notes))
+        ->toBe(['heart:Nerolí', 'top:Nerolí']);
+    expect(array_map(fn (PerfumeTag $tag): string => $tag->value, $perfume->tags))->toBe(['cold', 'warm', 'Cena', 'night']);
+});
+
+it('reuses the spellings of another perfume in the store', function () {
+    [$createPerfume] = createPerfumeWiring();
+    $createPerfume->execute(createPerfumeCommand());
+
+    $perfume = $createPerfume->execute(new CreatePerfumeCommand(
+        'Casa Prueba', 'Alba', null, null, null, null,
+        ['top' => ['Sandalos'], 'heart' => [], 'base' => []],
+        ['time_of_day' => [], 'climate' => [], 'occasion' => ['Cenas']], true,
+    ));
+
+    expect($perfume->notes[0]->note)->toBe('Sándalo');
+    expect($perfume->tags[0]->value)->toBe('Cena');
 });
 
 it('takes the business from the session, which can be any of them', function () {

@@ -14,6 +14,7 @@ use Src\Catalog\Perfumes\Application\Contracts\PerfumeVariantPrices;
 use Src\Catalog\Perfumes\Application\Contracts\SupplierCosts;
 use Src\Catalog\Perfumes\Domain\Contracts\PerfumeRepository;
 use Src\Catalog\Perfumes\Domain\Contracts\VariantCost;
+use Src\Catalog\Perfumes\Infrastructure\Console\UnifyWordingsConsoleCommand;
 use Src\Catalog\Perfumes\Infrastructure\Listeners\RecalculateSalePricesOnMarginChange;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumePhotos;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeRepository;
@@ -41,9 +42,10 @@ final class PerfumesServiceProvider extends ServiceProvider
         FileStorage::class => LaravelFileStorage::class,
     ];
 
-    /** Listen to the change of the margin of a business, announced by the Businesses module. */
+    /** Listen to the change of the margin of a business, announced by the Businesses module, and register the console command. */
     public function boot(): void
     {
         Event::listen(BusinessMarginChanged::class, RecalculateSalePricesOnMarginChange::class);
+        $this->commands([UnifyWordingsConsoleCommand::class]);
     }
 }

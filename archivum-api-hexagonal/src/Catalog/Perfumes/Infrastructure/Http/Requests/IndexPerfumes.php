@@ -20,9 +20,19 @@ final class IndexPerfumes extends FormRequest
     {
         return [
             'texto' => ['sometimes', 'nullable', 'string', 'max:'.Brand::MAX_LENGTH],
+            'sin_foto' => ['sometimes', 'nullable', 'boolean'],
             'pagina' => ['sometimes', 'integer', 'min:1'],
             'por_pagina' => ['sometimes', 'integer', 'min:1', 'max:'.ListPerfumesQuery::MAX_PER_PAGE],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $withoutPhoto = $this->query('sin_foto');
+
+        if ($withoutPhoto === 'true' || $withoutPhoto === 'false') {
+            $this->merge(['sin_foto' => $withoutPhoto === 'true']);
+        }
     }
 
     /**
@@ -34,6 +44,7 @@ final class IndexPerfumes extends FormRequest
     {
         return [
             'texto' => 'texto',
+            'sin_foto' => 'solo sin foto',
             'pagina' => 'página',
             'por_pagina' => 'resultados por página',
         ];
@@ -48,6 +59,7 @@ final class IndexPerfumes extends FormRequest
             isset($validated['texto']) ? (string) $validated['texto'] : null,
             (int) ($validated['pagina'] ?? 1),
             (int) ($validated['por_pagina'] ?? ListPerfumesQuery::DEFAULT_PER_PAGE),
+            withoutPhoto: $this->boolean('sin_foto'),
         );
     }
 }

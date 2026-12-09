@@ -97,6 +97,15 @@ it('refuses an invalid exchange rate before creating a remote charge', function 
     expect(fn () => new ExchangeRate($rate))->toThrow(InvalidValueException::class);
 })->with(['0', '-1', 'not-a-rate', '1e3', '0.0000001']);
 
+it('converts provider rates within the supported precision', function (): void {
+    expect(ExchangeRate::fromNumber(445.79)->scaled)->toBe(445_790_000)
+        ->and(ExchangeRate::fromNumber(0.000001)->scaled)->toBe(1);
+});
+
+it('rejects numeric provider rates outside the supported range', function (float $rate): void {
+    expect(fn () => ExchangeRate::fromNumber($rate))->toThrow(InvalidValueException::class);
+})->with([0.0, -1.0, 0.0000009, 1_000_000_000.0, INF, NAN]);
+
 it('knows the provider references of its charge, checkout and capture', function () {
     $payment = requestedPayment();
     expect($payment->hasReference('session'))->toBeFalse();

@@ -37,4 +37,15 @@ interface PerfumeRepository
 
     /** Find the oldest exact brand and name match in the current business. */
     public function findByBrandAndName(Brand $brand, PerfumeName $name, bool $lock = false): ?Perfume;
+
+    /** Serialize writes of notes and occasions for the current business within the transaction. */
+    public function lockWordings(): void;
+
+    /**
+     * How many perfumes of the current business use each spelling of a note and of an occasion, so a perfume that is
+     * saved reuses the spelling the store already has instead of adding "Cenas" next to "Cena".
+     *
+     * @return array{notes: array<array-key, int>, occasions: array<array-key, int>}
+     */
+    public function wordingsInUse(?PerfumeId $except = null): array;
 }

@@ -51,7 +51,7 @@ final readonly class BusinessSettings
      *
      * @param  array<array-key, mixed>  $decantSizesMl
      * @param  list<int>  $reminderHours  Hours before an appointment when each reminder goes out.
-     * @param  float|null  $usdExchangeRate  Colones per dollar for PayPal; null until the business sets it.
+     * @param  float|null  $usdExchangeRate  Manual colones per dollar for PayPal when there is no valid Hacienda rate.
      */
     public function __construct(
         public int $bottleMarginColones = self::DEFAULT_BOTTLE_MARGIN_COLONES,

@@ -7,7 +7,6 @@ namespace Src\Catalog\Showcase\Infrastructure\Persistence\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Read model of a perfume for visitors. The one rule of what a visitor may see lives in scopeVisible and in the relation
@@ -50,12 +49,11 @@ final class ShowcasePerfumeModel extends Model
     public function scopeVisible(Builder $query): void
     {
         $query->where('is_active', true)->whereExists(
-            fn (QueryBuilder $variants) => $variants->selectRaw('1')
-                ->from('perfume_variants as sellable')
-                ->whereColumn('sellable.perfume_id', 'perfumes.id')
-                ->whereColumn('sellable.business_id', 'perfumes.business_id')
-                ->where('sellable.is_active', true)
-                ->whereNotNull('sellable.sale_price'),
+            ShowcaseVariantModel::query()->sellable()
+                ->selectRaw('1')
+                ->whereColumn('perfume_variants.perfume_id', 'perfumes.id')
+                ->whereColumn('perfume_variants.business_id', 'perfumes.business_id')
+                ->toBase(),
         );
     }
 
@@ -63,8 +61,7 @@ final class ShowcasePerfumeModel extends Model
     public function sellableVariants(): HasMany
     {
         return $this->hasMany(ShowcaseVariantModel::class, 'perfume_id')
-            ->where('is_active', true)
-            ->whereNotNull('sale_price')
+            ->sellable()
             ->orderBy('size_ml');
     }
 

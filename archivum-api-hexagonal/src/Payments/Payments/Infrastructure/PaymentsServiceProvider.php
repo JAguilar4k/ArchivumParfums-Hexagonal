@@ -29,6 +29,8 @@ use Src\Payments\Payments\Application\UseCases\RefundPayment;
 use Src\Payments\Payments\Application\UseCases\RequestOrderRefunds;
 use Src\Payments\Payments\Application\UseCases\RequestRefund;
 use Src\Payments\Payments\Application\UseCases\StartPayment;
+use Src\Payments\Payments\Domain\Contracts\DailyExchangeRates;
+use Src\Payments\Payments\Domain\Contracts\ExchangeRateProvider;
 use Src\Payments\Payments\Domain\Contracts\ExchangeRates;
 use Src\Payments\Payments\Domain\Contracts\PaymentGateways;
 use Src\Payments\Payments\Domain\Contracts\PaymentRepository;
@@ -36,12 +38,14 @@ use Src\Payments\Payments\Domain\Contracts\RefundRepository;
 use Src\Payments\Payments\Domain\Entities\Payment;
 use Src\Payments\Payments\Infrastructure\Businesses\BusinessesPaymentRecorders;
 use Src\Payments\Payments\Infrastructure\Console\ReconcilePaymentsConsoleCommand;
+use Src\Payments\Payments\Infrastructure\Console\RefreshExchangeRateConsoleCommand;
 use Src\Payments\Payments\Infrastructure\Decants\DecantsPayablePackReader;
 use Src\Payments\Payments\Infrastructure\Decants\PaymentPackPayments;
 use Src\Payments\Payments\Infrastructure\Gateways\Onvo\OnvoGateway;
 use Src\Payments\Payments\Infrastructure\Gateways\PayPal\PayPalGateway;
 use Src\Payments\Payments\Infrastructure\GatewaySelection\BusinessExchangeRates;
 use Src\Payments\Payments\Infrastructure\GatewaySelection\ConfiguredPaymentGateways;
+use Src\Payments\Payments\Infrastructure\GatewaySelection\HaciendaExchangeRateProvider;
 use Src\Payments\Payments\Infrastructure\Persistence\PaymentTransactionRunner;
 use Src\Payments\Payments\Infrastructure\Persistence\PostgresPaymentAttemptLock;
 use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresCustomerPayments;
@@ -51,6 +55,7 @@ use Src\Payments\Payments\Infrastructure\Persistence\Queries\PostgresPendingRefu
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\DatabaseRefundRepository;
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\DatabaseWebhookEventLog;
 use Src\Payments\Payments\Infrastructure\Persistence\Repositories\EloquentPaymentRepository;
+use Src\Payments\Payments\Infrastructure\Persistence\Repositories\PostgresDailyExchangeRates;
 use Src\Payments\Payments\Infrastructure\Policies\PaymentPolicy;
 use Src\Payments\Payments\Infrastructure\Queue\QueuedOutgoingRefunds;
 use Src\Payments\Payments\Infrastructure\Queue\QueuedPendingPaymentEvents;
@@ -71,6 +76,8 @@ final class PaymentsServiceProvider extends ServiceProvider
         PaymentAttemptLock::class => PostgresPaymentAttemptLock::class,
         PaymentGateways::class => ConfiguredPaymentGateways::class,
         ExchangeRates::class => BusinessExchangeRates::class,
+        DailyExchangeRates::class => PostgresDailyExchangeRates::class,
+        ExchangeRateProvider::class => HaciendaExchangeRateProvider::class,
         PayableReader::class => SalesPayableReader::class,
         PayablePackReader::class => DecantsPayablePackReader::class,
         PackPayments::class => PaymentPackPayments::class,
@@ -126,7 +133,7 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Payment::class, PaymentPolicy::class);
-        $this->commands([ReconcilePaymentsConsoleCommand::class]);
+        $this->commands([ReconcilePaymentsConsoleCommand::class, RefreshExchangeRateConsoleCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command(ReconcilePaymentsConsoleCommand::class, ['--pending'])

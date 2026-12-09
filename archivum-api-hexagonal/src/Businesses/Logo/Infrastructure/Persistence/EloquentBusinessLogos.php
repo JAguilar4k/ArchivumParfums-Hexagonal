@@ -10,12 +10,12 @@ use Src\Shared\Domain\ValueObjects\BusinessId;
 
 final readonly class EloquentBusinessLogos implements BusinessLogos
 {
-    public function pathOf(BusinessId $business): ?string
+    public function pathForUpdate(BusinessId $business): ?string
     {
-        return BusinessModel::query()->whereKey($business->value)->value('logo_path');
+        return BusinessModel::query()->whereKey($business->value)->lock('for no key update')->value('logo_path');
     }
 
-    public function save(BusinessId $business, string $path): void
+    public function save(BusinessId $business, ?string $path): void
     {
         BusinessModel::query()->whereKey($business->value)->update(['logo_path' => $path]);
     }

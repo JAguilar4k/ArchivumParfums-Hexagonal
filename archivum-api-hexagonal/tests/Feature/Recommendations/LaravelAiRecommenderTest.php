@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Src\Recommendations\Recommender\Domain\Contracts\AiRecommender;
 use Src\Recommendations\Recommender\Domain\Exceptions\AiUnavailableException;
+use Src\Recommendations\Recommender\Domain\Exceptions\InvalidRecommendationTextException;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogPerfume;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CatalogVariant;
 use Src\Recommendations\Recommender\Domain\ValueObjects\CustomerPreferences;
@@ -66,6 +67,7 @@ function geminiAnswer(string $output): array
 function recommenderAnswer(array $changes = []): string
 {
     return json_encode(array_replace([
+        'off_topic' => false,
         'preferences' => ['notes' => ['vainilla'], 'time_of_day' => 'night', 'climate' => 'cold', 'occasion' => 'una cita', 'budget' => 90_000],
         'perfumes' => [['id' => RECOMMENDER_AMBER_ID, 'reason' => 'Su vainilla y su ámbar abrigan una cita en una noche fría.']],
     ], $changes), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -118,7 +120,8 @@ it('asks the configured model for the declared schema, with the catalog apart fr
             ->and($body['system_instruction'])->not->toContain(RECOMMENDER_TEXT)
             ->and($request->body())->not->toContain('amber.webp', 'fotos.test', 'photo_path', 'foto_url', 'foto_variantes')
             ->and($body['response_format']['mime_type'])->toBe('application/json')
-            ->and($schema['required'])->toBe(['preferences', 'perfumes'])
+            ->and($schema['required'])->toBe(['off_topic', 'preferences', 'perfumes'])
+            ->and($schema['properties']['off_topic']['type'])->toBe('boolean')
             ->and($schema['properties']['preferences']['required'])->toBe(['notes'])
             ->and($schema['properties']['preferences']['properties']['time_of_day']['enum'])->toBe(['day', 'afternoon', 'night'])
             ->and($schema['properties']['preferences']['properties']['climate']['enum'])->toBe(['warm', 'temperate', 'cold'])
@@ -127,6 +130,17 @@ it('asks the configured model for the declared schema, with the catalog apart fr
 
         return true;
     });
+});
+
+it('reports the off-topic decision separately from provider errors', function (): void {
+    Http::fake([GEMINI_INTERACTIONS => Http::response(geminiAnswer(recommenderAnswer([
+        'off_topic' => true,
+        'preferences' => ['notes' => []],
+        'perfumes' => [],
+    ])))]);
+
+    expect(fn () => app(AiRecommender::class)->recommend('How do I fix my printer?', recommenderCatalog()))
+        ->toThrow(InvalidRecommendationTextException::class, 'recommendations.off_topic');
 });
 
 it('leaves out of the preferences what the customer does not mention', function (): void {
@@ -270,8 +284,10 @@ it('discards whole an answer that does not have the shape or the types of the sc
     'conversation instead of JSON' => 'Con gusto. Le recomiendo Ámbar de Medianoche.',
     'broken JSON' => '{"preferences": {"notes": ["vainilla"]}, "perfumes": [',
     'JSON that is not an object' => '["'.RECOMMENDER_AMBER_ID.'"]',
-    'no preferences' => '{"perfumes": []}',
-    'no perfumes' => '{"preferences": {"notes": []}}',
+    'no preferences' => '{"off_topic": false, "perfumes": []}',
+    'no perfumes' => '{"off_topic": false, "preferences": {"notes": []}}',
+    'missing topic decision' => '{"preferences": {"notes": []}, "perfumes": []}',
+    'topic decision that is not a boolean' => recommenderAnswer(['off_topic' => 'true']),
     'no notes' => recommenderAnswer(['preferences' => ['time_of_day' => 'night']]),
     'notes that are not a list' => recommenderAnswer(['preferences' => ['notes' => 'vainilla']]),
     'a note that is not a text' => recommenderAnswer(['preferences' => ['notes' => ['vainilla', 7]]]),

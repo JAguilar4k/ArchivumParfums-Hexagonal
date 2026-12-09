@@ -14,6 +14,7 @@ enum ProblemType: string
     case MethodNotAllowed = 'metodo-no-permitido';
     case Conflict = 'conflicto';
     case InvalidData = 'datos-invalidos';
+    case InvalidRecommendationText = 'texto-recomendacion-invalido';
     case TooManyRequests = 'demasiadas-solicitudes';
     case InternalError = 'error-interno';
     case ServiceUnavailable = 'servicio-no-disponible';
@@ -28,7 +29,7 @@ enum ProblemType: string
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::Conflict => 409,
-            self::InvalidData => 422,
+            self::InvalidData, self::InvalidRecommendationText => 422,
             self::TooManyRequests => 429,
             self::InternalError => 500,
             self::ServiceUnavailable => 503,

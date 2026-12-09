@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Src\Payments\Payments\Infrastructure\Gateways\PayPal;
 
 use Closure;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Src\Payments\Payments\Domain\Contracts\PaymentGateway;
@@ -40,6 +43,9 @@ final readonly class PayPalGateway implements PaymentGateway
     /** The notice PayPal sends when a merchant refunds a capture (#97); its resource is the refund. */
     private const string REFUND_EVENT = 'PAYMENT.CAPTURE.REFUNDED';
 
+    /** Orders v2 rejects values above 9,999,999.99 with MAX_VALUE_EXCEEDED. */
+    private const int MAX_CHARGE_CENTS = 999_999_999;
+
     public function __construct(
         private string $clientId,
         private string $clientSecret,
@@ -62,19 +68,27 @@ final readonly class PayPalGateway implements PaymentGateway
 
     public function validateCharge(ChargeRequest $request): void
     {
+        $this->chargeAmount($request);
+    }
+
+    private function chargeAmount(ChargeRequest $request): int
+    {
         if ($request->method !== PaymentMethod::Card) {
             throw new InvalidValueException('payments.unsupported_method');
         }
 
-        GatewayMoney::dollarsFromColones($request->amount, $request->exchangeRate);
+        $cents = GatewayMoney::dollarsFromColones($request->amount, $request->exchangeRate);
+        if ($cents > self::MAX_CHARGE_CENTS) {
+            throw new InvalidValueException('payments.paypal_amount_above_limit');
+        }
+
+        return $cents;
     }
 
     public function create(ChargeRequest $request): ChargeResult
     {
-        $this->validateCharge($request);
-
-        $amount = GatewayMoney::dollarsFromColones($request->amount, $request->exchangeRate);
-        $response = $this->send(fn (PendingRequest $http): Response => $http->withHeaders(['PayPal-Request-Id' => $this->idempotencyKey($request->paymentId, 'create')])->post('/v2/checkout/orders', [
+        $amount = $this->chargeAmount($request);
+        $response = $this->send(fn (PendingRequest $http): Response => $this->timedRequest('create_order', fn (): Response => $http->withHeaders(['PayPal-Request-Id' => $this->idempotencyKey($request->paymentId, 'create')])->post('/v2/checkout/orders', [
             'intent' => 'CAPTURE',
             'purchase_units' => [[
                 'reference_id' => $request->paymentId,
@@ -82,7 +96,7 @@ final readonly class PayPalGateway implements PaymentGateway
                 'amount' => ['currency_code' => 'USD', 'value' => GatewayMoney::decimal($amount)],
             ]],
             'payment_source' => ['paypal' => ['experience_context' => ['return_url' => $this->returnUrl, 'cancel_url' => $this->cancelUrl, 'user_action' => 'PAY_NOW']]],
-        ]));
+        ])));
 
         if ($this->declined($response)) {
             return new ChargeResult($request->paymentId, PaymentStatus::Failed, 'USD', $amount);
@@ -173,9 +187,10 @@ final readonly class PayPalGateway implements PaymentGateway
     public function refundAmount(int $amount, int $refundedBefore, ?string $exchangeRate): int
     {
         $before = $refundedBefore > 0 ? GatewayMoney::dollarsFromColones($refundedBefore, $exchangeRate) : 0;
-        $cents = GatewayMoney::dollarsFromColones($refundedBefore + $amount, $exchangeRate) - $before;
+        $total = GatewayMoney::dollarsFromColones($refundedBefore + $amount, $exchangeRate);
+        $cents = $total - $before;
 
-        if ($cents <= 0) {
+        if ($cents <= 0 || $total > 2_147_483_647) {
             throw new InvalidValueException('payments.invalid_amount');
         }
 
@@ -406,14 +421,20 @@ final readonly class PayPalGateway implements PaymentGateway
      */
     private function send(Closure $request, array $answers = []): Response
     {
+        $cacheKey = 'payments:paypal:token:'.hash('sha256', config('app.env')."\n".$this->baseUrl."\n".$this->clientId);
+
         try {
-            $token = Http::baseUrl($this->baseUrl)->withBasicAuth($this->clientId, $this->clientSecret)->acceptJson()->asForm()->timeout($this->timeout)->connectTimeout($this->connectTimeout)->withoutRedirecting()->post('/v1/oauth2/token', ['grant_type' => 'client_credentials']);
+            $token = $this->accessToken($cacheKey);
+            $response = $request($this->authenticatedRequest($token));
 
-            if (! $token->successful()) {
-                throw new GatewayUnavailableException('payments.unavailable');
+            if ($response->status() === 401) {
+                $this->discardRejectedToken($cacheKey, $token);
+                $token = $this->accessToken($cacheKey);
+                $response = $request($this->authenticatedRequest($token));
+                if ($response->status() === 401) {
+                    $this->discardRejectedToken($cacheKey, $token);
+                }
             }
-
-            $response = $request(Http::baseUrl($this->baseUrl)->withToken($this->string($token->json('access_token')))->acceptJson()->asJson()->timeout($this->timeout)->connectTimeout($this->connectTimeout)->withoutRedirecting());
         } catch (ConnectionException) {
             throw new GatewayUnavailableException('payments.unavailable');
         }
@@ -423,6 +444,69 @@ final readonly class PayPalGateway implements PaymentGateway
         }
 
         return $response;
+    }
+
+    private function authenticatedRequest(string $token): PendingRequest
+    {
+        return Http::baseUrl($this->baseUrl)->withToken($token)->acceptJson()->asJson()->timeout($this->timeout)->connectTimeout($this->connectTimeout)->withoutRedirecting();
+    }
+
+    private function accessToken(string $cacheKey): string
+    {
+        $cached = $this->cachedAccessToken($cacheKey);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $response = $this->timedRequest('oauth_token', fn (): Response => Http::baseUrl($this->baseUrl)->withBasicAuth($this->clientId, $this->clientSecret)->acceptJson()->asForm()->timeout($this->timeout)->connectTimeout($this->connectTimeout)->withoutRedirecting()->post('/v1/oauth2/token', ['grant_type' => 'client_credentials']));
+        if (! $response->successful()) {
+            throw new GatewayUnavailableException('payments.unavailable');
+        }
+
+        $token = $this->string($response->json('access_token'));
+        $expiresIn = $response->json('expires_in');
+        if (is_int($expiresIn) && $expiresIn > 1) {
+            $margin = max(1, min(60, intdiv($expiresIn, 10)));
+            Cache::put($cacheKey, Crypt::encryptString($token), $expiresIn - $margin);
+        }
+
+        return $token;
+    }
+
+    private function cachedAccessToken(string $cacheKey): ?string
+    {
+        $cached = Cache::get($cacheKey);
+        if (! is_string($cached)) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($cached);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    private function discardRejectedToken(string $cacheKey, string $token): void
+    {
+        if ($this->cachedAccessToken($cacheKey) === $token) {
+            Cache::forget($cacheKey);
+        }
+    }
+
+    /** @param  Closure(): Response  $request */
+    private function timedRequest(string $operation, Closure $request): Response
+    {
+        $started = hrtime(true);
+
+        try {
+            return $request();
+        } finally {
+            Log::info('PayPal request duration.', [
+                'operation' => $operation,
+                'duration_ms' => round((hrtime(true) - $started) / 1_000_000, 1),
+            ]);
+        }
     }
 
     private function declined(Response $response): bool
