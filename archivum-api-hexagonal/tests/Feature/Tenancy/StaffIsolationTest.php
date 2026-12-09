@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
+use Src\Businesses\Roles\Infrastructure\Persistence\Models\BusinessRoleModel;
 use Src\Decants\Bottles\Infrastructure\Persistence\Models\DecantBottleModel;
 use Src\Decants\Packs\Infrastructure\Persistence\Models\DecantPackModel;
 use Src\Decants\Packs\Infrastructure\Persistence\Models\DecantPackPlanModel;
@@ -80,6 +82,9 @@ function panelResourcesById(): array
         'edit an offer of decant packs' => ['PATCH', '/api/v1/panel/paquetes', ['precio' => 1, 'activo' => false], 'decant_pack_plans', examplePackPlan(...)],
         'read the hours of a person' => ['GET', '/api/v1/panel/personal/{id}/horario', [], 'members', exampleStaffMember(...)],
         'replace the hours of a person' => ['PUT', '/api/v1/panel/personal/{id}/horario', ['tramos' => [['dia_semana' => 1, 'inicio' => '09:00', 'fin' => '10:00']]], 'members', exampleStaffMember(...)],
+        'show a role' => ['GET', '/api/v1/panel/roles', [], 'business_roles', exampleRole(...)],
+        'edit a role' => ['PATCH', '/api/v1/panel/roles', ['nombre' => 'Nombre nuevo', 'permisos' => ['reports:view']], 'business_roles', exampleRole(...)],
+        'delete a role' => ['DELETE', '/api/v1/panel/roles', [], 'business_roles', exampleRole(...)],
         'edit a block of the agenda' => ['PATCH', '/api/v1/panel/bloqueos', ['motivo' => 'Inventario'], 'schedule_blocks', exampleBlock(...)],
         'delete a block of the agenda' => ['DELETE', '/api/v1/panel/bloqueos', [], 'schedule_blocks', exampleBlock(...)],
         'reschedule an appointment of the store' => ['PATCH', '/api/v1/panel/citas', ['inicia_en' => '2026-12-01T10:00:00-06:00'], 'appointments', exampleAppointment(...)],
@@ -137,6 +142,7 @@ function panelCreations(): array
         'define an offer of decant packs' => ['/api/v1/panel/paquetes', fn (string $businessId): array => [
             'nombre' => 'Descubrimiento', 'cantidad_decants' => 5, 'ml_por_decant' => 5, 'precio' => 40000, 'vigencia_dias' => 180,
         ], 'decant_pack_plans'],
+        'create a role' => ['/api/v1/panel/roles', fn (string $businessId): array => ['nombre' => 'Recepción', 'permisos' => ['orders:manage']], 'business_roles'],
         'create a block of the agenda' => ['/api/v1/panel/bloqueos', fn (string $businessId): array => [
             'inicia_en' => '2026-12-01T09:00:00-06:00', 'termina_en' => '2026-12-01T10:00:00-06:00', 'motivo' => 'Inventario',
         ], 'schedule_blocks'],
@@ -182,6 +188,16 @@ function exampleOrder(string $businessId): string
 function exampleService(string $businessId): string
 {
     return ServiceModel::factory()->create(['business_id' => $businessId])->id;
+}
+
+/** Create a role in a business, which pins that business, and return its identifier. */
+function exampleRole(string $businessId): string
+{
+    app(BusinessTransaction::class)->scope($businessId);
+
+    return BusinessRoleModel::query()->create([
+        'id' => (string) Str::uuid7(), 'business_id' => $businessId, 'name' => 'Recepción', 'abilities' => '{orders:manage}',
+    ])->id;
 }
 
 function examplePackPlan(string $businessId): string
