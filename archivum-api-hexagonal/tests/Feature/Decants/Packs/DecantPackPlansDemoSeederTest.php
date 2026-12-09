@@ -43,13 +43,14 @@ it('R32: leaves out the most expensive presentations of the demo with the cap of
     config(['archivum.demo_password' => 'clave-de-demostracion']);
     seed();
 
-    foreach ([BusinessesSeeder::DEMO_ARCHIVUMPARFUMS_ID, BusinessesSeeder::DEMO_ESENCIAS_DEL_NORTE_ID] as $businessId) {
+    // Covered presentations of each business: only the 50 ml of Tabaco Dulce and of Café y Vainilla pass ₡700 per ml.
+    foreach ([BusinessesSeeder::DEMO_ARCHIVUMPARFUMS_ID => 5, BusinessesSeeder::DEMO_ESENCIAS_DEL_NORTE_ID => 3] as $businessId => $expected) {
         $this->scopeQueriesTo($businessId);
         $cap = (int) DecantPackPlanModel::query()->value('max_price_per_ml');
         $presentations = DB::table('perfume_variants')->where('is_active', true)->whereNotNull('sale_price')->get(['sale_price', 'size_ml']);
         $covered = $presentations->filter(fn (object $variant): bool => $variant->sale_price <= $cap * $variant->size_ml);
 
-        expect($covered)->toHaveCount(3)
-            ->and($presentations->count())->toBeGreaterThan(3);
+        expect($covered)->toHaveCount($expected)
+            ->and($presentations->count())->toBeGreaterThan($expected);
     }
 });
