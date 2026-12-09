@@ -64,7 +64,11 @@ final readonly class PaymentController
     private function respond(PaymentResult $result, Request $request, int $status = 200): JsonResponse
     {
         $response = (new PaymentResource($result))->response()->setStatusCode($status);
-        $response->headers->set('Location', route('payments.show', ['pago' => $result->id]));
+        // Only a new payment carries Location: PHP-FPM turns a Location on a 200 or a 202 into a 302 to the same
+        // address, and the browser then follows it in a loop until it gives up, so the client never reads the payment.
+        if ($status === 201 && ! $result->communicationError) {
+            $response->headers->set('Location', route('payments.show', ['pago' => $result->id]));
+        }
         if ($result->communicationError) {
             $response->headers->set('Retry-After', '30');
             $response->setStatusCode(202);

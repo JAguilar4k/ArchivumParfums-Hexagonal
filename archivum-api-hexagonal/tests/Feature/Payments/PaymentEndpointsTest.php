@@ -127,7 +127,8 @@ it('R38: reads the stored payment without asking the provider or changing it, wh
     travel(Payment::MINUTES_FOR_THE_NOTICE + 1)->minutes();
 
     getJson('/api/v1/cuenta/pagos/'.$payment->id.'?estado=confirmado')->assertOk()->assertJsonPath('data.estado', 'pendiente')->assertJsonPath('data.consulta_pendiente', false);
-    getJson('/api/v1/cuenta/pagos/'.$payment->id)->assertOk()->assertJsonPath('data.estado', 'pendiente')->assertHeaderMissing('Retry-After');
+    getJson('/api/v1/cuenta/pagos/'.$payment->id)->assertOk()->assertJsonPath('data.estado', 'pendiente')->assertHeaderMissing('Retry-After')
+        ->assertHeaderMissing('Location');
 
     Http::assertNothingSent();
     expect($stored())->toBe($before)
@@ -297,7 +298,7 @@ it('retains an uncertain creation and returns the same attempt without a second 
     $order = StoredOrders::create($business)['order'];
     Http::fake(['api.onvopay.com/v1/checkout/sessions/one-time-link' => Http::failedConnection()]);
 
-    $first = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')->assertAccepted()->assertHeader('Retry-After', '30')->assertJsonPath('data.consulta_pendiente', true);
+    $first = postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')->assertAccepted()->assertHeader('Retry-After', '30')->assertHeaderMissing('Location')->assertJsonPath('data.consulta_pendiente', true);
     postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos')->assertAccepted()->assertJsonPath('data.id', $first->json('data.id'));
     getJson('/api/v1/cuenta/pagos/'.$first->json('data.id'))->assertAccepted()->assertJsonPath('data.consulta_pendiente', true);
 
@@ -417,7 +418,7 @@ it('R36: returns the same pending attempt for the same gateway and method', func
     $payment = StoredPayments::create($business, $order);
 
     postJson('/api/v1/cuenta/pedidos/'.$order->id.'/pagos', ['pasarela' => 'onvo', 'medio' => 'tarjeta'])
-        ->assertOk()->assertJsonPath('data.id', $payment->id);
+        ->assertOk()->assertJsonPath('data.id', $payment->id)->assertHeaderMissing('Location');
 
     Http::assertNothingSent();
 });
