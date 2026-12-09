@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Src\Payments\Payments\Infrastructure\Sales;
 
-use DateTimeImmutable;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
 use Src\Businesses\Profile\Domain\Contracts\BusinessRepository;
 use Src\Payments\Payments\Application\Contracts\PayableReader;
@@ -29,7 +28,7 @@ final readonly class SalesPayableReader implements PayableReader
         if (! $this->isCustomerOf($order, $userId)) {
             throw new PaymentNotFoundException('payments.not_found');
         }
-        if ($order->status->value === 'pending_payment' && $order->expiresAt <= new DateTimeImmutable) {
+        if ($order->status->value === 'pending_payment' && $order->expiresAt <= now()) {
             throw new InvalidPaymentTransitionException('payments.not_payable');
         }
 
