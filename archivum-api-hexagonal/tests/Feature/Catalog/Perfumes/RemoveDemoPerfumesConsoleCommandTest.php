@@ -54,12 +54,14 @@ it('lists the fictitious perfumes without writing, then deletes them in every st
         ->and(array_keys($before[1]))->toBe(['Café y Vainilla', 'Cedro y Bruma', 'Jardín de Orquídeas']);
 
     expect(Artisan::call('archivum:quitar-perfumes-de-prueba', ['--dry-run' => true]))->toBe(0);
-    expect(Artisan::output())->toContain(
+    $output = Artisan::output();
+    expect(str_contains($output, 'Khamrah'))->toBeFalse();
+    expect($output)->toContain(
         'Revisa los cambios previstos. Esta ejecución no guarda cambios.',
         "Tienda {$first} · Maison Noctis Oud Nocturno EDP → se borra",
         "Tienda {$second} · Flora Quesada Jardín de Orquídeas EDT → se borra",
         'Perfumes de prueba: 7 por borrar y 0 por desactivar.',
-    )->not->toContain('Khamrah');
+    );
     expect([demoCatalogOf($first), demoCatalogOf($second)])->toBe($before);
 
     expect(Artisan::call('archivum:quitar-perfumes-de-prueba'))->toBe(0);
@@ -102,13 +104,13 @@ it('deactivates a fictitious perfume that an order uses, so the order keeps its 
 
 it('never seeds the fictitious perfumes or bottles in production', function () {
     seed(BusinessesSeeder::class);
-    $this->app['env'] = 'production';
+    app()['env'] = 'production';
 
     try {
         new CatalogDemoSeeder()->run();
         new BottlesDemoSeeder()->run();
     } finally {
-        $this->app['env'] = 'testing';
+        app()['env'] = 'testing';
     }
 
     expect(demoCatalogOf(BusinessesSeeder::DEMO_ARCHIVUMPARFUMS_ID))->toBe([])
