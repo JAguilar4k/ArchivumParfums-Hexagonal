@@ -48,7 +48,7 @@ jobs:
             -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
             -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 \
             -i "$ssh_dir/key" -l "$DEPLOY_USER" -- "$DEPLOY_HOST" "deploy $DEPLOY_COMMIT"; then
-            echo "::error::Falló la conexión SSH o la publicación. Ver docs/deployment.md."
+            echo "::error::Falló la conexión SSH o la publicación. Ver \"Cuando falla Deploy\" en docs/deployment.md."
             exit 1
           fi
           echo "Terminó la ejecución de release.sh."
