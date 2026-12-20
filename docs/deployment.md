@@ -192,6 +192,21 @@ Se restaura la segunda línea de `last-release` en las ramas de ambos clones, si
 | --- | --- |
 | | |
 
+Si los clones no están en la primera línea de `last-release`, una publicación movió el código y falló antes de confirmar `/up` (por ejemplo, al compilar Web o al reiniciar un servicio). En ese caso el script restaura la primera línea, que es la última versión que respondió, y deja el registro como estaba.
+
+El siguiente merge a `main` vuelve a publicar todo lo integrado. Para que no regrese el problema, corregirlo o revertirlo con un pull request antes de fusionar otra cosa.
+
+### Cuando falla `Deploy`
+
+| Dónde falló, según el registro de `Deploy` | Qué hacer |
+| --- | --- |
+| `Despliegue omitido. Faltan secretos del entorno production.` | Nada se publicó. Cargar los secretos de la sección anterior. |
+| Conexión SSH (`Permission denied`, `Host key verification failed`, tiempo agotado) | Nada se publicó. Revisar `DEPLOY_KNOWN_HOSTS`, la llave en `authorized_keys` y que el VPS acepte SSH. |
+| Composer o la migración (`Falló la preparación de la API`) | `release.sh` ya restauró los commits iniciales: la versión anterior sigue atendiendo. Corregir en un pull request. |
+| Después de la migración: compilar Web, reiniciar servicios o `/up` | El código nuevo quedó en los clones sin confirmarse. Ejecutar `rollback.sh` como se indica arriba y corregir en un pull request. |
+
+Volver a ejecutar `Deploy` desde **Actions > Deploy > Re-run jobs** publica otra vez el mismo SHA aprobado.
+
 ## Ajustar la configuración en producción
 
 Si se cambia el `.env` manualmente, regenerar la caché con `php artisan config:cache` y reiniciar `archivum-worker` y `archivum-reverb`. Si cambian las variables `VITE_REVERB_*`, volver a compilar la SPA.
