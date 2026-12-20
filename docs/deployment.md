@@ -200,7 +200,7 @@ Un servidor preparado antes de diciembre de 2026 escribe todo en un solo `larave
 
 ## Respaldos
 
-El VPS guarda un respaldo diario de PostgreSQL a las 03:30 de Costa Rica y lo conserva localmente durante 14 días. Julián coordina la instalación del cron en el VPS y la elección del destino externo privado. [Procedimiento de respaldo y restauración en Base de datos](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/respaldos.md).
+El VPS guarda un respaldo diario de PostgreSQL a las 03:30 de Costa Rica y lo conserva localmente durante 14 días. Si se configura el destino externo, ahí se conservan 30 días (`BACKUP_REMOTE_RETENTION_DAYS`). Julián coordina la instalación del cron en el VPS y la elección del destino externo privado. [Procedimiento de respaldo y restauración en Base de datos](https://github.com/JAguilar4k/ArchivumParfums-Database/blob/main/docs/respaldos.md).
 
 ## Dónde mirar cuando algo falla
 
