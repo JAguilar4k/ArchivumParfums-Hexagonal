@@ -17,7 +17,7 @@ Este documento lista cada dato personal que guarda ArchivumParfums, para qué se
 | Fecha y versión del aviso aceptado | Demostrar el consentimiento | `users.privacy_accepted_at` y `users.privacy_notice_version` | El propio cliente, en su descarga de datos, y el equipo que opera la base |
 | Avisos en la aplicación | Informar sobre sus citas, su lista de espera, sus pedidos y sus pagos | `customer_notifications` | El propio cliente, en su descarga de datos |
 | Tokens de sesión y dispositivo | Mantener la sesión | `personal_access_tokens`, solo el hash del token | La propia persona recibe el token una vez, al ingresar |
-| Acceso al Google Calendar de quien atiende citas (#181) | Escribir sus citas en su calendario y leer solo sus horas ocupadas | `calendar_connections`, los dos tokens cifrados con `APP_KEY` | Nadie: ninguna respuesta los incluye. La persona ve si está conectado y desde cuándo, y al desconectar se revocan en Google y se borran |
+| Acceso al Google Calendar de quien atiende citas (#181) | Escribir sus citas en su calendario, con el servicio, los perfumes y el lugar y sin datos del cliente (#182), y leer solo sus horas ocupadas | `calendar_connections`, los dos tokens cifrados con `APP_KEY` | Nadie: ninguna respuesta los incluye. La persona ve si está conectado y desde cuándo, y al desconectar se revocan en Google y se borran |
 
 ## Datos que no se guardan
 
