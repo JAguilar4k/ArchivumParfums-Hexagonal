@@ -19,6 +19,7 @@ use Src\Scheduling\Availability\Application\DTOs\BusyRange;
 use Src\Scheduling\Availability\Application\DTOs\PersonAvailability;
 use Src\Scheduling\Availability\Application\DTOs\StoreAvailability;
 use Src\Scheduling\BusinessHours\Infrastructure\Persistence\Models\BusinessHoursModel;
+use Src\Scheduling\ScheduleBlocks\Domain\ValueObjects\BlockOrigin;
 use Src\Scheduling\ScheduleBlocks\Infrastructure\Persistence\Models\ScheduleBlockModel;
 use Src\Scheduling\Services\Domain\ValueObjects\ServiceId;
 use Src\Scheduling\Services\Infrastructure\Persistence\Models\ServiceModel;
@@ -108,7 +109,9 @@ final readonly class EloquentAvailabilityReader implements AvailabilityReader
             ->get()
             ->groupBy('member_id');
 
-        $blocks = $this->blocks($dayStart, $dayEnd, $memberIds)
+        $dayBlocks = $this->blocks($dayStart, $dayEnd, $memberIds);
+        $events = $this->calendarEvents($dayBlocks);
+        $blocks = $dayBlocks
             ->groupBy(fn (ScheduleBlockModel $block): string => $block->member_id ?? 'store');
         $storeBlocks = $this->busyRanges(array_values($blocks->get('store')?->all() ?? []));
         $appointments = $this->appointments($dayStart, $dayEnd, $memberIds, $exceptAppointment)->groupBy('member_id');
@@ -123,7 +126,7 @@ final readonly class EloquentAvailabilityReader implements AvailabilityReader
                 $memberId,
                 (string) $member->getAttribute('name'),
                 $this->minutesOfTheDay($workingHours instanceof Collection ? $workingHours : null, 'starts_at', 'ends_at'),
-                [...$storeBlocks, ...$this->busyRanges(array_values($blocks->get($memberId)?->all() ?? []))],
+                [...$storeBlocks, ...$this->personBlocks(array_values($blocks->get($memberId)?->all() ?? []), $events[$memberId] ?? [])],
                 $this->busyRanges(array_values($appointments->get($memberId)?->all() ?? [])),
             );
         }
@@ -159,6 +162,76 @@ final readonly class EloquentAvailabilityReader implements AvailabilityReader
             ->where('ends_at', '>', $this->instant($dayStart))
             ->where(fn ($query) => $query->whereNull('member_id')->orWhereIn('member_id', $memberIds))
             ->get();
+    }
+
+    /**
+     * The ranges that the active appointments of the people with calendar blocks take in that calendar, by person.
+     * The appointment being moved is one of them: its own event must not compete with it (#183).
+     *
+     * @param  Collection<array-key, ScheduleBlockModel>  $blocks
+     * @return array<string, list<BusyRange>>
+     */
+    private function calendarEvents(Collection $blocks): array
+    {
+        $fromCalendar = $blocks->filter(fn (ScheduleBlockModel $block): bool => $block->source === BlockOrigin::GOOGLE->value);
+
+        if ($fromCalendar->isEmpty()) {
+            return [];
+        }
+
+        $events = [];
+        $appointments = AppointmentModel::query()
+            ->where('business_id', $this->context->current()->value)
+            ->whereIn('member_id', array_values(array_unique($fromCalendar->pluck('member_id')->all())))
+            ->whereIn('status', self::OCCUPYING_STATUSES)
+            ->whereNotNull('google_event_id')
+            ->where('starts_at', '<', $fromCalendar->max('ends_at'))
+            ->where('ends_at', '>', $fromCalendar->min('starts_at'))
+            ->orderBy('starts_at')
+            ->get();
+
+        foreach ($appointments as $appointment) {
+            $events[$appointment->member_id][] = new BusyRange($this->instantOf($appointment, 'starts_at'), $this->instantOf($appointment, 'ends_at'));
+        }
+
+        return $events;
+    }
+
+    /**
+     * The blocks of one person. Free/busy does not tell the events of the appointments from the other ones, and joins
+     * the ones that touch, so the ranges of those appointments are cut out of the blocks of the calendar: the
+     * appointments themselves already keep their slot.
+     *
+     * @param  list<ScheduleBlockModel>  $blocks
+     * @param  list<BusyRange>  $events  In the order they start.
+     * @return list<BusyRange>
+     */
+    private function personBlocks(array $blocks, array $events): array
+    {
+        $ranges = [];
+
+        foreach ($blocks as $block) {
+            $from = $this->instantOf($block, 'starts_at');
+            $until = $this->instantOf($block, 'ends_at');
+
+            foreach ($block->source === BlockOrigin::GOOGLE->value ? $events : [] as $event) {
+                if ($event->startsAt >= $until || $event->endsAt <= $from) {
+                    continue;
+                }
+
+                if ($event->startsAt > $from) {
+                    $ranges[] = new BusyRange($from, $event->startsAt);
+                }
+
+                $from = $event->endsAt;
+            }
+
+            if ($from < $until) {
+                $ranges[] = new BusyRange($from, $until);
+            }
+        }
+
+        return $ranges;
     }
 
     /**

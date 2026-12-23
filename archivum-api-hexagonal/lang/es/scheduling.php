@@ -43,6 +43,7 @@ return [
     'booking.customer_unavailable' => 'Ese cliente no pertenece a esta tienda.',
     'calendar.invalid_state' => 'La autorización venció o ya se usó. Conecta el calendario otra vez.',
     'calendar.access_rejected' => 'Google no dio acceso al calendario. Conéctalo otra vez y acepta los dos permisos.',
+    'calendar.busy' => 'Ocupado en Google Calendar',
     'calendar.event_perfumes' => 'Perfumes a llevar: :perfumes.',
     'calendar.unavailable' => 'Google Calendar no está disponible en este momento.',
     'waitlist.invalid_date' => 'La fecha de la lista de espera debe ser válida y tener el formato AAAA-MM-DD.',

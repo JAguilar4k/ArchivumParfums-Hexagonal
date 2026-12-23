@@ -7,6 +7,7 @@ namespace Src\Scheduling\Calendar\Application\UseCases;
 use DateTimeImmutable;
 use SensitiveParameter;
 use Src\Scheduling\Calendar\Application\Contracts\AuthorizationStates;
+use Src\Scheduling\Calendar\Application\Contracts\BusyTimesRefresh;
 use Src\Scheduling\Calendar\Application\Contracts\CalendarMembers;
 use Src\Scheduling\Calendar\Application\DTOs\CalendarConnectionView;
 use Src\Scheduling\Calendar\Domain\Contracts\CalendarAuthorization;
@@ -23,6 +24,7 @@ final readonly class ConnectCalendar
         private AuthorizationStates $states,
         private CalendarAuthorization $authorization,
         private CalendarConnectionRepository $connections,
+        private BusyTimesRefresh $busyTimes,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ final readonly class ConnectCalendar
 
         $connection = CalendarConnection::create($memberId, $this->authorization->exchange($code), $now);
         $this->connections->save($connection);
+        $this->busyTimes->request($memberId);
 
         return CalendarConnectionView::of($connection);
     }

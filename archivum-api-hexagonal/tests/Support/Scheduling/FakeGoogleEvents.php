@@ -27,7 +27,10 @@ final class FakeGoogleEvents
     public static function install(): self
     {
         $google = new self;
-        Http::fake(['www.googleapis.com/calendar/v3/calendars/*' => $google->answer(...)]);
+        Http::fake([
+            'www.googleapis.com/calendar/v3/calendars/*' => $google->answer(...),
+            'www.googleapis.com/calendar/v3/freeBusy' => Http::response(['calendars' => ['primary' => ['busy' => []]]]),
+        ]);
 
         return $google;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Scheduling\Calendar\Application\UseCases;
 
 use DateTimeImmutable;
+use Src\Scheduling\Calendar\Application\Contracts\BusyTimesRefresh;
 use Src\Scheduling\Calendar\Application\Contracts\CalendarAppointments;
 use Src\Scheduling\Calendar\Application\DTOs\CalendarAppointment;
 use Src\Scheduling\Calendar\Application\DTOs\CalendarAppointmentState;
@@ -19,6 +20,7 @@ final readonly class SyncAppointmentEvent
         private CalendarAppointments $appointments,
         private CalendarAccess $access,
         private CalendarEvents $events,
+        private BusyTimesRefresh $busyTimes,
     ) {}
 
     /**
@@ -64,6 +66,11 @@ final readonly class SyncAppointmentEvent
 
         if ($written && $appointment->hasEvent !== $active) {
             $this->appointments->keepEvent($appointmentId, $active ? $event->id : null);
+        }
+
+        // The blocks still hold the range the event left, so they are read again instead of waiting for the schedule.
+        if ($written && $appointment->hasEvent) {
+            $this->busyTimes->request($appointment->memberId);
         }
 
         return $written;

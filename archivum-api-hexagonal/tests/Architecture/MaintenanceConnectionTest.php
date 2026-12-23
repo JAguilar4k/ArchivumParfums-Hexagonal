@@ -11,6 +11,8 @@ it('restricts the maintenance connection to the installer, scheduled commands an
         'src/Decants/Packs/Infrastructure/Persistence/Queries/DueDecantPacks.php',
         'src/Scheduling/Waitlist/Infrastructure/Persistence/Queries/DueWaitlistOffers.php',
         'src/Scheduling/Appointments/Infrastructure/Persistence/Queries/DueAppointmentReminders.php',
+        'src/Scheduling/Calendar/Infrastructure/Persistence/Queries/ConnectedCalendars.php',
+        'src/Shared/Infrastructure/Console/SyncCalendarsCommand.php',
     ];
     $unexpected = [];
 
@@ -37,6 +39,7 @@ arch('keeps the maintenance queries out of the HTTP application', function (): v
         'Src\Decants\Packs\Infrastructure\Persistence\Queries\DueDecantPacks',
         'Src\Scheduling\Waitlist\Infrastructure\Persistence\Queries\DueWaitlistOffers',
         'Src\Scheduling\Appointments\Infrastructure\Persistence\Queries\DueAppointmentReminders',
+        'Src\Scheduling\Calendar\Infrastructure\Persistence\Queries\ConnectedCalendars',
     ])->toOnlyBeUsedIn('Src\Shared\Infrastructure\Console');
 
     expect([
