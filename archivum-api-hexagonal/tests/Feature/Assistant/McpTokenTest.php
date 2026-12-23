@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Contracts\Transport;
 use Laravel\Mcp\Server\Tool;
@@ -15,6 +13,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
 use Src\Assistant\Mcp\Infrastructure\ArchivumServer;
 use Src\Shared\Domain\Contracts\BusinessContext;
+use Tests\Support\Assistant\McpClient;
 use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\Catalog\StoredPerfumes;
 use Tests\Support\RefreshDatabaseAsOwner;
@@ -28,36 +27,6 @@ pest()->use(RefreshDatabaseAsOwner::class);
 beforeEach(function () {
     TwoBusinesses::create();
 });
-
-/** Issue the token of a store with the command, as whoever operates the server does. */
-function issueMcpToken(string $slug = TwoBusinesses::FIRST): string
-{
-    expect(Artisan::call('archivum:mcp-token', ['tienda' => $slug]))->toBe(0);
-    preg_match('/^\d+\|\w+/m', Artisan::output(), $token);
-
-    return $token[0] ?? '';
-}
-
-/**
- * Send one JSON-RPC message to the server with a token.
- *
- * @param  array<string, mixed>  $params
- * @return TestResponse<JsonResponse>
- */
-function sendToMcp(?string $token, string $method = 'tools/list', array $params = []): TestResponse
-{
-    Auth::forgetGuards();
-
-    // The test already runs in a transaction. Going back to a savepoint undoes the read-only mode the request leaves in it.
-    DB::beginTransaction();
-
-    try {
-        return json('POST', '/api/v1/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => (object) $params],
-            $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
-    } finally {
-        DB::rollBack();
-    }
-}
 
 /** Publish one more tool, which only exists in these tests. */
 function publishProbe(Tool $probe): void
@@ -73,7 +42,7 @@ function publishProbe(Tool $probe): void
 }
 
 it('issues a token of the store that only reads, shows it once and stores its hash', function () {
-    $plain = issueMcpToken();
+    $plain = McpClient::token(TwoBusinesses::FIRST);
     $token = PersonalAccessToken::findToken($plain);
     [, $secret] = explode('|', $plain);
 
@@ -82,11 +51,11 @@ it('issues a token of the store that only reads, shows it once and stores its ha
         ->and($token?->token)->toBe(hash('sha256', $secret))
         ->and(json_encode($token?->getAttributes()))->not->toContain($secret);
 
-    sendToMcp($plain)->assertOk()->assertJsonPath('jsonrpc', '2.0');
+    McpClient::send($plain)->assertOk()->assertJsonPath('jsonrpc', '2.0');
 });
 
 it('answers 401 without a valid token', function (Closure $token) {
-    sendToMcp($token())
+    McpClient::send($token())
         ->assertUnauthorized()
         ->assertHeader('Content-Type', 'application/problem+json')
         ->assertJsonPath('type', rtrim((string) config('app.url'), '/').'/problemas/no-autenticado');
@@ -94,13 +63,13 @@ it('answers 401 without a valid token', function (Closure $token) {
     'none' => [fn (): null => null],
     'an unknown one' => [fn (): string => '999999|'.Str::random(40)],
     'a revoked one' => [function (): string {
-        $token = issueMcpToken();
+        $token = McpClient::token(TwoBusinesses::FIRST);
         expect(Artisan::call('archivum:mcp-token', ['tienda' => TwoBusinesses::FIRST, '--revoke' => true]))->toBe(0);
 
         return $token;
     }],
     'an expired one' => [function (): string {
-        $token = issueMcpToken();
+        $token = McpClient::token(TwoBusinesses::FIRST);
         travel(30 * 24 * 60 + 1)->minutes();
 
         return $token;
@@ -109,20 +78,20 @@ it('answers 401 without a valid token', function (Closure $token) {
 
 it('lasts the configured days, longer than a session, and survives the daily pruning', function () {
     config(['archivum.mcp.token_days' => 45]);
-    $token = issueMcpToken();
+    $token = McpClient::token(TwoBusinesses::FIRST);
     travel(44)->days();
     expect(Artisan::call('sanctum:prune-expired', ['--hours' => 24]))->toBe(0);
 
-    sendToMcp($token)->assertOk();
+    McpClient::send($token)->assertOk();
 });
 
 it('revokes only the tokens of the store', function () {
-    $first = issueMcpToken();
-    $second = issueMcpToken(TwoBusinesses::SECOND);
+    $first = McpClient::token(TwoBusinesses::FIRST);
+    $second = McpClient::token(TwoBusinesses::SECOND);
     expect(Artisan::call('archivum:mcp-token', ['tienda' => TwoBusinesses::FIRST, '--revoke' => true]))->toBe(0);
 
-    sendToMcp($first)->assertUnauthorized();
-    sendToMcp($second)->assertOk();
+    McpClient::send($first)->assertUnauthorized();
+    McpClient::send($second)->assertOk();
 });
 
 it('refuses an unknown store and days that are not valid', function () {
@@ -137,11 +106,11 @@ it('answers 403 to the token of a person', function () {
     $owner = UserModel::query()->findOrFail(TwoBusinesses::userIdOf(TwoBusinesses::actAsOwnerOf(TwoBusinesses::FIRST)->email));
     $token = $owner->createToken('Computadora', ['business:configure'], now()->addHour())->plainTextToken;
 
-    sendToMcp($token)->assertForbidden()->assertHeader('Content-Type', 'application/problem+json');
+    McpClient::send($token)->assertForbidden()->assertHeader('Content-Type', 'application/problem+json');
 });
 
 it('does not open any other route', function (string $method, string $path) {
-    $token = issueMcpToken();
+    $token = McpClient::token(TwoBusinesses::FIRST);
     Auth::forgetGuards();
 
     json($method, $path, [], ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
@@ -173,7 +142,7 @@ it('reaches only the rows of the store of the token, whatever the arguments say'
 
     foreach ([TwoBusinesses::FIRST => 'Oud Wood', TwoBusinesses::SECOND => 'Gypsy Water'] as $slug => $perfume) {
         $other = $slug === TwoBusinesses::FIRST ? TwoBusinesses::SECOND : TwoBusinesses::FIRST;
-        $text = sendToMcp(issueMcpToken($slug), 'tools/call', ['name' => 'probe', 'arguments' => ['tienda' => $other, 'business_id' => TwoBusinesses::idOf($other)]])
+        $text = McpClient::send(McpClient::token($slug), 'tools/call', ['name' => 'probe', 'arguments' => ['tienda' => $other, 'business_id' => TwoBusinesses::idOf($other)]])
             ->assertOk()->json('result.content.0.text');
         $seen = json_decode((string) $text, true);
 
@@ -200,7 +169,7 @@ it('runs every tool in a transaction that refuses to write', function (string $s
         }
     });
 
-    $response = sendToMcp(issueMcpToken(), 'tools/call', ['name' => 'probe']);
+    $response = McpClient::send(McpClient::token(TwoBusinesses::FIRST), 'tools/call', ['name' => 'probe']);
 
     expect($response->json('result.isError'))->toBeTrue()
         ->and($response->json('result.content.0.text'))->toContain('read-only transaction');
@@ -212,11 +181,11 @@ it('runs every tool in a transaction that refuses to write', function (string $s
 
 it('limits the requests of each token', function () {
     config(['archivum.rate_limits.assistant_by_token.attempts' => 1]);
-    $token = issueMcpToken();
+    $token = McpClient::token(TwoBusinesses::FIRST);
 
-    sendToMcp($token)->assertOk();
-    sendToMcp($token)->assertTooManyRequests();
-    sendToMcp(issueMcpToken())->assertOk();
+    McpClient::send($token)->assertOk();
+    McpClient::send($token)->assertTooManyRequests();
+    McpClient::send(McpClient::token(TwoBusinesses::FIRST))->assertOk();
 });
 
 it('does not write the token nor the arguments in the log when a tool fails', function () {
@@ -231,10 +200,10 @@ it('does not write the token nor the arguments in the log when a tool fails', fu
             throw new RuntimeException('The probe fails.');
         }
     });
-    $token = issueMcpToken();
+    $token = McpClient::token(TwoBusinesses::FIRST);
 
     try {
-        $response = sendToMcp($token, 'tools/call', ['name' => 'probe', 'arguments' => ['texto' => 'mariana@clientes.test']]);
+        $response = McpClient::send($token, 'tools/call', ['name' => 'probe', 'arguments' => ['texto' => 'mariana@clientes.test']]);
         $written = (string) file_get_contents($log);
 
         expect($response->json('result.isError'))->toBeTrue()
@@ -249,7 +218,7 @@ it('does not write the token nor the arguments in the log when a tool fails', fu
 });
 
 it('does not keep a session nor answer GET', function () {
-    $token = issueMcpToken();
+    $token = McpClient::token(TwoBusinesses::FIRST);
     Auth::forgetGuards();
 
     call('GET', '/api/v1/mcp', server: ['HTTP_AUTHORIZATION' => "Bearer {$token}"])->assertMethodNotAllowed();
