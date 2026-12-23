@@ -470,6 +470,7 @@ Las guías independientes [Demostración de ONVO](../docs/demostracion-onvo.md) 
 | `R2_PUBLIC_URL` | Origen HTTPS que sirve los originales y sus variantes, sin ruta. |
 | `ARCHIVUM_PLATFORM_ADMIN_EMAIL`, `ARCHIVUM_PLATFORM_ADMIN_PASSWORD` | Correo y contraseña de la cuenta que [administra la plataforma](#administrar-las-tiendas-de-la-plataforma), que `db:seed` abre solo si las dos tienen valor. La contraseña se deja vacía en `.env.example` y nunca se versiona. |
 | `SANCTUM_EXPIRATION` | Minutos que dura cada token de `POST /api/v1/sesiones` y de su renovación. Por defecto, `10080` (7 días). |
+| `ARCHIVUM_INVOICING_DRIVER` | Quién emite los comprobantes electrónicos ([ADR 0015](../docs/adr/0015-electronic-invoicing-behind-a-port.md)). Solo existe `null`, que no emite ninguno. |
 | `ARCHIVUM_MCP_TOKEN_DAYS` | Días que dura el token del [servidor MCP](../docs/mcp-server.md) de una tienda. Por defecto, `30`. |
 | `GEMINI_API_KEY` | Llave de la Gemini Developer API, que se crea gratis en Google AI Studio, para el recomendador con IA ([ADR 0012](../docs/adr/0012-ai-recommender-through-laravel-ai-with-gemini.md)). El proveedor y el modelo están fijos en `config/ai.php`. Sin llave, cada consulta a la IA falla y la recomendación sale por reglas (#120); las pruebas nunca llaman a Gemini. |
 

@@ -9,6 +9,12 @@ return [
         'token_days' => (int) env('ARCHIVUM_MCP_TOKEN_DAYS', 30),
     ],
 
+    // Who issues the electronic receipts. Only null, which issues none, until Hacienda publishes its new version
+    // (ADR 0015). env() reads the word null of .env as the value null.
+    'invoicing' => [
+        'driver' => env('ARCHIVUM_INVOICING_DRIVER') ?? 'null',
+    ],
+
     'operations' => [
         'user' => env('OPS_USER'),
         'password' => env('OPS_PASSWORD'),
