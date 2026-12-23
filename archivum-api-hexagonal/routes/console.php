@@ -6,6 +6,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Src\Payments\Payments\Infrastructure\Console\RefreshExchangeRateConsoleCommand;
+use Src\Shared\Infrastructure\Console\PruneCacheCommand;
 use Src\Shared\Infrastructure\Console\SweepExpirationsCommand;
 use Src\Shared\Infrastructure\Console\SyncCalendarsCommand;
 
@@ -19,5 +20,7 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command(SweepExpirationsCommand::class)->everyMinute()->withoutOverlapping()->onOneServer();
 
 Schedule::command(SyncCalendarsCommand::class)->everyFifteenMinutes()->withoutOverlapping(15)->onOneServer();
+
+Schedule::command(PruneCacheCommand::class)->hourly()->withoutOverlapping(5)->onOneServer();
 
 Schedule::command(RefreshExchangeRateConsoleCommand::class)->hourly()->withoutOverlapping(5)->onOneServer();

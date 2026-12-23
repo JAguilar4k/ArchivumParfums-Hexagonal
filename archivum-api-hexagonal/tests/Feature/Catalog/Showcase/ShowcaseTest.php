@@ -11,6 +11,7 @@ use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeNote;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeTag;
 use Src\Catalog\Perfumes\Domain\ValueObjects\TimeOfDay;
 use Src\Decants\Bottles\Infrastructure\Persistence\Models\DecantBottleModel;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Tests\Support\Businesses\TwoBusinesses;
 use Tests\Support\Catalog\StoredPerfumes;
@@ -190,6 +191,8 @@ it('uses the decant sizes of the store to decide whether a bottle still offers d
     expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe([]);
 
     DB::table('businesses')->where('id', $first)->update(['settings' => json_encode(['decant_sizes_ml' => [10, 5]], JSON_THROW_ON_ERROR)]);
+    // The repository of the store does it; this test writes the settings by hand.
+    CatalogVersion::changed($first);
     expect(showcaseNames(TwoBusinesses::FIRST, '?con_decants=1'))->toBe(['Abierta']);
 });
 

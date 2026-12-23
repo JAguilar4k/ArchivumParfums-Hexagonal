@@ -9,6 +9,7 @@ use Src\Catalog\Perfumes\Application\Contracts\PerfumePhotos;
 use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeId;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeModel;
 use Src\Shared\Domain\Contracts\BusinessContext;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class EloquentPerfumePhotos implements PerfumePhotos
 {
@@ -23,6 +24,7 @@ final readonly class EloquentPerfumePhotos implements PerfumePhotos
     public function save(PerfumeId $perfume, string $path): void
     {
         $this->perfumes($perfume)->update(['image_path' => $path]);
+        CatalogVersion::changed($this->context->current()->value);
     }
 
     /** @return Builder<PerfumeModel> */

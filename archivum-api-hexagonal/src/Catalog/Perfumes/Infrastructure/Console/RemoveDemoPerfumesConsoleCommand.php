@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -98,6 +99,10 @@ final class RemoveDemoPerfumesConsoleCommand extends Command
                 // The notes, tags and presentations go with the perfume through their foreign keys.
                 DB::table('perfumes')->where('id', $perfume->id)->delete();
             }
+        }
+
+        if (! $dryRun && $deleted + $deactivated > 0) {
+            CatalogVersion::changed($businessId);
         }
 
         return [$deleted, $deactivated];
