@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\AgendaChannelController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\CustomerAppointmentController;
 use Src\Scheduling\Appointments\Infrastructure\Http\Controllers\PanelAppointmentController;
+use Src\Scheduling\Appointments\Infrastructure\Http\Middleware\AuthorizeAppointment;
 
 // Only the customer of the session books, and only in the store of the address: business:route resolves it, pins the
 // transaction for the row-level policies and the abuse of another store never reaches its rows.
@@ -20,9 +21,9 @@ Route::prefix('cuenta/citas')->middleware(['auth:sanctum', 'abilities:customer:o
     ->controller(CustomerAppointmentController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
-        Route::get('/{cita}', 'show')->whereUuid('cita')->middleware('business:account')->name('show');
-        Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->middleware('business:account')->name('reschedule');
-        Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware('business:account')->name('cancel');
+        Route::get('/{cita}', 'show')->whereUuid('cita')->middleware(['business:account', AuthorizeAppointment::class.':view'])->name('show');
+        Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->middleware(['business:account', AuthorizeAppointment::class.':change'])->name('reschedule');
+        Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware(['business:account', AuthorizeAppointment::class.':change'])->name('cancel');
     });
 
 // Echo asks here for private channels of the live agenda (R47). Each channel also checks its scope.
@@ -38,7 +39,7 @@ Route::get('panel/citas', [PanelAppointmentController::class, 'index'])
 // The panel marks attendance for assigned appointments or for the whole store with appointments:view-all.
 Route::post('panel/citas/{cita}/asistencia', [PanelAppointmentController::class, 'attendance'])
     ->whereUuid('cita')
-    ->middleware(['auth:sanctum', 'abilities:appointments:attendance', 'business:staff'])
+    ->middleware(['auth:sanctum', 'abilities:appointments:attendance', 'business:staff', AuthorizeAppointment::class.':attend'])
     ->name('scheduling.business.appointments.attendance');
 
 // The panel books for a customer of the store of the session.
@@ -51,6 +52,6 @@ Route::prefix('panel/citas')->middleware(['auth:sanctum', 'abilities:appointment
     ->name('scheduling.business.appointments.')
     ->controller(PanelAppointmentController::class)
     ->group(function (): void {
-        Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->name('reschedule');
-        Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->name('cancel');
+        Route::patch('/{cita}', 'reschedule')->whereUuid('cita')->middleware(AuthorizeAppointment::class.':change')->name('reschedule');
+        Route::post('/{cita}/cancelacion', 'cancel')->whereUuid('cita')->middleware(AuthorizeAppointment::class.':change')->name('cancel');
     });

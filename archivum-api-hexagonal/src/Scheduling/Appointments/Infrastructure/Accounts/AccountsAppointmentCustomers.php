@@ -41,4 +41,13 @@ final readonly class AccountsAppointmentCustomers implements AppointmentCustomer
 
         return $exists ? $id : null;
     }
+
+    public function owns(CustomerId $customerId, string $userId): bool
+    {
+        return CustomerModel::query()
+            ->where('business_id', $this->business->current()->value)
+            ->whereKey($customerId->value)
+            ->where('user_id', $userId)
+            ->exists();
+    }
 }

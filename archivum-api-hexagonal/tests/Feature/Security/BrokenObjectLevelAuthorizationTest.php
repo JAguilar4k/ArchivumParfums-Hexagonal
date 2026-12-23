@@ -124,5 +124,20 @@ it('API1: does not list the orders of another customer', function () {
     expect((string) $response->getContent())->not->toContain($resources['pedido']);
 });
 
-// The appointments do not exist yet: their issues add these attempts when they create the endpoints.
-it('API1: answers 404 when reading, moving or cancelling an appointment of another customer')->todo('#62, #65 y #66');
+it('API1: answers 404 when reading, moving or cancelling an appointment of another customer', function (string $method, string $uri, array $body, string $actor) {
+    $resources = MatrixResources::create();
+    $writtenBefore = Attack::rowsWritten();
+
+    Attack::as($actor, $method, Attack::uri($uri, $resources), $body)
+        ->assertNotFound()
+        ->assertHeader('Content-Type', 'application/problem+json');
+
+    expect(Attack::rowsWritten())->toBe($writtenBefore);
+})->with([
+    'read' => ['GET', 'api/v1/cuenta/citas/{cita}', []],
+    'move' => ['PATCH', 'api/v1/cuenta/citas/{cita}', ['inicia_en' => '2030-01-07T10:00:00-06:00']],
+    'cancel' => ['POST', 'api/v1/cuenta/citas/{cita}/cancelacion', []],
+])->with([
+    'another customer of the store' => Attack::OTHER_CUSTOMER,
+    'a customer of another store' => MatrixResources::ACCOUNTS['cliente de otra tienda'],
+]);
