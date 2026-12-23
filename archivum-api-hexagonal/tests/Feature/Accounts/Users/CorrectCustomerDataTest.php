@@ -157,7 +157,7 @@ it('keeps the date when the customer accepts WhatsApp, for that phone and that s
     $correct(['telefono' => '+50688880001']);
     expect($consentedAt())->toBe('2026-12-23 10:00:00');
 
-    getJson('/api/v1/cuenta/datos')->assertOk()->assertJsonFragment(['telefono' => '+50688880001', 'whatsapp_aceptado_en' => '2026-12-23T10:00:00+00:00']);
+    getJson('/api/v1/cuenta/datos')->assertOk()->assertJsonFragment(['telefono' => '+50688880001', 'whatsapp_aceptado_en' => '2026-12-23T10:00:00-06:00']);
 });
 
 it('withdraws the consent when the customer asks for it, changes the phone or clears it', function (array $entry) {
