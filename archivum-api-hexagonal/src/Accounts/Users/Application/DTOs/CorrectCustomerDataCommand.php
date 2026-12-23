@@ -8,7 +8,7 @@ use SensitiveParameter;
 
 final readonly class CorrectCustomerDataCommand
 {
-    /** @param array<string, string|null> $phones Phone keyed by business ID. */
+    /** @param array<string, array{phone: string|null, acceptsWhatsApp: bool|null}> $phones Keyed by business ID; a null consent keeps the one given for the same number. */
     public function __construct(
         public ?string $name,
         public ?string $email,

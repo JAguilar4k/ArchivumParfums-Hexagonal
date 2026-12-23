@@ -594,7 +594,7 @@ it('sends the order confirmation using the customer phone of the store', functio
     $business = actingAsCustomer();
     $perfume = StoredPerfumes::create($business->business->id, variants: [[100, 15000, 15000]]);
     $this->scopeQueriesTo($business->business->id);
-    CustomerModel::query()->where('user_id', $business->customer->id)->firstOrFail()->update(['phone' => '+50688880001']);
+    CustomerModel::query()->where('user_id', $business->customer->id)->firstOrFail()->update(['phone' => '+50688880001', 'whatsapp_consent_at' => now()]);
     TwilioSandbox::configure();
     $sender = mock(WhatsAppSender::class);
     $sender->shouldReceive('supports')->with(CustomerNotice::OrderPlaced)->andReturnTrue();

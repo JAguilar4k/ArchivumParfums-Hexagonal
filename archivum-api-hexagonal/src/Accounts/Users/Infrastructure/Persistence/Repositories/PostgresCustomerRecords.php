@@ -39,18 +39,33 @@ final readonly class PostgresCustomerRecords implements CustomerRecords
 
     public function inBusiness(UserId $userId, BusinessId $businessId): ?array
     {
-        $customer = CustomerModel::query()->where('business_id', $businessId->value)->where('user_id', $userId->value)->first(['id', 'phone']);
+        $customer = CustomerModel::query()->where('business_id', $businessId->value)->where('user_id', $userId->value)->first(['id', 'phone', 'whatsapp_consent_at']);
 
-        return $customer === null ? null : ['id' => $customer->id, 'phone' => $customer->phone];
+        return $customer === null ? null : [
+            'id' => $customer->id,
+            'phone' => $customer->phone,
+            'whatsAppConsentAt' => $customer->whatsapp_consent_at?->format(DATE_ATOM),
+        ];
     }
 
-    public function correctPhone(BusinessId $businessId, string $customerId, ?string $phone): void
+    public function correctPhone(BusinessId $businessId, string $customerId, ?string $phone, ?bool $acceptsWhatsApp): void
     {
-        CustomerModel::query()->where('business_id', $businessId->value)->findOrFail($customerId)->update(['phone' => $phone]);
+        $customer = CustomerModel::query()->where('business_id', $businessId->value)->findOrFail($customerId);
+        $sameNumber = $customer->phone === $phone;
+
+        $consentAt = match (true) {
+            $phone === null, $acceptsWhatsApp === false => null,
+            // Accepting again keeps the date of the first time.
+            $sameNumber && $customer->whatsapp_consent_at !== null => $customer->whatsapp_consent_at,
+            $acceptsWhatsApp === true => now(),
+            default => null,
+        };
+
+        $customer->update(['phone' => $phone, 'whatsapp_consent_at' => $consentAt]);
     }
 
     public function forgetPhone(string $customerId): void
     {
-        DB::table('customers')->where('id', $customerId)->update(['phone' => null, 'updated_at' => now()]);
+        DB::table('customers')->where('id', $customerId)->update(['phone' => null, 'whatsapp_consent_at' => null, 'updated_at' => now()]);
     }
 }

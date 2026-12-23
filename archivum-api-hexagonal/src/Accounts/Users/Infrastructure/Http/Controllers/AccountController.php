@@ -105,6 +105,8 @@ final readonly class AccountController
                 'nombre' => $business['name'],
                 /** @var string|null */
                 'telefono' => $business['phone'],
+                /** @var string|null */
+                'whatsapp_aceptado_en' => $business['whatsAppConsentAt'],
                 'citas' => CustomerAppointmentResource::collection($business['appointments']),
                 'lista_de_espera' => CustomerWaitlistEntry::collection($business['waitlist']),
                 'pedidos' => OrderResource::collection($business['orders']),
@@ -130,7 +132,8 @@ final readonly class AccountController
     }
 
     /**
-     * Correct the account details and store phones of the signed-in customer. Changing the email requires the current password.
+     * Correct the account details, the store phones and the consent of each one to receive notices by WhatsApp of the
+     * signed-in customer. Changing the email requires the current password.
      *
      * @throws ValidationException
      */

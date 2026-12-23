@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Accounts\Users\Infrastructure\Persistence\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -17,9 +18,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $business_id
  * @property string $user_id
  * @property string|null $phone
+ * @property CarbonImmutable|null $whatsapp_consent_at
  */
 #[Table('customers')]
-#[Fillable(['id', 'business_id', 'user_id', 'phone'])]
+#[Fillable(['id', 'business_id', 'user_id', 'phone', 'whatsapp_consent_at'])]
 #[UseFactory(CustomerFactory::class)]
 final class CustomerModel extends Model
 {
@@ -35,6 +37,7 @@ final class CustomerModel extends Model
     {
         return [
             'phone' => 'encrypted',
+            'whatsapp_consent_at' => 'immutable_datetime',
         ];
     }
 }

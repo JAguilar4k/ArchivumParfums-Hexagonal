@@ -44,7 +44,7 @@ final readonly class ExportCustomerData
     ) {}
 
     /**
-     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, name: string, phone: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>}>}
+     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, name: string, phone: string|null, whatsAppConsentAt: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>}>}
      */
     public function execute(CustomerBusinessScope $scope, string $userId, DateTimeImmutable $at): array
     {
@@ -61,6 +61,7 @@ final readonly class ExportCustomerData
                 'id' => $businessId->value,
                 'name' => $this->stores->find($businessId)->name->value ?? '',
                 'phone' => $customer['phone'],
+                'whatsAppConsentAt' => $customer['whatsAppConsentAt'],
                 'appointments' => $this->appointments->of($id->value),
                 'waitlist' => $this->waitlist->of($id->value),
                 'orders' => $this->orders->ofAccount($id->value),

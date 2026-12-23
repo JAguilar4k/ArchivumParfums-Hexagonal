@@ -19,15 +19,18 @@ interface CustomerRecords
      */
     public function inEachBusiness(UserId $userId, Closure $operation): void;
 
-    /** @return array{id: string, phone: string|null}|null */
+    /** @return array{id: string, phone: string|null, whatsAppConsentAt: string|null}|null */
     public function inBusiness(UserId $userId, BusinessId $businessId): ?array;
 
-    /** Store the corrected phone in the business within reach. */
-    public function correctPhone(BusinessId $businessId, string $customerId, ?string $phone): void;
+    /**
+     * Store the corrected phone in the business within reach, and the date when its consent to receive notices by
+     * WhatsApp changes. The consent is for one number: a different one starts without it unless the customer accepts.
+     */
+    public function correctPhone(BusinessId $businessId, string $customerId, ?string $phone, ?bool $acceptsWhatsApp): void;
 
     /** Tell whether the customer has an order in progress or an appointment to come in the business within reach. */
     public function isInUse(string $customerId): bool;
 
-    /** Forget the phone of the customer in the business within reach. */
+    /** Forget the phone of the customer, with its consent, in the business within reach. */
     public function forgetPhone(string $customerId): void;
 }

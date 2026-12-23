@@ -417,7 +417,7 @@ test('refuses a booking without a session and one of the staff of the store', fu
 it('sends a booking confirmation with the appointment time in the store timezone', function () {
     $scenario = bookingScenario();
     $startsAt = $scenario['day']->setTime(9, 0);
-    CustomerModel::query()->whereKey($scenario['customer'])->firstOrFail()->update(['phone' => '+50688880001']);
+    CustomerModel::query()->whereKey($scenario['customer'])->firstOrFail()->update(['phone' => '+50688880001', 'whatsapp_consent_at' => now()]);
     TwilioSandbox::configure();
     $sender = mock(WhatsAppSender::class);
     $sender->shouldReceive('supports')->with(CustomerNotice::AppointmentBooked)->andReturnTrue();
@@ -430,7 +430,7 @@ it('sends a booking confirmation with the appointment time in the store timezone
 
 it('sends no confirmation for a booking that loses its slot', function () {
     $scenario = bookingScenario();
-    CustomerModel::query()->whereKey($scenario['customer'])->firstOrFail()->update(['phone' => '+50688880001']);
+    CustomerModel::query()->whereKey($scenario['customer'])->firstOrFail()->update(['phone' => '+50688880001', 'whatsapp_consent_at' => now()]);
     TwilioSandbox::configure();
     $sender = mock(WhatsAppSender::class);
     $sender->shouldReceive('supports')->andReturnTrue();

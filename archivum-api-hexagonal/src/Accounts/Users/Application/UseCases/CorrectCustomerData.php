@@ -48,7 +48,8 @@ final readonly class CorrectCustomerData
             if ($phones !== []) {
                 $this->customers->inEachBusiness($id, function (BusinessId $businessId, string $customerId) use (&$phones): void {
                     if ($customerId !== '' && array_key_exists($businessId->value, $phones)) {
-                        $this->customers->correctPhone($businessId, $customerId, $phones[$businessId->value]);
+                        ['phone' => $phone, 'acceptsWhatsApp' => $acceptsWhatsApp] = $phones[$businessId->value];
+                        $this->customers->correctPhone($businessId, $customerId, $phone, $acceptsWhatsApp);
                         unset($phones[$businessId->value]);
                     }
                 });
