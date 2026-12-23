@@ -13,6 +13,7 @@ use Src\Businesses\Profile\Infrastructure\ProfileServiceProvider;
 use Src\Businesses\PublicProfile\Infrastructure\PublicProfileServiceProvider;
 use Src\Businesses\Roles\Infrastructure\RolesServiceProvider;
 use Src\Catalog\Perfumes\Infrastructure\PerfumesServiceProvider;
+use Src\Catalog\Reviews\Infrastructure\ReviewsServiceProvider;
 use Src\Catalog\Showcase\Infrastructure\ShowcaseServiceProvider;
 use Src\Decants\Bottles\Infrastructure\BottlesServiceProvider;
 use Src\Decants\Packs\Infrastructure\PacksServiceProvider;
@@ -58,6 +59,7 @@ return [
     OrdersServiceProvider::class,
     PaymentsServiceProvider::class,
     SuppliersServiceProvider::class,
+    ReviewsServiceProvider::class,
     CatalogImportsServiceProvider::class,
     PurchaseOrdersServiceProvider::class,
     CustomerNoticesServiceProvider::class,

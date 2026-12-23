@@ -68,4 +68,9 @@ final readonly class PostgresCustomerRecords implements CustomerRecords
     {
         DB::table('customers')->where('id', $customerId)->update(['phone' => null, 'whatsapp_consent_at' => null, 'updated_at' => now()]);
     }
+
+    public function forgetReviews(string $customerId): void
+    {
+        DB::table('reviews')->where('customer_id', $customerId)->delete();
+    }
 }

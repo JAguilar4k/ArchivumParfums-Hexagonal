@@ -40,7 +40,7 @@ final readonly class DeleteAccount
 
     /**
      * Delete an account that proves its password (Ley 8968): forget its name, email and phones, close its sessions and
-     * free its email for a new sign-up. Its orders and payments stay, linked to a customer without personal data.
+     * free its email for a new sign-up. Its reviews leave with it, because their text can tell who wrote them. Its orders and payments stay, linked to a customer without personal data.
      *
      * @throws AccountNotFoundException
      * @throws InvalidCurrentPasswordException
@@ -70,6 +70,7 @@ final readonly class DeleteAccount
                 }
 
                 $this->customers->forgetPhone($customerId);
+                $this->customers->forgetReviews($customerId);
                 $this->audit->record($businessId, AuditAction::AccountDeleted, 'customer', $customerId, null, null);
             });
 

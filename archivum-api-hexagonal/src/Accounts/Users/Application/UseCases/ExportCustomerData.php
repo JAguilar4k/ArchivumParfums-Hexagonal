@@ -11,6 +11,8 @@ use Src\Accounts\Users\Domain\Contracts\CustomerRecords;
 use Src\Accounts\Users\Domain\Contracts\PrivacyConsents;
 use Src\Accounts\Users\Domain\Contracts\UserRepository;
 use Src\Businesses\Profile\Domain\Contracts\BusinessRepository;
+use Src\Catalog\Reviews\Application\Contracts\CustomerReviews;
+use Src\Catalog\Reviews\Application\DTOs\ReviewView;
 use Src\Decants\Packs\Application\Contracts\DecantPackReader;
 use Src\Decants\Packs\Application\DTOs\PurchasedPackView;
 use Src\Payments\Payments\Application\Contracts\CustomerPayments;
@@ -41,10 +43,11 @@ final readonly class ExportCustomerData
         private CustomerPayments $payments,
         private DecantPackReader $packs,
         private CustomerNoticeReader $notices,
+        private CustomerReviews $reviews,
     ) {}
 
     /**
-     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, name: string, phone: string|null, whatsAppConsentAt: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>}>}
+     * @return array{account: array{id: string, name: string, email: string, acceptedAt: string|null, noticeVersion: string|null}, businesses: list<array{id: string, name: string, phone: string|null, whatsAppConsentAt: string|null, appointments: list<AppointmentView>, waitlist: list<WaitlistEntryView>, orders: list<Order>, payments: list<PaymentView>, packs: list<PurchasedPackView>, notices: list<NoticeView>, reviews: list<ReviewView>}>}
      */
     public function execute(CustomerBusinessScope $scope, string $userId, DateTimeImmutable $at): array
     {
@@ -68,6 +71,7 @@ final readonly class ExportCustomerData
                 'payments' => $this->payments->of($customer['id']),
                 'packs' => $this->packs->ofAccount($id->value, $at),
                 'notices' => $this->notices->of($customer['id']),
+                'reviews' => $this->reviews->of($customer['id']),
             ];
         });
 
