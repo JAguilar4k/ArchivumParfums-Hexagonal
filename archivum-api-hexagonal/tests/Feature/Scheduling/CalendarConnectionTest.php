@@ -8,9 +8,11 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Src\Businesses\Members\Infrastructure\Persistence\Models\MemberModel;
 use Src\Scheduling\Calendar\Application\Services\CalendarAccess;
 use Src\Scheduling\Calendar\Domain\Exceptions\CalendarUnavailableException;
+use Src\Scheduling\Calendar\Infrastructure\Jobs\SyncBusyTimesJob;
 use Src\Scheduling\Calendar\Infrastructure\Persistence\Models\CalendarConnectionModel;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\ValueObjects\BusinessId;
@@ -35,6 +37,8 @@ beforeEach(function (): void {
     TwoBusinesses::create();
     GoogleCalendar::configure();
     Http::preventStrayRequests();
+    // Reading the busy times of a calendar just connected has its own tests (#183).
+    Queue::fake([SyncBusyTimesJob::class]);
     calendarMember(TwoBusinesses::ADVISOR);
     calendarMember(TwoBusinesses::OWNERS[TwoBusinesses::FIRST]);
 });
