@@ -46,10 +46,16 @@ function storeCustomerExportHistory(StaffedBusiness $business, UserModel $user, 
             'notice_type' => 'order_placed', 'reference_id' => $order->id, 'title' => 'Pedido recibido', 'body' => 'Recibimos su pedido.',
         ]);
 
+        $reviewId = (string) Str::uuid7();
+        DB::table('reviews')->insert([
+            'id' => $reviewId, 'business_id' => $businessId, 'customer_id' => $customer->id, 'order_id' => $order->id,
+            'perfume_id' => DB::table('perfumes')->value('id'), 'rating' => 4, 'text' => 'Dura toda la noche.',
+        ]);
+
         return [
             'telefono' => $phone, 'citas' => [$appointment->id], 'lista_de_espera' => [$entryId],
             'pedidos' => [$order->id], 'pagos' => [$orderPayment->id, $packPayment->id],
-            'paquetes_comprados' => [$pack->id], 'avisos' => [$noticeId],
+            'paquetes_comprados' => [$pack->id], 'avisos' => [$noticeId], 'resenas' => [$reviewId],
         ];
     });
 }
@@ -91,7 +97,8 @@ it('downloads only the history of the signed-in customer in each store', functio
                 ->and($store['pedidos'][0]['lineas'][0])->toHaveKeys(['id', 'precio_unitario', 'cantidad'])
                 ->and(array_intersect(['costo', 'costo_proveedor', 'purchase_order_line_id'], array_keys($store['pedidos'][0]['lineas'][0])))->toBe([])
                 ->and(array_column($store['pagos'], 'paquete_id'))->toContain($history['paquetes_comprados'][0])
-                ->and($store['avisos'][0]['titulo'])->toBe('Pedido recibido');
+                ->and($store['avisos'][0]['titulo'])->toBe('Pedido recibido')
+                ->and($store['resenas'][0]['texto'])->toBe('Dura toda la noche.');
         }
     }
 });

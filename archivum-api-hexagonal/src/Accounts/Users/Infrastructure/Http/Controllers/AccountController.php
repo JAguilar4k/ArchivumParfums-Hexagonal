@@ -23,6 +23,7 @@ use Src\Accounts\Users\Infrastructure\Http\Requests\DestroyAccount;
 use Src\Accounts\Users\Infrastructure\Http\Requests\StoreAccountRequest;
 use Src\Accounts\Users\Infrastructure\Http\Requests\UpdateCustomerData;
 use Src\Accounts\Users\Infrastructure\Tenancy\CustomerBusinessContext;
+use Src\Catalog\Reviews\Infrastructure\Http\Resources\CustomerReview;
 use Src\Decants\Packs\Infrastructure\Http\Resources\CustomerPack;
 use Src\Sales\Orders\Infrastructure\Http\Resources\OrderResource;
 use Src\Scheduling\Appointments\Infrastructure\Http\Resources\CustomerAppointmentResource;
@@ -113,6 +114,7 @@ final readonly class AccountController
                 'pagos' => $payments,
                 'paquetes_comprados' => CustomerPack::collection($business['packs']),
                 'avisos' => $notices,
+                'resenas' => CustomerReview::collection($business['reviews']),
             ];
         }
 

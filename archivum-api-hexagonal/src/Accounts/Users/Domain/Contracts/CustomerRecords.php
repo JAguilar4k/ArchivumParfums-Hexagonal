@@ -33,4 +33,7 @@ interface CustomerRecords
 
     /** Forget the phone of the customer, with its consent, in the business within reach. */
     public function forgetPhone(string $customerId): void;
+
+    /** Delete the reviews of the customer, whose text can tell who wrote it, in the business within reach. */
+    public function forgetReviews(string $customerId): void;
 }

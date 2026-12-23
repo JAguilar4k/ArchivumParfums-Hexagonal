@@ -469,6 +469,12 @@
                                                                 "creado_en"
                                                             ]
                                                         }
+                                                    },
+                                                    "resenas": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/CustomerReview"
+                                                        }
                                                     }
                                                 },
                                                 "required": [
@@ -481,7 +487,8 @@
                                                     "pedidos",
                                                     "pagos",
                                                     "paquetes_comprados",
-                                                    "avisos"
+                                                    "avisos",
+                                                    "resenas"
                                                 ]
                                             }
                                         }
@@ -4353,6 +4360,214 @@
                             "application/problem+json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/cuenta/citas/{cita}/resenas": {
+            "post": {
+                "operationId": "catalog.reviews.appointments.store",
+                "summary": "Review a perfume the customer tried in an attended appointment, once per perfume",
+                "tags": [
+                    "CustomerReview"
+                ],
+                "parameters": [
+                    {
+                        "name": "cita",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreReview"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`CustomerReview`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CustomerReview"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/cuenta/pedidos/{pedido}/resenas": {
+            "post": {
+                "operationId": "catalog.reviews.orders.store",
+                "summary": "Review a perfume the customer received in a delivered order, once per perfume",
+                "tags": [
+                    "CustomerReview"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreReview"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`CustomerReview`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CustomerReview"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicto",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
                                 }
                             }
                         }
@@ -13899,6 +14114,34 @@
                 ],
                 "title": "CustomerPack"
             },
+            "CustomerReview": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "perfume_id": {
+                        "type": "string"
+                    },
+                    "calificacion": {
+                        "type": "integer"
+                    },
+                    "texto": {
+                        "type": "string"
+                    },
+                    "creada_en": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "perfume_id",
+                    "calificacion",
+                    "texto",
+                    "creada_en"
+                ],
+                "title": "CustomerReview"
+            },
             "CustomerWaitlistEntry": {
                 "type": "object",
                 "properties": {
@@ -17562,6 +17805,30 @@
                     "texto"
                 ],
                 "title": "StoreRecommendation"
+            },
+            "StoreReview": {
+                "type": "object",
+                "properties": {
+                    "perfume_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "calificacion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5
+                    },
+                    "texto": {
+                        "type": "string",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "perfume_id",
+                    "calificacion",
+                    "texto"
+                ],
+                "title": "StoreReview"
             },
             "StoreRoleRequest": {
                 "type": "object",

@@ -159,6 +159,7 @@ function permissionMatrixRows(): array
             'reprogramar una cita de la tienda' => ['PATCH', 'api/v1/panel/citas/{cita}', [], ownerOnly(422), fn (): array => ['inicia_en' => '2026-12-01T10:00:00-06:00']],
             'cancelar mi cita' => ['POST', 'api/v1/cuenta/citas/{cita}/cancelacion', [], customerOnly(200)],
             'cancelar una cita de la tienda' => ['POST', 'api/v1/panel/citas/{cita}/cancelacion', [], ownerOnly(200)],
+            'dejar una reseña de mi cita' => ['POST', 'api/v1/cuenta/citas/{cita}/resenas', [], customerOnly(422)],
             'marcar la asistencia de una cita' => ['POST', 'api/v1/panel/citas/{cita}/asistencia', ['asistio' => true], ownerAndStaff(200)],
         ],
         'lista de espera' => [
@@ -178,6 +179,7 @@ function permissionMatrixRows(): array
             'listar mis pedidos' => ['GET', 'api/v1/cuenta/pedidos', [], customerOnly(200)],
             'ver mi pedido' => ['GET', 'api/v1/cuenta/pedidos/{pedido}', [], customerOnly(200)],
             'cancelar mi pedido' => ['POST', 'api/v1/cuenta/pedidos/{pedido}/cancelacion', [], customerOnly(200)],
+            'dejar una reseña de mi pedido' => ['POST', 'api/v1/cuenta/pedidos/{pedido}/resenas', [], customerOnly(422)],
             'pagar mi pedido' => ['POST', 'api/v1/cuenta/pedidos/{pedido}/pagos', [], customerOnly(409)],
             'ver mi pago' => ['GET', 'api/v1/cuenta/pagos/{pago}', [], customerOnly(200)],
         ],
