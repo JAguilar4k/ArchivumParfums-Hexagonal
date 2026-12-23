@@ -258,6 +258,12 @@ Cada cambio de una cita encola `SyncAppointmentEventJob` si quien atiende tiene 
 
 `SyncBusyTimesJob` consulta el free/busy de una persona desde ahora hasta el último día del horizonte de reserva y reemplaza sus bloqueos `google` en una sola transacción (#183). Corre al conectar el calendario, después de mover o borrar un evento propio y cada 15 minutos con `archivum:sync-calendars`. Si Google falla quedan los últimos bloqueos. Free/busy no distingue los eventos de las citas y puede unir los que se tocan, así que la disponibilidad recorta de esos bloqueos el rango de cada cita activa con `google_event_id`: la cita ya ocupa su espacio.
 
+#### Resumen de las reseñas
+
+Cada reseña nueva pide, al confirmarse, un `SummarizePerfumeReviewsJob` único por perfume (#185). `SummarizePerfumeReviews` lee los números y las 50 reseñas más recientes, consulta a la IA fuera de toda transacción y guarda el resumen solo si las reseñas siguen siendo las mismas: si cambiaron, ese cambio ya pidió su propio trabajo. Con menos de 3 reseñas, o si la IA falla, tarda más de 10 s o responde algo que `ReviewOpinion` no admite, el resumen guarda solo la cantidad, el promedio y la distribución, con origen `rules`.
+
+El puerto `ReviewSummarizer` está en `Catalog/Reviews` y su adaptador en `Recommendations/Recommender/Infrastructure/Ai`, el único lugar que usa `laravel/ai`. Las reseñas viajan como mensaje, nunca como instrucciones, con los correos y teléfonos enmascarados.
+
 #### Avisos al cliente y sus canales
 
 Un caso de uso avisa con el puerto compartido `CustomerNotifier` y no conoce los canales (#161). `QueuedCustomerNotifier` encola, después de confirmar la operación, un trabajo por canal activo: así el fallo de uno no detiene a los demás. `ARCHIVUM_NOTIFICATION_CHANNELS` elige los canales (`mail` y `app`); WhatsApp se suma cuando Twilio está configurado. Sin ningún canal, `NullCustomerNotifier` solo registra la omisión.
