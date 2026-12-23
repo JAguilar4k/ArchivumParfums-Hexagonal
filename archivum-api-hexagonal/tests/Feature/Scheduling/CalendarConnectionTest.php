@@ -48,12 +48,27 @@ function calendarMember(string $email): MemberModel
     return $member;
 }
 
+/**
+ * The parameters of the address of Google.
+ *
+ * @return array<string, string>
+ */
+function calendarQuery(string $url): array
+{
+    $query = [];
+
+    foreach (explode('&', (string) parse_url($url, PHP_URL_QUERY)) as $pair) {
+        [$name, $value] = explode('=', $pair, 2);
+        $query[$name] = rawurldecode($value);
+    }
+
+    return $query;
+}
+
 /** Ask for the authorization as the person of the session and answer the state Google would send back. */
 function calendarState(): string
 {
-    parse_str((string) parse_url((string) postJson(CALENDAR_ENDPOINT)->assertOk()->json('data.url'), PHP_URL_QUERY), $query);
-
-    return (string) $query['state'];
+    return calendarQuery((string) postJson(CALENDAR_ENDPOINT)->assertOk()->json('data.url'))['state'];
 }
 
 /** The connections of both businesses, read as the owner of the tables. */
@@ -66,10 +81,10 @@ it('answers the address of Google with the two permissions and a state of its ow
     TwoBusinesses::actAs(TwoBusinesses::ADVISOR);
 
     $url = (string) postJson(CALENDAR_ENDPOINT)->assertOk()->json('data.url');
-    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+    $query = calendarQuery($url);
 
     expect($url)->toStartWith('https://accounts.google.com/o/oauth2/v2/auth?')
-        ->not->toContain('client-secret-of-the-tests')
+        ->and($url)->not->toContain('client-secret-of-the-tests')
         ->and($query)->toMatchArray([
             'client_id' => 'client-id-of-the-tests',
             'redirect_uri' => 'http://localhost:5173/panel/calendario/autorizacion',
@@ -77,7 +92,7 @@ it('answers the address of Google with the two permissions and a state of its ow
             'scope' => GoogleCalendar::SCOPE,
             'access_type' => 'offline',
         ])
-        ->and(strlen((string) $query['state']))->toBe(40)
+        ->and(strlen($query['state']))->toBe(40)
         ->and(calendarState())->not->toBe($query['state']);
 });
 
@@ -100,7 +115,8 @@ it('connects the calendar of the person with the code and keeps both tokens encr
         ->and($row->access_token)->not->toContain('access-1')
         ->and($row->refresh_token)->not->toContain('refresh-1')
         ->and(CalendarConnectionModel::query()->sole()->refresh_token)->toBe('refresh-1')
-        ->and($answer->getContent())->not->toContain('access-1')->not->toContain('refresh-1');
+        ->and($answer->getContent())->not->toContain('access-1')
+        ->and($answer->getContent())->not->toContain('refresh-1');
 
     expect(getJson(CALENDAR_ENDPOINT)->assertOk()->json())->toBe($answer->json());
 })->with([
@@ -211,9 +227,9 @@ it('connects again over the connection the person had', function () {
         ->assertOk()
         ->assertJsonPath('data.requiere_reconexion', false);
 
-    expect(CalendarConnectionModel::query()->sole())
-        ->id->toBe($connection->id)
-        ->refresh_token->toBe('refresh-2');
+    $current = CalendarConnectionModel::query()->sole();
+    expect($current->id)->toBe($connection->id)
+        ->and($current->refresh_token)->toBe('refresh-2');
 });
 
 it('revokes the access in Google and forgets only the connection of that person', function (int $status, array $body) {
