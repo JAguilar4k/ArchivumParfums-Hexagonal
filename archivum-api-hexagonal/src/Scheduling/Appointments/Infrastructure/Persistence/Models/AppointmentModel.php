@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $waitlist_entry_id
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
+ * @property string|null $google_event_id
  */
 #[Table('appointments')]
 #[Fillable([

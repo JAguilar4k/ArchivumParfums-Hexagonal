@@ -254,6 +254,8 @@ Un trabajo de una tienda lleva el id de su tienda, y su middleware `ScopeJobToBu
 
 En desarrollo, el worker corre con `php artisan queue:work` en otra terminal, como explica el [README de la API](../archivum-api-hexagonal/README.md).
 
+Cada cambio de una cita encola `SyncAppointmentEventJob` si quien atiende tiene un calendario conectado (#182). El trabajo lee la cita como está en ese momento, así que el orden de los trabajos no importa: confirmada crea o mueve el evento; cancelada, o vencida si llegó a tener uno, lo borra; atendida, no asistida u ofrecida desde la lista de espera lo deja como está. El id del evento es el UUID de la cita sin guiones: si Google responde 409, el trabajo actualiza ese evento en vez de crear otro. Es único solo hasta que empieza y vuelve a leer la cita al terminar, para no perder un cambio que llegue mientras Google contesta. El evento lleva el servicio, los perfumes y el lugar, sin datos del cliente.
+
 #### Avisos al cliente y sus canales
 
 Un caso de uso avisa con el puerto compartido `CustomerNotifier` y no conoce los canales (#161). `QueuedCustomerNotifier` encola, después de confirmar la operación, un trabajo por canal activo: así el fallo de uno no detiene a los demás. `ARCHIVUM_NOTIFICATION_CHANNELS` elige los canales (`mail` y `app`); WhatsApp se suma cuando Twilio está configurado. Sin ningún canal, `NullCustomerNotifier` solo registra la omisión.
