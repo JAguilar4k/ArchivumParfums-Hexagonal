@@ -495,6 +495,16 @@ La arquitectura se describe en [docs/architecture.md](../docs/architecture.md).
 
 `ARCHIVUM_NOTIFICATION_CHANNELS` elige los canales de los avisos, separados por comas: `mail` (correo) y `app` (avisos en la aplicación). Por defecto usa los dos. Los trabajos salen por la cola, así que en desarrollo hace falta `php artisan queue:work`; con `MAIL_MAILER=log` el correo queda en `storage/logs/laravel.log`.
 
+## Google Calendar
+
+Quien atiende citas conecta su propio calendario desde el panel (#181). Hace falta un cliente OAuth de tipo aplicación web en un proyecto de Google Cloud con la API de Google Calendar habilitada. [Guía de OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+1. Registra como URI de redirección la página de Web que recibe el código: `http://localhost:5173/panel/calendario/autorizacion` en local y la misma ruta con el dominio publicado en producción.
+2. Copia el identificador, el secreto y esa dirección exacta en `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` del `.env` de la API.
+3. En la pantalla de consentimiento agrega los permisos `calendar.events` y `calendar.freebusy` y, mientras el proyecto esté en modo de prueba, a cada persona como usuaria de prueba.
+
+En modo de prueba, Google vence el token de refresco a los 7 días: hay que reconectar antes de cada demostración. Sin las tres variables, conectar responde 503 y la agenda funciona igual.
+
 ## Confirmaciones por WhatsApp
 
 En el archivo local `.env` de la API, configura `TWILIO_SID` con el Account SID, `TWILIO_TOKEN` con el Auth Token y `TWILIO_WHATSAPP_FROM` con el remitente de WhatsApp. Conserva las credenciales y los teléfonos fuera de Git.

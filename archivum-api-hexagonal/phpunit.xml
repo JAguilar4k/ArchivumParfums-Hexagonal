@@ -45,6 +45,9 @@
         <env name="TWILIO_WHATSAPP_MODE" value="" force="true"/>
         <env name="TWILIO_WHATSAPP_ORDER_CONTENT_SID" value="" force="true"/>
         <env name="TWILIO_WHATSAPP_APPOINTMENT_CONTENT_SID" value="" force="true"/>
+        <env name="GOOGLE_CLIENT_ID" value="" force="true"/>
+        <env name="GOOGLE_CLIENT_SECRET" value="" force="true"/>
+        <env name="GOOGLE_REDIRECT_URI" value="" force="true"/>
         <env name="R2_ACCESS_KEY_ID" value="" force="true"/>
         <env name="R2_SECRET_ACCESS_KEY" value="" force="true"/>
         <env name="R2_BUCKET" value="" force="true"/>

@@ -16,6 +16,7 @@ require base_path('src/Scheduling/Services/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/BusinessHours/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/StaffSchedules/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/ScheduleBlocks/Infrastructure/Http/routes.php');
+require base_path('src/Scheduling/Calendar/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/Availability/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/Appointments/Infrastructure/Http/routes.php');
 require base_path('src/Scheduling/Waitlist/Infrastructure/Http/routes.php');

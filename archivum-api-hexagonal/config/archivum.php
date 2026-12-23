@@ -39,6 +39,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Google Calendar
+    |--------------------------------------------------------------------------
+    |
+    | OAuth client of Google with which each person who attends appointments
+    | connects their own calendar (#181). The redirect address is the page of
+    | archivum-web that sends the code to the API. Without the three values,
+    | connecting a calendar answers 503 and the agenda works as always.
+    |
+    */
+
+    'google_calendar' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Demo accounts
     |--------------------------------------------------------------------------
     |
