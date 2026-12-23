@@ -16,6 +16,7 @@ use Tests\Support\Sales\StoredOrders;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
+use function Pest\Laravel\travelTo;
 
 pest()->use(RefreshDatabaseAsOwner::class);
 
@@ -139,7 +140,7 @@ it('validates the fields and only accepts a list with one phone per store', func
 ]);
 
 it('keeps the date when the customer accepts WhatsApp, for that phone and that store only', function () {
-    $this->travelTo('2026-12-23 10:00:00');
+    travelTo('2026-12-23 10:00:00');
     $first = actingAsCustomer();
     $second = StaffedBusiness::create();
     correctionCustomer($second, $first->customer, '+50688880002');
@@ -152,7 +153,7 @@ it('keeps the date when the customer accepts WhatsApp, for that phone and that s
         ->and(correctionCustomer($first, $first->customer)->phone)->toBe('+50688880001')
         ->and(correctionCustomer($second, $first->customer)->whatsapp_consent_at)->toBeNull();
 
-    $this->travelTo('2026-12-24 10:00:00');
+    travelTo('2026-12-24 10:00:00');
     $correct(['telefono' => '+50688880001', 'acepta_whatsapp' => true]);
     $correct(['telefono' => '+50688880001']);
     expect($consentedAt())->toBe('2026-12-23 10:00:00');
