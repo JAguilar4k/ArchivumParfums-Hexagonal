@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
+use Src\Shared\Infrastructure\Console\PruneCacheCommand;
 use Src\Shared\Infrastructure\Console\SweepExpirationsCommand;
 use Src\Shared\Infrastructure\Console\SyncCalendarsCommand;
 use Src\Shared\Infrastructure\Http\Controllers\HealthController;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::get('/up', HealthController::class)->name('health');
         },
     )
-    ->withCommands([SweepExpirationsCommand::class, SyncCalendarsCommand::class])
+    ->withCommands([PruneCacheCommand::class, SweepExpirationsCommand::class, SyncCalendarsCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
         // After the trusted proxies and CORS of the global stack, so the request already knows it came through HTTPS.

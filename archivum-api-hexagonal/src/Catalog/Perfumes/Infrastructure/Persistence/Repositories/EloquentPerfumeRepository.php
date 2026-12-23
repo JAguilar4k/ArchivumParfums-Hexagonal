@@ -30,6 +30,7 @@ use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeVariantModel;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Domain\ValueObjects\Colones;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class EloquentPerfumeRepository implements PerfumeRepository, PerfumeSearch
 {
@@ -81,6 +82,7 @@ final readonly class EloquentPerfumeRepository implements PerfumeRepository, Per
                 $this->writeNotes($perfume, $business);
                 $this->writeTags($perfume, $business);
                 $this->writeVariants($perfume, $business);
+                CatalogVersion::changed($business->value);
             });
         } catch (UniqueConstraintViolationException) {
             throw DuplicateVariantSizeException::create();

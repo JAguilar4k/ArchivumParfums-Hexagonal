@@ -10,6 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Repositories\EloquentPerfumeRepository;
 use Src\Shared\Domain\ValueObjects\WordingKey;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -81,6 +82,10 @@ final class UnifyWordingsConsoleCommand extends Command
             if (! $dryRun) {
                 $this->rewrite($rows, $column, $scope, $spellings, $preferred);
             }
+        }
+
+        if (! $dryRun && $groups !== []) {
+            CatalogVersion::changed($businessId);
         }
 
         return count($groups);

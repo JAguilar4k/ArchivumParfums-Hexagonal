@@ -192,6 +192,14 @@ El caso de uso `RegisterBusiness`, del módulo `Businesses/Profile`, crea la tie
 
 Quien administra la plataforma (#347) es la segunda entrada de `RegisterBusiness`: `POST /api/v1/plataforma/tiendas`, con la habilidad `platform:businesses`, que solo recibe el token de esa cuenta. La marca vive en la cuenta (`users.is_platform_admin`, detrás del puerto `PlatformAdmins` de `Accounts/Users`), no en una tienda, y `AccountRole::resolve()` es la única regla que da el rol: primero la marca, después la membresía del personal y, sin ninguna, cliente. Esa cuenta no tiene fila en `members` ni en `customers`, así que `BusinessContext` nunca le resuelve una tienda y las políticas de fila no le muestran datos de ninguna: lista `businesses`, que no tiene política, y la tienda nueva se fija en la transacción cuando `AccountsOwnerAccounts` registra a su dueño. `RegisterBusiness` deja la entrada `business.registered` en `audit_logs` de la tienda nueva, con quien la registró como autor.
 
+### Caché de la vitrina
+
+`CachedShowcaseReader` envuelve a `PostgresShowcaseReader` en el provider de `Catalog/Showcase` (#188): ningún caso de uso sabe que existe. Cada llave lleva la tienda, la versión de su catálogo, la ruta y los filtros. Vence a los 10 minutos como respaldo.
+
+`CatalogVersion::changed()` cambia la versión de una tienda cuando se confirma la transacción, y deja atrás todas sus respuestas de una vez. **Todo adaptador que escriba perfumes, presentaciones, notas, etiquetas, botellas o ajustes de la tienda debe llamarlo.** Hoy lo hacen los repositorios de `Perfumes`, `Bottles` y `Businesses/Profile`, el puerto de reserva de ml y los comandos que corrigen el catálogo.
+
+La caché guarda arreglos, porque la aplicación no deserializa clases. El almacén `database` comparte la transacción de la petición, así que cada uso tiene su propio punto de guardado: si la caché falla, la vitrina se lee de la base. `archivum:prune-cache` borra cada hora las filas vencidas, porque nadie vuelve a pedir las de una versión anterior.
+
 ### Recomendador con IA
 
 `Recommendations/Recommender` consulta a la IA por el puerto `AiRecommender`, en `Domain/Contracts`. Recibe el texto del cliente y el catálogo de la tienda como objetos del dominio (`CatalogPerfume` con sus `CatalogVariant`) y devuelve una `Recommendation`: las `CustomerPreferences` leídas del texto, hasta 5 `SuggestedPerfume` con su razón y el `RecommendationOrigin` que dice si la produjo la IA o las reglas. Lo que devuelve la IA no es confiable: se compara con el catálogo antes de usarse (#119), y si la IA falla responde el recomendador por reglas (#120).

@@ -12,6 +12,7 @@ use Src\Decants\Bottles\Domain\ValueObjects\MovementType;
 use Src\Decants\Bottles\Infrastructure\Persistence\Models\DecantMovementModel;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\Exceptions\InvalidValueException;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class PostgresMlReservation implements MlReservation
 {
@@ -64,6 +65,8 @@ final readonly class PostgresMlReservation implements MlReservation
                 if ($changed !== 1) {
                     throw InsufficientMlException::create();
                 }
+
+                CatalogVersion::changed($businessId);
 
                 return (string) DecantMovementModel::query()->create([
                     'business_id' => $businessId,

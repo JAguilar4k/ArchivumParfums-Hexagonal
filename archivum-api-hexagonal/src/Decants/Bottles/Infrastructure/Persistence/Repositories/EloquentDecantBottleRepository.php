@@ -14,6 +14,7 @@ use Src\Decants\Bottles\Domain\ValueObjects\DecantBottleId;
 use Src\Decants\Bottles\Infrastructure\Persistence\Models\DecantBottleModel;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\ValueObjects\BusinessId;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class EloquentDecantBottleRepository implements DecantBottleRepository
 {
@@ -42,6 +43,7 @@ final readonly class EloquentDecantBottleRepository implements DecantBottleRepos
             'opened_at' => $bottle->openedAt,
             'notes' => $bottle->notes,
         ]);
+        CatalogVersion::changed($bottle->businessId->value);
     }
 
     public function find(DecantBottleId $id): ?DecantBottle

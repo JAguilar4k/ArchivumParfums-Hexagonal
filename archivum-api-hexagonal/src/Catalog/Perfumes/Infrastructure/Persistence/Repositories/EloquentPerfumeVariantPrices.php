@@ -10,6 +10,7 @@ use Src\Catalog\Perfumes\Domain\ValueObjects\PerfumeVariantId;
 use Src\Catalog\Perfumes\Infrastructure\Persistence\Models\PerfumeVariantModel;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Domain\ValueObjects\Colones;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class EloquentPerfumeVariantPrices implements PerfumeVariantPrices
 {
@@ -40,6 +41,10 @@ final readonly class EloquentPerfumeVariantPrices implements PerfumeVariantPrice
                     }
                 }
             });
+
+        if ($changed > 0) {
+            CatalogVersion::changed($business->value);
+        }
 
         return $changed;
     }

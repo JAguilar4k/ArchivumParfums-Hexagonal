@@ -17,6 +17,7 @@ use Src\Businesses\Profile\Domain\ValueObjects\BusinessSlug;
 use Src\Businesses\Profile\Domain\ValueObjects\BusinessTimezone;
 use Src\Businesses\Profile\Infrastructure\Persistence\Models\BusinessModel;
 use Src\Shared\Domain\ValueObjects\BusinessId;
+use Src\Shared\Infrastructure\Cache\CatalogVersion;
 
 final readonly class EloquentBusinessRepository implements BusinessRepository
 {
@@ -44,6 +45,9 @@ final readonly class EloquentBusinessRepository implements BusinessRepository
         } catch (UniqueConstraintViolationException) {
             throw SlugAlreadyInUseException::create();
         }
+
+        // The showcase shows the decant sizes and the rounding of the settings.
+        CatalogVersion::changed($business->id->value);
     }
 
     /** Find a business by its identity. */
