@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Src\Catalog\Reviews\Application\UseCases;
 
 use DateTimeImmutable;
+use Src\Catalog\Reviews\Application\Contracts\ReviewSummaryRefresh;
 use Src\Catalog\Reviews\Application\Contracts\Visits;
 use Src\Catalog\Reviews\Application\DTOs\LeaveReviewCommand;
 use Src\Catalog\Reviews\Application\DTOs\ReviewView;
@@ -19,8 +20,8 @@ use Src\Catalog\Reviews\Domain\ValueObjects\ReviewText;
 
 final readonly class LeaveReview
 {
-    /** Receive the appointments and orders of the store and its reviews. */
-    public function __construct(private Visits $visits, private ReviewRepository $reviews) {}
+    /** Receive the appointments and orders of the store, its reviews and what asks for a new summary of them. */
+    public function __construct(private Visits $visits, private ReviewRepository $reviews, private ReviewSummaryRefresh $summary) {}
 
     /**
      * Leave the review of one perfume of an attended appointment or a delivered order, once per perfume. The route
@@ -44,6 +45,7 @@ final readonly class LeaveReview
             new DateTimeImmutable,
         );
         $this->reviews->add($review);
+        $this->summary->request($review->perfumeId);
 
         return new ReviewView($review->id->value, $review->perfumeId->value, $review->rating->value, $review->text->value, $review->createdAt);
     }

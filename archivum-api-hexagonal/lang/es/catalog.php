@@ -26,6 +26,7 @@ return [
         'perfume_not_in_appointment' => 'El perfume no estaba entre los que probó en esta cita.',
         'perfume_not_in_order' => 'El perfume no está entre los que recibió en este pedido.',
         'rating_invalid' => 'La calificación debe ser un número entero entre :min y :max.',
+        'summary_invalid' => 'El resumen de las reseñas no tiene la forma esperada.',
         'text_invalid' => 'El texto de la reseña es obligatorio y no puede superar los :max caracteres.',
     ],
     'size_ml_invalid' => 'Los mililitros deben ser un número entero entre 1 y :max.',

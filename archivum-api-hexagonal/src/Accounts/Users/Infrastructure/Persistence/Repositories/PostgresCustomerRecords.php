@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Src\Accounts\Users\Application\Contracts\CustomerBusinesses;
 use Src\Accounts\Users\Domain\Contracts\CustomerRecords;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\CustomerModel;
+use Src\Catalog\Reviews\Infrastructure\Jobs\SummarizePerfumeReviewsJob;
 use Src\Shared\Domain\ValueObjects\BusinessId;
 use Src\Shared\Domain\ValueObjects\UserId;
 use Src\Shared\Infrastructure\Tenancy\BusinessTransaction;
@@ -71,6 +72,13 @@ final readonly class PostgresCustomerRecords implements CustomerRecords
 
     public function forgetReviews(string $customerId): void
     {
-        DB::table('reviews')->where('customer_id', $customerId)->delete();
+        $reviews = DB::table('reviews')->where('customer_id', $customerId);
+        $perfumes = (clone $reviews)->distinct()->get(['perfume_id', 'business_id']);
+        $reviews->delete();
+
+        // Their summaries can still say what these reviews said, so they are written again without them.
+        foreach ($perfumes as $perfume) {
+            SummarizePerfumeReviewsJob::dispatch($perfume->perfume_id, $perfume->business_id)->afterCommit();
+        }
     }
 }

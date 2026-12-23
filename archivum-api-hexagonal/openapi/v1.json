@@ -7290,6 +7290,90 @@
                 ]
             }
         },
+        "/panel/perfumes/{perfume}/resumen-resenas": {
+            "get": {
+                "operationId": "catalog.reviews.summary.show",
+                "summary": "Read the last summary of the reviews of a perfume of the store",
+                "tags": [
+                    "PanelReviewSummary"
+                ],
+                "parameters": [
+                    {
+                        "name": "perfume",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PanelReviewSummary`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PanelReviewSummary"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Recurso no encontrado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/cuenta/contrasena": {
             "put": {
                 "operationId": "accounts.password.update",
@@ -15087,6 +15171,80 @@
                     "activa"
                 ],
                 "title": "PanelPerfumeVariant"
+            },
+            "PanelReviewSummary": {
+                "type": "object",
+                "properties": {
+                    "perfume_id": {
+                        "type": "string"
+                    },
+                    "cantidad": {
+                        "type": "number"
+                    },
+                    "promedio": {
+                        "type": [
+                            "number",
+                            "null"
+                        ]
+                    },
+                    "distribucion": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "a_favor": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "en_contra": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "tono": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "positivo",
+                            "mixto",
+                            "negativo",
+                            null
+                        ]
+                    },
+                    "origen": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "ia",
+                            "reglas",
+                            null
+                        ]
+                    },
+                    "generado_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "perfume_id",
+                    "cantidad",
+                    "promedio",
+                    "distribucion",
+                    "a_favor",
+                    "en_contra",
+                    "tono",
+                    "origen",
+                    "generado_en"
+                ],
+                "title": "PanelReviewSummary"
             },
             "PanelScheduleBlock": {
                 "type": "object",
