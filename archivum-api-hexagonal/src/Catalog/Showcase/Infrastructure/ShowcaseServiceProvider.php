@@ -7,7 +7,9 @@ namespace Src\Catalog\Showcase\Infrastructure;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Src\Catalog\Showcase\Application\Contracts\ShowcaseReader;
+use Src\Catalog\Showcase\Application\UseCases\GetShowcase;
 use Src\Catalog\Showcase\Infrastructure\Cache\CachedShowcaseReader;
+use Src\Catalog\Showcase\Infrastructure\Mcp\SearchPerfumesTool;
 use Src\Catalog\Showcase\Infrastructure\Persistence\PostgresShowcaseReader;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Src\Shared\Domain\Contracts\FileStorage;
@@ -30,6 +32,12 @@ final class ShowcaseServiceProvider extends ServiceProvider
         $this->app->bind(ShowcaseReader::class, fn (Application $app): CachedShowcaseReader => new CachedShowcaseReader(
             $app->make(PostgresShowcaseReader::class),
             $app->make(BusinessContext::class),
+        ));
+
+        // The assistant reads in a READ ONLY transaction, where the cache could not store an answer (#186).
+        $this->app->when(SearchPerfumesTool::class)->needs(GetShowcase::class)->give(fn (Application $app): GetShowcase => new GetShowcase(
+            $app->make(PostgresShowcaseReader::class),
+            $app->make(FileStorage::class),
         ));
     }
 }
