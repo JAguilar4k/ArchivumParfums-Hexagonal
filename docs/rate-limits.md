@@ -10,6 +10,7 @@ La API frena la adivinación de contraseñas y el abuso del recomendador con lim
 | `recomendaciones` | `POST /api/v1/tiendas/{tienda}/recomendaciones` | IP, para el visitante | 10 por minuto |
 | `recomendaciones` | `POST /api/v1/tiendas/{tienda}/recomendaciones` | Cuenta, con sesión | 20 por minuto |
 | `webhooks` | `POST /api/v1/webhooks/onvo` y `/paypal` | IP | 300 por minuto |
+| `asistente` | `POST /api/v1/mcp` | Token | 60 por minuto (#187) |
 | `contrasena-cambio` | `PUT /api/v1/cuenta/contrasena` | Cuenta | 5 por minuto |
 | `contrasena-recuperacion` | `POST /api/v1/recuperaciones-de-contrasena` | IP | 10 cada 15 minutos |
 | `contrasena-recuperacion` | `POST /api/v1/recuperaciones-de-contrasena` | Correo, como hash | 3 cada 15 minutos |

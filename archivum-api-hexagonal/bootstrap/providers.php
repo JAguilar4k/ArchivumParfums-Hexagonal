@@ -6,6 +6,7 @@ use App\Providers\AppServiceProvider;
 use Src\Accounts\Sessions\Infrastructure\SessionsServiceProvider;
 use Src\Accounts\Users\Infrastructure\PasswordsServiceProvider;
 use Src\Accounts\Users\Infrastructure\UsersServiceProvider;
+use Src\Assistant\Mcp\Infrastructure\AssistantServiceProvider;
 use Src\Businesses\Logo\Infrastructure\LogoServiceProvider;
 use Src\Businesses\Members\Infrastructure\MembersServiceProvider;
 use Src\Businesses\Profile\Infrastructure\ProfileEventsServiceProvider;
@@ -74,4 +75,5 @@ return [
     AvailabilityServiceProvider::class,
     AppointmentsServiceProvider::class,
     WaitlistServiceProvider::class,
+    AssistantServiceProvider::class,
 ];

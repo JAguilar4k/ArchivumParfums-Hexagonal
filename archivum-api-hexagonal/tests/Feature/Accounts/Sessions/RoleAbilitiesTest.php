@@ -11,6 +11,7 @@ use Src\Accounts\Sessions\Domain\ValueObjects\Ability;
 use Src\Accounts\Sessions\Domain\ValueObjects\AccountRole;
 use Src\Accounts\Sessions\Infrastructure\Security\SanctumTokenIssuer;
 use Src\Accounts\Users\Infrastructure\Persistence\Models\UserModel;
+use Src\Assistant\Mcp\Infrastructure\ArchivumServer;
 use Src\Shared\Domain\ValueObjects\UserId;
 use Tests\Support\RefreshDatabaseAsOwner;
 
@@ -169,7 +170,8 @@ it('declares an ability on every route of the panel, of the platform, of /cuenta
 });
 
 it('declares only abilities that exist', function () {
-    $known = array_map(fn (Ability $ability): string => $ability->value, Ability::cases());
+    // The assistant of a store has its own ability, which no account carries (#187).
+    $known = [ArchivumServer::ABILITY, ...array_map(fn (Ability $ability): string => $ability->value, Ability::cases())];
     $unknown = [];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
@@ -187,7 +189,7 @@ it('asks no ability on GET /cuenta, DELETE /sesiones/actual and the public route
     foreach (Route::getRoutes()->getRoutes() as $route) {
         $name = implode('|', $route->methods())." {$route->uri()}";
         $open = in_array($name, ['GET|HEAD api/v1/cuenta', 'DELETE api/v1/sesiones/actual'], true)
-            || ! in_array('auth:sanctum', $route->gatherMiddleware(), true);
+            || array_intersect(['auth:sanctum', 'auth:asistente'], $route->gatherMiddleware()) === [];
 
         if ($open && abilitiesOfRoute($route) !== []) {
             $declaring[] = $name;

@@ -17,6 +17,8 @@ final class RateLimitsServiceProvider extends ServiceProvider
 
     public const string RECOMMENDATIONS = 'recomendaciones';
 
+    public const string ASSISTANT = 'asistente';
+
     public const string WEBHOOKS = 'webhooks';
 
     public const string PASSWORD_CHANGE = 'contrasena-cambio';
@@ -39,6 +41,9 @@ final class RateLimitsServiceProvider extends ServiceProvider
                 ? $this->limit('recommendations_by_ip', 'ip:'.$request->ip())
                 : $this->limit('recommendations_by_account', 'cuenta:'.$account);
         });
+
+        // Runs after auth:asistente, so the token is always known.
+        RateLimiter::for(self::ASSISTANT, fn (Request $request): Limit => $this->limit('assistant_by_token', 'token:'.$request->user()?->currentAccessToken()?->getKey()));
 
         RateLimiter::for(self::WEBHOOKS, fn (Request $request): Limit => $this->limit('webhooks_by_ip', 'ip:'.$request->ip()));
 

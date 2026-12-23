@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-/** Variables of .env.example that may carry a value although their name looks secret: the fictitious demo accounts. */
-const EXAMPLE_VALUES_ALLOWED = ['ARCHIVUM_DEMO_PASSWORD'];
+/** Variables of .env.example that may carry a value although their name looks secret: the demo accounts and a number of days. */
+const EXAMPLE_VALUES_ALLOWED = ['ARCHIVUM_DEMO_PASSWORD', 'ARCHIVUM_MCP_TOKEN_DAYS'];
 
 /**
  * Names of the variables requested through env() in the PHP files under a directory of the application.

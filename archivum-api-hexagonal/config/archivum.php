@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 return [
 
+    // Days a token of the MCP server lasts, from `php artisan archivum:mcp-token` (#187).
+    'mcp' => [
+        'token_days' => (int) env('ARCHIVUM_MCP_TOKEN_DAYS', 30),
+    ],
+
     'operations' => [
         'user' => env('OPS_USER'),
         'password' => env('OPS_PASSWORD'),
@@ -173,6 +178,10 @@ return [
     */
 
     'rate_limits' => [
+        'assistant_by_token' => [
+            'attempts' => (int) env('ARCHIVUM_RATE_ASSISTANT_ATTEMPTS', 60),
+            'minutes' => (int) env('ARCHIVUM_RATE_ASSISTANT_MINUTES', 1),
+        ],
         'sign_in_by_ip' => [
             'attempts' => (int) env('ARCHIVUM_RATE_SIGN_IN_IP_ATTEMPTS', 10),
             'minutes' => (int) env('ARCHIVUM_RATE_SIGN_IN_IP_MINUTES', 1),

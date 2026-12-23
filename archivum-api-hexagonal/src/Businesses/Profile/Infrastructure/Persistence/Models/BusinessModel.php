@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Src\Businesses\Profile\Infrastructure\Persistence\Models;
 
 use Database\Factories\BusinessFactory;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * @property string $id
@@ -24,10 +28,14 @@ use Illuminate\Database\Eloquent\Model;
 #[Table('businesses')]
 #[Fillable(['id', 'name', 'slug', 'logo_path', 'timezone', 'location_text', 'settings'])]
 #[UseFactory(BusinessFactory::class)]
-final class BusinessModel extends Model
+/** A store is also the owner of the tokens of its AI assistant, which belong to no person (#187). */
+final class BusinessModel extends Model implements AuthenticatableContract
 {
-    /** @use HasFactory<BusinessFactory> */
-    use HasFactory, HasUuids;
+    /**
+     * @use HasApiTokens<PersonalAccessToken>
+     * @use HasFactory<BusinessFactory>
+     */
+    use Authenticatable, HasApiTokens, HasFactory, HasUuids;
 
     /**
      * Cast the settings column to an array.

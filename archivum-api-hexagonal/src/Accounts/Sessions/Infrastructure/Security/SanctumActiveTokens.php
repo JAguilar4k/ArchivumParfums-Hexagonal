@@ -22,14 +22,12 @@ final readonly class SanctumActiveTokens implements ActiveTokens
             'delete from personal_access_tokens
               where id = ? and tokenable_type = ? and tokenable_id = ?
                 and (expires_at is null or expires_at > ?)
-                and created_at > ?
           returning name',
             [
                 $tokenId,
                 new UserModel()->getMorphClass(),
                 $userId->value,
                 now(),
-                now()->subMinutes((int) config('sanctum.expiration')),
             ],
         );
 

@@ -7,6 +7,7 @@ namespace Src\Shared\Infrastructure\Tenancy;
 use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Src\Shared\Domain\Contracts\BusinessContext;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -17,6 +18,8 @@ final readonly class ScopeRequestToBusiness
     public const string ROUTE = 'route';
 
     public const string ACCOUNT = 'account';
+
+    public const string ASSISTANT = 'assistant';
 
     /** Receive the container that holds each adapter of BusinessContext and the transaction of one business. */
     public function __construct(
@@ -49,6 +52,13 @@ final readonly class ScopeRequestToBusiness
             return $next($request);
         }
 
-        return $this->transaction->run($businessId->value, fn (): Response => $next($request));
+        return $this->transaction->run($businessId->value, function () use ($next, $request, $transactionMode): Response {
+            if ($transactionMode === 'read-only') {
+                // PostgreSQL itself refuses any write of the request.
+                DB::statement('set transaction read only');
+            }
+
+            return $next($request);
+        });
     }
 }
