@@ -32,7 +32,7 @@ const EXPIRING_CUSTOMER = 'mariana@clientes.test';
 
 beforeEach(function () {
     DemoAccounts::seed();
-    config(['sanctum.expiration' => 60]);
+    config(['sanctum.session_minutes' => 60]);
     travelTo(Carbon::parse('2026-11-02 09:00:00', 'America/Costa_Rica'));
 });
 
@@ -83,8 +83,8 @@ it('tells in vence_en, in ISO 8601 with its offset, when the token of a sign-in 
         ->and($stored?->expires_at?->equalTo(Carbon::parse($session['vence_en'])))->toBeTrue();
 });
 
-it('takes the duration from sanctum.expiration', function () {
-    config(['sanctum.expiration' => 15]);
+it('takes the duration from sanctum.session_minutes', function () {
+    config(['sanctum.session_minutes' => 15]);
 
     expect(signInExpiring(EXPIRING_OWNER)['vence_en'])->toBe('2026-11-02T09:15:00-06:00');
 });

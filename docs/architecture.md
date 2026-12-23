@@ -50,6 +50,7 @@ La base compartida y los contextos de cuentas, tiendas y catálogo ya están imp
 | `Notifications` | `CustomerNotices` | Los avisos al cliente, sus intentos de envío y sus canales |
 | `Recommendations` | `Recommender` | El recomendador de perfumes con IA y su respaldo por reglas |
 | `Reporting` | `Revenue`, `BestSellers` | Los reportes del panel |
+| `Assistant` | `Mcp` | El [servidor MCP](mcp-server.md) de solo lectura y el token de cada tienda |
 
 Los nombres del negocio de cada módulo están en [ubiquitous-language.md](ubiquitous-language.md).
 

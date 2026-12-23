@@ -14,11 +14,12 @@ return [
     |--------------------------------------------------------------------------
     |
     | Only the routes under /api/v1 are part of the contract. The documentation
-    | pages themselves live at /docs/api and are not documented.
+    | pages themselves live at /docs/api and are not documented. The MCP server
+    | speaks JSON-RPC and describes its own tools, so it is not either (#187).
     |
     */
 
-    'api_path' => 'api/v1',
+    'api_path' => ['include' => ['api/v1'], 'exclude' => ['api/v1/mcp']],
 
     'api_domain' => null,
 

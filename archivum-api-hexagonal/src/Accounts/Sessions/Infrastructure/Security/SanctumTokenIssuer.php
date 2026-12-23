@@ -13,13 +13,13 @@ final readonly class SanctumTokenIssuer implements TokenIssuer
 {
     /**
      * Create a Sanctum personal access token named after the device, with the abilities given; each sign-in gets its own.
-     * It expires after the minutes of sanctum.expiration (SANCTUM_EXPIRATION).
+     * It expires after the minutes of sanctum.session_minutes (SANCTUM_EXPIRATION).
      *
      * @param  list<string>  $abilities
      */
     public function issue(UserId $userId, string $deviceName, array $abilities): IssuedToken
     {
-        $expiresAt = now()->addMinutes((int) config('sanctum.expiration'));
+        $expiresAt = now()->addMinutes((int) config('sanctum.session_minutes'));
 
         $token = UserModel::query()
             ->findOrFail($userId->value)

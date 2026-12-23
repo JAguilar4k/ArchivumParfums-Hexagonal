@@ -16,6 +16,12 @@ return [
             'driver' => 'sanctum',
             'provider' => 'users',
         ],
+
+        // The route of the MCP server. Only here does the token of a store authenticate: the guard above takes people.
+        'asistente' => [
+            'driver' => 'sanctum',
+            'provider' => null,
+        ],
     ],
 
     'providers' => [

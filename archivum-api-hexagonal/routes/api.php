@@ -32,3 +32,4 @@ require base_path('src/Purchasing/PurchaseOrders/Infrastructure/Http/routes.php'
 require base_path('src/Recommendations/Recommender/Infrastructure/Http/routes.php');
 require base_path('src/Reporting/Revenue/Infrastructure/Http/routes.php');
 require base_path('src/Reporting/BestSellers/Infrastructure/Http/routes.php');
+require base_path('src/Assistant/Mcp/Infrastructure/Http/routes.php');
