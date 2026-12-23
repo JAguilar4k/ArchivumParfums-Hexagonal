@@ -14,6 +14,7 @@ use Tests\Support\Payments\StoredPayments;
 use Tests\Support\RefreshDatabaseAsOwner;
 use Tests\Support\Sales\StoredOrders;
 
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 
 pest()->use(RefreshDatabaseAsOwner::class);
@@ -131,5 +132,44 @@ it('validates the fields and only accepts a list with one phone per store', func
     'phones keyed by business' => [fn (string $id): array => ['telefonos' => [$id => ['tienda' => $id, 'telefono' => '8888-0001']]], 'telefonos'],
     'missing phone' => [fn (string $id): array => ['telefonos' => [['tienda' => $id]]], 'telefonos.0.telefono'],
     'invalid phone' => [fn (string $id): array => ['telefonos' => [['tienda' => $id, 'telefono' => 'no es un teléfono']]], 'telefonos.0.telefono'],
+    'WhatsApp without the country code' => [fn (string $id): array => ['telefonos' => [['tienda' => $id, 'telefono' => '8888-0001', 'acepta_whatsapp' => true]]], 'telefonos.0.telefono'],
+    'WhatsApp without a phone' => [fn (string $id): array => ['telefonos' => [['tienda' => $id, 'telefono' => null, 'acepta_whatsapp' => true]]], 'telefonos.0.telefono'],
+    'WhatsApp that is not a boolean' => [fn (string $id): array => ['telefonos' => [['tienda' => $id, 'telefono' => '+50688880001', 'acepta_whatsapp' => 'si']]], 'telefonos.0.acepta_whatsapp'],
     'duplicate store' => [fn (string $id): array => ['telefonos' => [['tienda' => $id, 'telefono' => null], ['tienda' => strtoupper($id), 'telefono' => '8888-0001']]], 'telefonos.0.tienda'],
+]);
+
+it('keeps the date when the customer accepts WhatsApp, for that phone and that store only', function () {
+    $this->travelTo('2026-12-23 10:00:00');
+    $first = actingAsCustomer();
+    $second = StaffedBusiness::create();
+    correctionCustomer($second, $first->customer, '+50688880002');
+    $correct = fn (array $entry) => patchJson('/api/v1/cuenta', ['telefonos' => [['tienda' => $first->business->id, ...$entry]]])->assertNoContent();
+    $consentedAt = fn (): ?string => correctionCustomer($first, $first->customer)->whatsapp_consent_at?->toDateTimeString();
+
+    $correct(['telefono' => '+506 8888-0001', 'acepta_whatsapp' => true]);
+
+    expect($consentedAt())->toBe('2026-12-23 10:00:00')
+        ->and(correctionCustomer($first, $first->customer)->phone)->toBe('+50688880001')
+        ->and(correctionCustomer($second, $first->customer)->whatsapp_consent_at)->toBeNull();
+
+    $this->travelTo('2026-12-24 10:00:00');
+    $correct(['telefono' => '+50688880001', 'acepta_whatsapp' => true]);
+    $correct(['telefono' => '+50688880001']);
+    expect($consentedAt())->toBe('2026-12-23 10:00:00');
+
+    getJson('/api/v1/cuenta/datos')->assertOk()->assertJsonFragment(['telefono' => '+50688880001', 'whatsapp_aceptado_en' => '2026-12-23T10:00:00+00:00']);
+});
+
+it('withdraws the consent when the customer asks for it, changes the phone or clears it', function (array $entry) {
+    $business = actingAsCustomer();
+    correctionCustomer($business, $business->customer, '+50688880001');
+    app(BusinessTransaction::class)->run($business->business->id, fn () => correctionCustomer($business, $business->customer)->update(['whatsapp_consent_at' => now()]));
+
+    patchJson('/api/v1/cuenta', ['telefonos' => [['tienda' => $business->business->id, ...$entry]]])->assertNoContent();
+
+    expect(correctionCustomer($business, $business->customer)->whatsapp_consent_at)->toBeNull();
+})->with([
+    'withdrawn' => [['telefono' => '+50688880001', 'acepta_whatsapp' => false]],
+    'another phone' => [['telefono' => '+50688880003']],
+    'no phone' => [['telefono' => null]],
 ]);

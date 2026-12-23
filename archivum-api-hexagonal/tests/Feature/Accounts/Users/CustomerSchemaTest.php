@@ -99,6 +99,13 @@ it('keeps the phone of a customer as text for its encrypted value', function () 
         ->and($columns['phone']['nullable'])->toBeTrue();
 });
 
+it('rejects a consent to receive WhatsApp without a phone', function () {
+    $businessId = insertStore();
+    $customerId = insertCustomer($this->scopeQueriesTo(...), $businessId, insertCustomerAccount());
+
+    DB::table('customers')->where('id', $customerId)->update(['whatsapp_consent_at' => now()]);
+})->throws(QueryException::class, 'customers_whatsapp_consent_at_check');
+
 it('rejects a customer of a business that does not exist', function () {
     insertCustomer($this->scopeQueriesTo(...), (string) Str::uuid7(), insertCustomerAccount());
 })->throws(QueryException::class, 'customers_business_id_foreign');

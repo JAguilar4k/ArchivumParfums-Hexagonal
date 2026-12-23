@@ -47,7 +47,7 @@ function customerRecord(StaffedBusiness $business, UserModel $user, ?string $pho
     return app(BusinessTransaction::class)->run($business->business->id, function () use ($business, $user, $phone): CustomerModel {
         $customer = CustomerModel::query()->firstOrCreate(['business_id' => $business->business->id, 'user_id' => $user->id]);
         if ($phone !== null) {
-            $customer->update(['phone' => $phone]);
+            $customer->update(['phone' => $phone, 'whatsapp_consent_at' => now()]);
         }
 
         return $customer;
@@ -69,6 +69,7 @@ it('forgets the name, the email and the phone of every store, and closes every s
     expect($user->fresh()?->name)->toBe('Cuenta eliminada')
         ->and($user->fresh()?->email)->toBe("eliminada-{$user->id}@archivum.invalid")
         ->and(customerRecord($first, $user)->phone)->toBeNull()
+        ->and(customerRecord($first, $user)->whatsapp_consent_at)->toBeNull()
         ->and(customerRecord($second, $user)->phone)->toBeNull();
 
     foreach ([$token, $otherToken] as $closed) {

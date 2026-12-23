@@ -13,6 +13,7 @@ return [
     'invalid_credentials' => 'El correo o la contraseña no son correctos.',
     'name_invalid' => 'El nombre es obligatorio y no puede superar los :max caracteres.',
     'not_a_customer_of_business' => 'Solo puedes corregir el teléfono de una tienda donde seas cliente.',
+    'whatsapp_needs_an_international_phone' => 'Para recibir avisos por WhatsApp, escribe el teléfono con el código de país, por ejemplo +506 8888 0001.',
     'password_too_short' => 'La contraseña debe tener al menos :min caracteres.',
     'password_reset_action' => 'Elegir una contraseña nueva',
     'password_reset_intro' => 'Recibimos una solicitud para recuperar la contraseña de tu cuenta. El enlace vence en :minutes minutos y sirve una sola vez. Si no la pediste, ignora este correo.',

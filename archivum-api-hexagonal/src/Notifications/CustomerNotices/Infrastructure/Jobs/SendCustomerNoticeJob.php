@@ -44,10 +44,10 @@ final class SendCustomerNoticeJob extends IdempotentJob
         }
 
         $phone = $transaction->run($this->businessId, function () use ($recipients): ?string {
-            $phone = $recipients->phoneOf($this->businessId, $this->customerId);
+            $phone = $recipients->whatsAppPhoneOf($this->businessId, $this->customerId);
 
             if ($phone === null || $phone === '') {
-                Log::info('WhatsApp notice skipped: no customer phone.');
+                Log::info('WhatsApp notice skipped: no customer phone with consent.');
 
                 return null;
             }

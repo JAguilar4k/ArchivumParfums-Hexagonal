@@ -10,10 +10,11 @@ use Src\Notifications\CustomerNotices\Application\Contracts\NoticeRecipients;
 
 final readonly class AccountsNoticeRecipients implements NoticeRecipients
 {
-    public function phoneOf(string $businessId, string $customerId): ?string
+    public function whatsAppPhoneOf(string $businessId, string $customerId): ?string
     {
         return CustomerModel::query()->where('business_id', $businessId)
             ->whereKey($customerId)
+            ->whereNotNull('whatsapp_consent_at')
             ->first(['phone'])?->phone;
     }
 
