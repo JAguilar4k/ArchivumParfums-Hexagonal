@@ -32,8 +32,8 @@ El 6 de diciembre de 2026 se ejecutaron las cinco pruebas con PostgreSQL 18. Las
 
 La segunda prueba de índices depende del plan que elige PostgreSQL. En una ejecución de la suite completa falló y pasó las tres veces que se repitió sola.
 
-## Alcance pendiente
+## Alcance ampliado
 
-- **#361, rutas de la cuenta.** El PR #364 corrigió el panel. `/api/v1/cuenta/pedidos` y `/api/v1/cuenta/citas` se corrigen en el [PR #374](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/pull/374), pendiente de fusión, con pruebas en `OrderEndpointsTest.php` y `CustomerAppointmentsTest.php`.
+- **#361, rutas de la cuenta.** El PR #364 corrigió el panel. `/api/v1/cuenta/pedidos` y `/api/v1/cuenta/citas` se corrigieron en el [PR #374](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/pull/374), fusionado el 7 de diciembre de 2026, con pruebas en `OrderEndpointsTest.php` y `CustomerAppointmentsTest.php`.
 
 Los PR #358, #364, #367 y #368 se fusionaron con los checks `Quality` y `Web` en verde y la aprobación de otra persona. Los tres hallazgos son de severidad media o baja.
