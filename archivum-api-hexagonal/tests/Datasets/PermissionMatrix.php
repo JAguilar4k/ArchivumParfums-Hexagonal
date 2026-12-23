@@ -146,6 +146,12 @@ function permissionMatrixRows(): array
             'ver mi cita' => ['GET', 'api/v1/cuenta/citas/{cita}', [], customerOnly(200)],
             'ver la agenda del personal' => ['GET', 'api/v1/panel/citas', [], ownerAndStaff(200)],
         ],
+        'conectar mi calendario' => [
+            'ver mi conexión' => ['GET', 'api/v1/panel/calendario/conexion', [], ownerAndStaff(200)],
+            'pedir la autorización de Google' => ['POST', 'api/v1/panel/calendario/conexion', [], ownerAndStaff(503)],
+            'conectar con el código de Google' => ['POST', 'api/v1/panel/calendario/conexion/autorizacion', [], ownerAndStaff(422)],
+            'desconectar mi calendario' => ['DELETE', 'api/v1/panel/calendario/conexion', [], ownerAndStaff(204)],
+        ],
         'reservar, reprogramar o cancelar citas' => [
             'reservar una cita' => ['POST', 'api/v1/tiendas/{tienda}/citas', [], customerOnly(422)],
             'reservar una cita para un cliente' => ['POST', 'api/v1/panel/citas', [], ownerOnly(422)],

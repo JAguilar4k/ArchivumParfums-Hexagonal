@@ -358,6 +358,7 @@ Todo va bajo `/api/v1`, con rutas en español y en plural como el repo guía. Es
 | `/panel/roles`, `/panel/roles/{rol}`, `/panel/permisos` | Administrar roles propios y consultar los permisos asignables |
 | `/panel/bloqueos` | CRUD |
 | `/panel/citas` | Consultar la agenda propia o la de la tienda según el permiso; reservar, reprogramar, cancelar y marcar asistencia según el permiso de cada operación |
+| `/panel/calendario/conexion` | Quien atiende citas conecta, consulta y desconecta su propio Google Calendar; `/autorizacion` recibe el código de Google (#181) |
 | `/panel/perfumes`, `/panel/perfumes/{perfume}/presentaciones` | CRUD |
 | `/panel/botellas` | CRUD, `{botella}/ajustes` y `{botella}/movimientos` |
 | `/panel/proveedores` | Listar, ver, registrar, editar y desactivar con `catalog:manage` |

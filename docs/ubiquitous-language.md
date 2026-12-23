@@ -52,6 +52,7 @@ Las rutas y los atributos JSON son lo que ve quien consume la API, por eso usan 
 | Horario de la tienda | `BusinessHours` | `business_hours` | `horario` |
 | Horario de atención | `StaffSchedule` | `staff_schedules` | `horario` (bajo `personal/{persona}`) |
 | Bloqueo | `ScheduleBlock` | `schedule_blocks` | `bloqueos` |
+| Conexión de calendario | `CalendarConnection` | `calendar_connections` | `conexion` |
 | Disponibilidad | `Availability` | — | `disponibilidad` |
 | Cita de prueba | `Appointment` | `appointments` | `citas` |
 | Lista de espera | `WaitlistEntry` | `waitlist_entries` | `lista-de-espera` |

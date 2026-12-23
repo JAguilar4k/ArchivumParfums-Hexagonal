@@ -2080,6 +2080,263 @@
                 ]
             }
         },
+        "/panel/calendario/conexion": {
+            "get": {
+                "operationId": "scheduling.calendar.connection.show",
+                "summary": "Tell whether the calendar of the person of the session is connected, since when and whether to connect it again",
+                "tags": [
+                    "CalendarConnection"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CalendarConnection`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarConnection"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "scheduling.calendar.connection.store",
+                "summary": "Start the connection: answer the address of Google where the person of the session allows the access to their own\nevents and busy times. Google returns to a page of archivum-web, which sends the code to the next endpoint",
+                "tags": [
+                    "CalendarConnection"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`CalendarAuthorizationUrl`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarAuthorizationUrl"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "scheduling.calendar.connection.destroy",
+                "summary": "Revoke the access in Google and forget the connection of the person of the session; their appointments stay",
+                "tags": [
+                    "CalendarConnection"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/panel/calendario/conexion/autorizacion": {
+            "post": {
+                "operationId": "scheduling.calendar.connection.authorize",
+                "summary": "Finish the connection with the code and the state of the return page. A state of another person, expired or\nalready used answers 422, like a code Google rejects",
+                "tags": [
+                    "CalendarConnection"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizeCalendar"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`CalendarConnection`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CalendarConnection"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Acci\u00f3n no permitida",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Datos inv\u00e1lidos",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemaDeValidacion"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Error interno",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/panel/importaciones": {
             "get": {
                 "operationId": "purchasing.catalog-imports.index",
@@ -12814,6 +13071,26 @@
                 ],
                 "title": "AuthorizeAgendaChannel"
             },
+            "AuthorizeCalendar": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "The code Google added to the address of the return page.",
+                        "maxLength": 2048
+                    },
+                    "state": {
+                        "type": "string",
+                        "description": "The state Google sent back with the code.",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "code",
+                    "state"
+                ],
+                "title": "AuthorizeCalendar"
+            },
             "AvailableSlotResource": {
                 "type": "object",
                 "properties": {
@@ -13019,6 +13296,43 @@
                     "ajustes"
                 ],
                 "title": "BusinessProfileResource"
+            },
+            "CalendarAuthorizationUrl": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "Address of Google where the person allows the access; the browser goes there."
+                    }
+                },
+                "required": [
+                    "url"
+                ],
+                "title": "CalendarAuthorizationUrl"
+            },
+            "CalendarConnection": {
+                "type": "object",
+                "properties": {
+                    "conectado": {
+                        "type": "boolean"
+                    },
+                    "conectado_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "requiere_reconexion": {
+                        "type": "boolean",
+                        "description": "True when Google rejected the access, so the person has to connect the calendar again."
+                    }
+                },
+                "required": [
+                    "conectado",
+                    "conectado_en",
+                    "requiere_reconexion"
+                ],
+                "title": "CalendarConnection"
             },
             "CancelAppointmentRequest": {
                 "type": "object",

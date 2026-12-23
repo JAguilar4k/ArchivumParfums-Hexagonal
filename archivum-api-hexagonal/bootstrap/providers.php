@@ -28,6 +28,7 @@ use Src\Sales\Orders\Infrastructure\OrdersServiceProvider;
 use Src\Scheduling\Appointments\Infrastructure\AppointmentsServiceProvider;
 use Src\Scheduling\Availability\Infrastructure\AvailabilityServiceProvider;
 use Src\Scheduling\BusinessHours\Infrastructure\BusinessHoursServiceProvider;
+use Src\Scheduling\Calendar\Infrastructure\CalendarServiceProvider;
 use Src\Scheduling\ScheduleBlocks\Infrastructure\ScheduleBlocksServiceProvider;
 use Src\Scheduling\Services\Infrastructure\ServicesServiceProvider;
 use Src\Scheduling\StaffSchedules\Infrastructure\StaffSchedulesServiceProvider;
@@ -66,6 +67,7 @@ return [
     ServicesServiceProvider::class,
     BusinessHoursServiceProvider::class,
     StaffSchedulesServiceProvider::class,
+    CalendarServiceProvider::class,
     ScheduleBlocksServiceProvider::class,
     AvailabilityServiceProvider::class,
     AppointmentsServiceProvider::class,
