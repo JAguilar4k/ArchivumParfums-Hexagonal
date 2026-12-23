@@ -17,4 +17,7 @@ interface AppointmentCustomers
      * not exist: the panel only books for the customers of its own store.
      */
     public function ofStore(string $customerId): ?CustomerId;
+
+    /** Whether the customer record of the store of the context belongs to the account (#104). */
+    public function owns(CustomerId $customerId, string $userId): bool;
 }
