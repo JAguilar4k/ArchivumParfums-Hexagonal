@@ -44,7 +44,7 @@ La base compartida y los contextos de cuentas, tiendas y catálogo ya están imp
 | `Catalog` | `Perfumes`, `Showcase` y el extra `Reviews` | Perfumes y presentaciones, la vitrina pública y las reseñas |
 | `Scheduling` | `Services`, `BusinessHours`, `StaffSchedules`, `ScheduleBlocks`, `Availability`, `Appointments`, `Waitlist` y el extra `Calendar` | Servicios, horarios, disponibilidad, citas, lista de espera y Google Calendar |
 | `Decants` | `Bottles`, `Packs` | Botellas para decants, sus movimientos y los paquetes de decants |
-| `Sales` | `Orders` y el extra `Invoicing` | Pedidos, sus líneas y el comprobante electrónico |
+| `Sales` | `Orders` y el extra `Invoicing` | Pedidos, sus líneas y el puerto del comprobante electrónico ([ADR 0015](adr/0015-electronic-invoicing-behind-a-port.md)) |
 | `Payments` | `Payments` y el extra `Commissions` | Pagos, reembolsos, pasarelas y las comisiones del colaborador |
 | `Purchasing` | `Suppliers`, `SupplierPrices`, `CatalogImports`, `PurchaseOrders` | Proveedores, costos, importaciones del catálogo y órdenes de compra |
 | `Notifications` | `CustomerNotices` | Los avisos al cliente, sus intentos de envío y sus canales |

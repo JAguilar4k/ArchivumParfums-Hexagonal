@@ -26,6 +26,7 @@ use Src\Purchasing\Suppliers\Infrastructure\SuppliersServiceProvider;
 use Src\Recommendations\Recommender\Infrastructure\RecommenderServiceProvider;
 use Src\Reporting\BestSellers\Infrastructure\BestSellersServiceProvider;
 use Src\Reporting\Revenue\Infrastructure\RevenueServiceProvider;
+use Src\Sales\Invoicing\Infrastructure\InvoicingServiceProvider;
 use Src\Sales\Orders\Infrastructure\OrdersServiceProvider;
 use Src\Scheduling\Appointments\Infrastructure\AppointmentsServiceProvider;
 use Src\Scheduling\Availability\Infrastructure\AvailabilityServiceProvider;
@@ -58,6 +59,7 @@ return [
     BottlesServiceProvider::class,
     PacksServiceProvider::class,
     OrdersServiceProvider::class,
+    InvoicingServiceProvider::class,
     PaymentsServiceProvider::class,
     SuppliersServiceProvider::class,
     ReviewsServiceProvider::class,
